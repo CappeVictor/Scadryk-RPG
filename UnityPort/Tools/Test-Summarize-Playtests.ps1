@@ -132,12 +132,61 @@ try {
     catch { $invalidRatingRejected = $_.Exception.Message -match 'precisa ser de 1 a 5' }
     Assert-Condition $invalidRatingRejected 'A nota fora da escala de 1 a 5 não foi rejeitada.'
 
-    Write-Output 'PASS: métricas v11 de golpes/disponibilidade, compatibilidade v10/v9/v8, amostra parcial/vazia, session_id ausente/órfão, filtro por sessão, duplicata e nota inválida.'
+    $mergeScript = Join-Path $PSScriptRoot 'Merge-Playtests.ps1'
+    $returnRoot = Join-Path $fixtureRoot 'returns'
+    $firstId = '11111111111111111111111111111111'
+    $secondId = '22222222222222222222222222222222'
+    $firstReturn = [IO.Directory]::CreateDirectory((Join-Path $returnRoot $firstId)).FullName
+    $secondReturn = [IO.Directory]::CreateDirectory((Join-Path $returnRoot $secondId)).FullName
+    $commit = 'abcdef123456'
+    $manifest = @("Commit: $commit", 'Source tree: clean', 'Changed paths before build: 0')
+    $firstSessionRow = $sessionRows[0].Replace('beginner,', "$firstId,2026-11-28T13:00:00Z,")
+    $secondSessionRow = $sessionRows[4].Replace('intermediate1,', "$secondId,2026-11-28T13:00:00Z,")
+    $returnHeader = $sessionHeader.Replace('session_id,', 'session_id,utc,')
+    foreach ($returnFolder in @($firstReturn, $secondReturn)) {
+        Set-Content -LiteralPath (Join-Path $returnFolder 'SCADRYK_BUILD_INFO.txt') -Value $manifest
+        Set-Content -LiteralPath (Join-Path $returnFolder 'scadryk-sessions-v11.csv') -Value @($returnHeader, $firstSessionRow, $secondSessionRow)
+    }
+    Set-Content -LiteralPath (Join-Path $firstReturn 'scadryk-attack-clarity-v1.csv') -Value @(
+        'session_id,utc,phase,room,attack_patterns',
+        "$firstId,2026-11-28T13:00:00Z,1,1,`"raízes, perto da margem`"")
+    Set-Content -LiteralPath (Join-Path $firstReturn 'PLAYTEST-RATINGS.csv') -Value @(
+        $ratingHeader, $ratingRows[0].Replace('beginner,', "$firstId,"))
+    $mergedPath = Join-Path $fixtureRoot 'merged.csv'
+    $mergeText = & $mergeScript -InputDirectory $returnRoot -ExpectedCommit $commit -OutputPath $mergedPath | Out-String
+    $mergedRows = @(Import-Csv -LiteralPath $mergedPath)
+    Assert-Condition ($mergedRows.Count -eq 2 -and $firstId -in $mergedRows.session_id -and $secondId -in $mergedRows.session_id -and
+        'raízes, perto da margem' -in $mergedRows.attack_patterns -and $mergeText.Contains('Cobertura das avaliações')) 'A coleta perdeu a origem ou duplicou registros de participantes.'
+
+    $wrongBuildPath = Join-Path $fixtureRoot 'wrong-build.csv'
+    Set-Content -LiteralPath (Join-Path $secondReturn 'SCADRYK_BUILD_INFO.txt') -Value @('Commit: 999999999999', 'Source tree: clean', 'Changed paths before build: 0')
+    $wrongBuildRejected = $false
+    try { & $mergeScript -InputDirectory $returnRoot -ExpectedCommit $commit -OutputPath $wrongBuildPath | Out-Null }
+    catch { $wrongBuildRejected = $_.Exception.Message -like '*precisa do manifesto limpo*' }
+    Assert-Condition ($wrongBuildRejected -and -not (Test-Path -LiteralPath $wrongBuildPath)) 'A coleta aceitou uma revisão diferente.'
+
+    Set-Content -LiteralPath (Join-Path $secondReturn 'SCADRYK_BUILD_INFO.txt') -Value $manifest
+    Set-Content -LiteralPath (Join-Path $secondReturn 'scadryk-sessions-v11.csv') -Value @($returnHeader, $secondSessionRow, $secondSessionRow)
+    $duplicateRoomRejected = $false
+    try { & $mergeScript -InputDirectory $returnRoot -ExpectedCommit $commit -OutputPath $wrongBuildPath | Out-Null }
+    catch { $duplicateRoomRejected = $_.Exception.Message -like '*Sala duplicada*' }
+    Assert-Condition $duplicateRoomRejected 'A coleta aceitou a mesma sala duas vezes na sessão.'
+
+    Write-Output 'PASS: resumo v11/v10/v9/v8 e coleta em duas máquinas com filtro por ID, fichas e eventos; rejeição de revisão incorreta e sala duplicada.'
 }
 finally {
-    foreach ($name in @('sessions.csv', 'empty-session-id.csv', 'ratings.csv', 'empty-ratings.csv', 'orphan-ratings.csv', 'v11-summary.csv', 'v10.csv', 'v10-legacy-summary.csv', 'v9.csv', 'v9-summary.csv', 'legacy-v8.csv', 'legacy-summary.csv')) {
+    foreach ($name in @('sessions.csv', 'empty-session-id.csv', 'ratings.csv', 'empty-ratings.csv', 'orphan-ratings.csv', 'v11-summary.csv', 'v10.csv', 'v10-legacy-summary.csv', 'v9.csv', 'v9-summary.csv', 'legacy-v8.csv', 'legacy-summary.csv', 'merged.csv', 'wrong-build.csv')) {
         $path = Join-Path $fixtureRoot $name
         if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path }
     }
+    foreach ($folder in @($firstReturn, $secondReturn)) {
+        if (-not $folder) { continue }
+        foreach ($name in @('SCADRYK_BUILD_INFO.txt', 'scadryk-sessions-v11.csv', 'scadryk-attack-clarity-v1.csv', 'PLAYTEST-RATINGS.csv')) {
+            $path = Join-Path $folder $name
+            if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path }
+        }
+        [IO.Directory]::Delete($folder)
+    }
+    if ($returnRoot -and (Test-Path -LiteralPath $returnRoot -PathType Container)) { [IO.Directory]::Delete($returnRoot) }
     if (Test-Path -LiteralPath $fixtureRoot -PathType Container) { Remove-Item -LiteralPath $fixtureRoot }
 }
