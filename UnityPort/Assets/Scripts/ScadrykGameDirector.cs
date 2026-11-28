@@ -224,18 +224,25 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
                 ScadrykSettings.PadButtonDown(1) || ScadrykSettings.PadButtonDown(7);
             if (closeJournal)
             {
-                showMemoryJournal = false;
-                ApplyPauseTimeScale();
+                CloseMemoryJournal();
                 return;
             }
+            float viewportHeight = StoryJournalViewportRect(StoryJournalPanelRect(Screen.width, Screen.height)).height;
+            float pageHeight = Mathf.Max(72f, viewportHeight - 40f);
+            float scroll = memoryJournalScroll.y;
             float navigationY = ScadrykSettings.ReadGamepadStick("Scadryk Move X", "Scadryk Move Y").y;
             bool scrollUp = Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W) || navigationY > 0.45f;
             bool scrollDown = Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S) || navigationY < -0.45f;
-            if (Time.unscaledTime >= nextMemoryJournalNavigationAt && (scrollUp || scrollDown))
+            if (Input.GetKeyDown(KeyCode.Home)) scroll = 0f;
+            else if (Input.GetKeyDown(KeyCode.End)) scroll = cachedMemoryJournalContentHeight;
+            else if (Input.GetKeyDown(KeyCode.PageUp) || ScadrykSettings.PadButtonDown(4)) scroll -= pageHeight;
+            else if (Input.GetKeyDown(KeyCode.PageDown) || ScadrykSettings.PadButtonDown(5)) scroll += pageHeight;
+            else if (Time.unscaledTime >= nextMemoryJournalNavigationAt && (scrollUp || scrollDown))
             {
-                memoryJournalScroll.y = Mathf.Max(0f, memoryJournalScroll.y + (scrollDown ? 72f : -72f));
+                scroll += scrollDown ? 72f : -72f;
                 nextMemoryJournalNavigationAt = Time.unscaledTime + 0.18f;
             }
+            memoryJournalScroll.y = ClampMemoryJournalScroll(scroll, cachedMemoryJournalContentHeight, viewportHeight);
             if (Mathf.Abs(navigationY) < 0.2f) nextMemoryJournalNavigationAt = 0f;
             return;
         }

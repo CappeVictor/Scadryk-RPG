@@ -16,6 +16,8 @@ public sealed partial class ScadrykGameDirector
     private int lastCompactOptionsSelection = -1;
     private Vector2 memoryJournalScroll;
     private float nextMemoryJournalNavigationAt;
+    private bool openMemoryJournalAtEnd;
+    private static readonly GUIContent MemoryJournalTitle = new GUIContent("CADERNO DE MEMÓRIAS");
     private string[] memoryJournalEntries;
     private bool memoryJournalLoaded;
     private GUIContent[] memoryJournalCardContents = System.Array.Empty<GUIContent>();
@@ -251,7 +253,15 @@ public sealed partial class ScadrykGameDirector
         memoryJournalLoaded = true;
         cachedMemoryJournalLayoutEntries = null;
         memoryJournalScroll = Vector2.zero;
+        nextMemoryJournalNavigationAt = 0f;
+        openMemoryJournalAtEnd = !showTitle;
         showMemoryJournal = true;
+    }
+
+    private void CloseMemoryJournal()
+    {
+        showMemoryJournal = false;
+        ApplyPauseTimeScale();
     }
 
     private void OnGUI()
@@ -490,7 +500,11 @@ public sealed partial class ScadrykGameDirector
 
         if (!memoryJournalLoaded) OpenMemoryJournal();
         string[] entries = memoryJournalEntries ?? System.Array.Empty<string>();
-        GUI.Label(new Rect(panel.x + 18f, panel.y + 10f, panel.width - 36f, 30f), "CADERNO DE MEMÓRIAS", titleStyle);
+        Rect titleRect = new Rect(panel.x + 18f, panel.y + 10f, panel.width - 36f, 30f);
+        int titleFontSize = titleStyle.fontSize;
+        titleStyle.fontSize = FitLabelFontSize(titleFontSize, titleStyle.CalcSize(MemoryJournalTitle).x, titleRect.width);
+        GUI.Label(titleRect, MemoryJournalTitle, titleStyle);
+        titleStyle.fontSize = titleFontSize;
         if (cachedMemoryJournalCount != entries.Length)
         {
             cachedMemoryJournalCount = entries.Length;
@@ -508,6 +522,9 @@ public sealed partial class ScadrykGameDirector
         }
         float textWidth = Mathf.Max(40f, viewport.width - 46f);
         float contentHeight = EnsureMemoryJournalCardLayout(entries, textWidth, viewport.height);
+        float requestedPosition = openMemoryJournalAtEnd ? contentHeight : memoryJournalScroll.y;
+        memoryJournalScroll.y = ClampMemoryJournalScroll(requestedPosition, contentHeight, viewport.height);
+        openMemoryJournalAtEnd = false;
         Rect content = new Rect(0f, 0f, viewport.width - 18f, contentHeight);
         memoryJournalScroll = GUI.BeginScrollView(viewport, memoryJournalScroll, content);
         float y = 8f;
@@ -530,10 +547,10 @@ public sealed partial class ScadrykGameDirector
             y += card.height + 10f;
         }
         GUI.EndScrollView();
-        smallStyle.alignment = TextAnchor.MiddleCenter;
-        GUI.Label(new Rect(panel.x + 14f, panel.yMax - 31f, panel.width - 28f, 22f),
-            "Esc / Start / B voltar · setas, analógico ou roda para ler", smallStyle);
-        smallStyle.alignment = TextAnchor.MiddleLeft;
+        Rect back = StoryJournalBackRect(panel);
+        string hint = panel.width < 470f ? "↑/↓ ou analógico · LB/RB" : "↑/↓, analógico ou roda · PgUp/PgDn ou LB/RB";
+        GUI.Label(new Rect(viewport.x, back.y, back.x - viewport.x - 8f, back.height), hint, smallStyle);
+        if (GUI.Button(back, "Voltar")) CloseMemoryJournal();
     }
 
     private float EnsureMemoryJournalCardLayout(string[] entries, float textWidth, float viewportHeight)
@@ -596,12 +613,20 @@ public sealed partial class ScadrykGameDirector
     internal static Rect StoryJournalViewportRect(Rect panel) =>
         new Rect(panel.x + 16f, panel.y + 66f, panel.width - 32f, panel.height - 111f);
 
+    internal static Rect StoryJournalBackRect(Rect panel) =>
+        new Rect(panel.xMax - 100f, panel.yMax - 38f, 84f, 28f);
+
+    internal static float ClampMemoryJournalScroll(float requested, float contentHeight, float viewportHeight) =>
+        Mathf.Clamp(requested, 0f, Mathf.Max(0f, contentHeight - viewportHeight));
+
     internal static bool StoryJournalLayoutFits(float screenWidth, float screenHeight)
     {
         Rect panel = StoryJournalPanelRect(screenWidth, screenHeight);
         Rect viewport = StoryJournalViewportRect(panel);
+        Rect back = StoryJournalBackRect(panel);
         return screenWidth >= 220f && screenHeight >= 160f && panel.width >= 188f && panel.height >= 128f &&
-            viewport.width >= 156f && viewport.height >= 45f && panel.y >= 0f && panel.yMax <= screenHeight;
+            viewport.width >= 156f && viewport.height >= 45f && panel.y >= 0f && panel.yMax <= screenHeight &&
+            back.yMin >= viewport.yMax && back.xMax <= panel.xMax && back.yMax <= panel.yMax;
     }
 
     internal static float MemoryJournalCardTextWidth(float availableWidth, bool withPortrait) =>
