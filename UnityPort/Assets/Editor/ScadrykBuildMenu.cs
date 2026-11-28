@@ -95,6 +95,9 @@ public static class ScadrykBuildMenu
         string projectRoot = Directory.GetParent(Application.dataPath).FullName;
         string outputDirectory = Path.Combine(projectRoot, "BuildSmoke");
         Directory.CreateDirectory(outputDirectory);
+        string sourceCommit = ReadGitOutput(projectRoot, "rev-parse --short=12 HEAD");
+        string sourceStatus = ReadGitOutput(projectRoot,
+            "status --porcelain --untracked-files=all -- . :!Assets/Resources/ScadrykArt/ScadrykTitleBackdrop.png.meta");
         var options = new BuildPlayerOptions
         {
             scenes = new[] { "Assets/Scenes/ScadrykDemo.unity" },
@@ -106,6 +109,7 @@ public static class ScadrykBuildMenu
         BuildReport report = BuildPipeline.BuildPlayer(options);
         if (report.summary.result != BuildResult.Succeeded)
             throw new System.Exception("Falha no build de teste da campanha: " + report.summary.result);
+        WriteBuildInfo(outputDirectory, sourceCommit, sourceStatus);
     }
 }
 #endif

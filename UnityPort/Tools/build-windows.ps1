@@ -1,5 +1,6 @@
 param(
-    [string]$UnityEditorPath
+    [string]$UnityEditorPath,
+    [switch]$CampaignSmoke
 )
 
 $ErrorActionPreference = 'Stop'
@@ -18,7 +19,11 @@ if ([string]::IsNullOrWhiteSpace($UnityEditorPath) -or -not (Test-Path -LiteralP
 
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 & (Join-Path $PSScriptRoot 'Validate-Resources.ps1')
-$outputPath = Join-Path $projectRoot 'Build/ScadrykDemo.exe'
+$buildDirectory = if ($CampaignSmoke) { 'BuildSmoke' } else { 'Build' }
+$playerName = if ($CampaignSmoke) { 'ScadrykSmoke' } else { 'ScadrykDemo' }
+$buildMethod = if ($CampaignSmoke) { 'BuildCampaignSmokeTest' } else { 'BuildWindowsDemo' }
+$buildRoot = Join-Path $projectRoot $buildDirectory
+$outputPath = Join-Path $buildRoot "$playerName.exe"
 $logPath = Join-Path $env:TEMP ('Scadryk-Unity-Build-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.log')
 
 $editorArguments = @(
@@ -26,7 +31,7 @@ $editorArguments = @(
     '-quit',
     '-projectPath', ('"{0}"' -f $projectRoot),
     '-executeMethod',
-    'ScadrykBuildMenu.BuildWindowsDemo',
+    "ScadrykBuildMenu.$buildMethod",
     '-logFile', ('"{0}"' -f $logPath)
 )
 $unityProcess = Start-Process -FilePath $UnityEditorPath -ArgumentList $editorArguments -WindowStyle Hidden -Wait -PassThru
@@ -51,7 +56,7 @@ if (-not $buildSuccess) {
     throw "O Unity encerrou sem registrar um BuildReport bem-sucedido. A existência de um executável antigo não confirma uma build nova. Consulte o log: $logPath"
 }
 
-$dataPath = Join-Path $projectRoot 'Build/ScadrykDemo_Data'
+$dataPath = Join-Path $buildRoot "${playerName}_Data"
 $requiredPayloadFiles = @(
     (Join-Path $dataPath 'Managed/Assembly-CSharp.dll'),
     (Join-Path $dataPath 'boot.config'),
@@ -62,7 +67,7 @@ if ($missingPayload) {
     throw "A build foi confirmada, mas o payload está incompleto: $($missingPayload -join ', '). Consulte o log: $logPath"
 }
 
-$buildInfoPath = Join-Path $projectRoot 'Build/SCADRYK_BUILD_INFO.txt'
+$buildInfoPath = Join-Path $buildRoot 'SCADRYK_BUILD_INFO.txt'
 if (-not (Test-Path -LiteralPath $buildInfoPath -PathType Leaf)) {
     throw "A build foi concluída, mas o Unity não gerou a identificação esperada: $buildInfoPath"
 }
