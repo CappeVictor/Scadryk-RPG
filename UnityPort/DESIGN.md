@@ -2,6 +2,8 @@
 
 ## Revisão de estado (28/11/2026; branch `codex/unity-playable-phase-maps`)
 
+**Reenquadramento instantâneo na troca de sala/bioma (28/11/2026, commit `a449c6f`):** ao mudar o alvo, a câmera agora limpa a velocidade acumulada do `SmoothDamp`, remove tremor e centraliza na posição de Nara. A transição já é coberta por fade; isso também resolve o carregamento de saves em salas fora da origem. O smoke verifica destino distante e ausência de tremor, mas não foi executado. Unity `6000.6.9f1` compilou sem diagnósticos C# e a build Windows passou com fontes limpas (`a449c6fabf01`, `2026-11-28T16:38:40Z`). A transição ainda precisa de inspeção visual jogando.
+
 **Passos param quando uma colisão interrompe Nara (28/11/2026, commit `9efa93c`):** a animação de caminhada agora usa a velocidade física do corpo, sem alterar a direção de mira. O smoke cobre o limiar de movimento e valores não finitos, mas não foi executado. Unity `6000.6.9f1` compilou sem diagnósticos C# e a build Windows passou com fontes limpas (`9efa93c21ee0`, `2026-11-28T16:34:53Z`). A resposta real nas paredes e coberturas ainda precisa de inspeção em gameplay.
 
 **Estouro prepara um combo de dano (28/11/2026, commit `9382dcd`):** o bônus de 30% aplicado aos golpes recebidos enquanto o Eco está exposto agora tem um cálculo nomeado e reutilizado pelo combate. O smoke cobre o valor de dano normal e exposto (20 → 26), além de rejeitar dano negativo; não foi executado. Unity `6000.6.9f1` compilou sem diagnósticos C# e a build Windows passou com fontes limpas (`9382dcdcd590`, `2026-11-28T16:30:08Z`). A utilidade tática ainda precisa de validação em gameplay.
