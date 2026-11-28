@@ -638,6 +638,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     public void ResetAbilities()
     {
         System.Array.Clear(learnedAbilities, 0, learnedAbilities.Length);
+        System.Array.Clear(powerEchoes, 0, powerEchoes.Length);
         System.Array.Clear(abilityReadyAt, 0, abilityReadyAt.Length);
         System.Array.Clear(abilityBufferedUntil, 0, abilityBufferedUntil.Length);
         aimLockedUntil = 0f;

@@ -603,10 +603,13 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
         showMemoryJournal = false;
         showOpeningStory = true;
         ApplyPauseTimeScale();
-        ClearCheckpoint("Scadryk.");
-        ClearCampaignProgress("Scadryk.");
-        ClearStoryJournal("Scadryk.");
-        PlayerPrefs.Save();
+        if (!smokeRun)
+        {
+            ClearCheckpoint("Scadryk.");
+            ClearCampaignProgress("Scadryk.");
+            ClearStoryJournal("Scadryk.");
+            PlayerPrefs.Save();
+        }
         if (player != null) player.ResetAbilities();
         if (player != null) player.ResetCombatCooldowns();
         BuildPhase(0, 0, true);
@@ -633,17 +636,15 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
 
     private void BeginJourney()
     {
-        bool firstStart = showTitle && !HasCheckpoint("Scadryk.");
+        if (showTitle && (smokeRun || !HasCheckpoint("Scadryk.")))
+        {
+            StartNewGame();
+            return;
+        }
         confirmNewJourney = false;
         overlaySelection = 0;
         showTitle = false;
         isPaused = false;
-        if (firstStart)
-        {
-            showOpeningStory = true;
-            ApplyPauseTimeScale();
-            return;
-        }
         RecordCurrentRoomStory();
         StartFinalGuardianInterlude();
         StartRoomTimer();

@@ -1855,6 +1855,14 @@ public sealed partial class ScadrykGameDirector
                 while (!statusMessage.Contains("Você tem 12 segundos") && Time.time < finalSealWindowDeadline) yield return null;
                 if (finalBoss != null || worldSecret == null || !statusMessage.Contains("Você tem 12 segundos"))
                 { SmokeFail("O Arauto despertou antes da janela segura para alcançar o selo final"); yield break; }
+                Coroutine pendingBoss = finalBossSpawnRoutine;
+                ReturnToTitle();
+                yield return null;
+                yield return null;
+                if (pendingBoss == null || finalBossSpawnRoutine != pendingBoss || finalBoss != null)
+                { SmokeFail("Voltar ao título cancelou ou adiantou o despertar do Arauto"); yield break; }
+                showTitle = false;
+                ApplyPauseTimeScale();
                 Debug.Log("SCADRYK_SMOKE: selo final permanece alcançável durante a janela segura antes do Arauto");
             }
             if (room == 8 && !SmokeRevealWorldSecret(2))
@@ -2150,8 +2158,10 @@ public sealed partial class ScadrykGameDirector
         if (!showTitle || victory || showOpeningStory)
         { SmokeFail("Voltar ao título manteve o estado de vitória ou abriu uma cena de história fora de ordem"); yield break; }
         BeginJourney();
-        if (showTitle || !showOpeningStory || victory)
-        { SmokeFail("Uma nova jornada iniciada após a vitória ficou bloqueada pelo estado de encerramento"); yield break; }
+        if (showTitle || !showOpeningStory || victory || phaseIndex != 0 || roomIndex != 0 ||
+            player.HasAbility(0) || player.HasAbility(1) || player.HasAbility(2) ||
+            player.HasPowerEcho(0) || player.HasPowerEcho(1) || player.HasPowerEcho(2))
+        { SmokeFail("Uma nova jornada após a vitória reteve a sala final, poderes ou melhorias"); yield break; }
         Debug.Log("SCADRYK_SMOKE: SUCCESS nove salas, três poderes, Arauto e vitória");
         Application.Quit(0);
     }

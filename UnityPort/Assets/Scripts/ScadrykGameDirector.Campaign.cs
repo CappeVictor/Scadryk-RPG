@@ -65,6 +65,13 @@ public sealed partial class ScadrykGameDirector
 
     private void BuildPhase(int newPhase, int newRoom, bool newGame, bool preserveRoomSession = false)
     {
+        if (finalBossSpawnRoutine != null)
+        {
+            StopCoroutine(finalBossSpawnRoutine);
+            finalBossSpawnRoutine = null;
+        }
+        finalBoss = null;
+        resumeFinalGuardianInterlude = false;
         phaseGuardian = null;
         nextEnemyAttackSlotAt = 0f;
         if (levelRoot != null && !preserveRoomSession) RecordRoomSession();
@@ -287,8 +294,8 @@ public sealed partial class ScadrykGameDirector
 
     private IEnumerator SpawnFinalBossAfterMemory()
     {
-        while (memoryModal || Time.time < memoryUntil) yield return null;
-        if (player == null || victory || showTitle)
+        while (showTitle || memoryModal || Time.time < memoryUntil) yield return null;
+        if (player == null || victory)
         {
             finalBossSpawnRoutine = null;
             yield break;
@@ -300,10 +307,10 @@ public sealed partial class ScadrykGameDirector
             ShowStatus("O Arauto ainda não despertou. Você tem 12 segundos para libertar o Selo de Eco a nordeste ou se preparar.",
                 FinalSealPreparationWindowSeconds);
             float deadline = Time.time + FinalSealPreparationWindowSeconds;
-            while (Time.time < deadline && worldSecret != null && finalBoss == null && !victory && !showTitle) yield return null;
-            while ((memoryModal || Time.time < memoryUntil) && finalBoss == null && !victory && !showTitle) yield return null;
+            while (Time.time < deadline && worldSecret != null && finalBoss == null && !victory) yield return null;
         }
-        if (player == null || victory || showTitle || finalBoss != null)
+        while (showTitle || memoryModal || Time.time < memoryUntil) yield return null;
+        if (player == null || victory || finalBoss != null)
         {
             finalBossSpawnRoutine = null;
             yield break;
