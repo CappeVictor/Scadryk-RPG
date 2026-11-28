@@ -131,6 +131,8 @@ Com o script ao lado da pasta copiada, use `.\Invoke-CampaignSmoke.ps1 -BuildDir
 
 A build de QA usa o perfil **ScadrykUnity QA** para que os saves e as preferências sejam separados dos da build jogável. O script confere o perfil do executável antes de iniciar. [Como o Unity separa as preferências no Windows](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/PlayerPrefs.html)
 
+Em outro Windows com sessão gráfica, acrescente `-CaptureDirectory .\Capturas` para registrar a tela em PNG nas nove salas, no encontro com o Arauto e no desfecho. Use uma pasta nova e deixe a janela do teste ativa. O script exige as 11 imagens além do log de vitória quando essa opção é usada. O modo padrão continua disponível sem vídeo.
+
 ### Build e smoke remotos no GitHub Actions
 
 Quando o Unity termina de compilar no runner, o workflow publica a build jogável e a build de QA antes de rodar a campanha. Se o teste falhar, as duas builds continuam disponíveis para inspeção. O pacote de QA tem o nome `scadryk-unity-windows-qa-<commit>` e inclui as pastas `BuildSmoke` e `Tools`. O runner usa o mesmo script de teste do pacote portátil e confere se o manifesto corresponde à revisão do workflow antes de iniciar.

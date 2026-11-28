@@ -109,6 +109,17 @@ public sealed partial class ScadrykGameDirector
 
     private IEnumerator SmokeCampaign()
     {
+        string[] args = System.Environment.GetCommandLineArgs();
+        int captureOption = System.Array.IndexOf(args, "-scadryk-captures");
+        string captureDirectory = null;
+        if (captureOption >= 0)
+        {
+            if (captureOption + 1 >= args.Length || !Directory.Exists(args[captureOption + 1]) ||
+                SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+            { SmokeFail("Capturas exigem uma pasta existente e uma sessão Windows com vídeo"); yield break; }
+            captureDirectory = args[captureOption + 1];
+            Screen.SetResolution(1280, 720, FullScreenMode.Windowed);
+        }
         yield return null;
         if (!SmokeSettingsPreferenceNormalization())
         { SmokeFail("As preferências salvas não recuperam valores padrão ou aceitam gravar NaN/infinito"); yield break; }
@@ -1792,6 +1803,11 @@ public sealed partial class ScadrykGameDirector
         for (int room = 0; room < 9; room++)
         {
             if (phaseIndex * RoomsPerPhase + roomIndex != room) { SmokeFail("Sala inesperada: " + room); yield break; }
+            if (captureDirectory != null)
+            {
+                yield return new WaitForEndOfFrame();
+                if (!CaptureSmokeFrame(captureDirectory, "sala-" + (room + 1).ToString("00"))) yield break;
+            }
             if (!TryGetMiniMapTarget(out _)) { SmokeFail("O minimapa não identificou um alvo ativo na sala " + (room + 1)); yield break; }
             if (room % RoomsPerPhase == RoomsPerPhase - 1 &&
                 (phaseGuardian == null || phaseGuardian.gameObject.name != GuardianNames[room / RoomsPerPhase]))
@@ -1905,6 +1921,11 @@ public sealed partial class ScadrykGameDirector
                 float finalBossSpawnDeadline = Time.time + 8f;
                 while (finalBoss == null && Time.time < finalBossSpawnDeadline) yield return null;
                 if (finalBoss == null) { SmokeFail("Arauto não surgiu após o terceiro guardião"); yield break; }
+                if (captureDirectory != null)
+                {
+                    yield return new WaitForEndOfFrame();
+                    if (!CaptureSmokeFrame(captureDirectory, "10-arauto")) yield break;
+                }
                 if (!TryGetMiniMapTarget(out Vector2 bossMapTarget) ||
                     Vector2.Distance(bossMapTarget, finalBoss.transform.position) > 0.001f)
                 { SmokeFail("O minimapa não acompanhou o Arauto após a última memória"); yield break; }
@@ -2197,6 +2218,11 @@ public sealed partial class ScadrykGameDirector
         if (!victory || pauseAfterPortal || isPaused) { SmokeFail("Portal final não encerrou a campanha sem a pausa pendente"); yield break; }
         if (!nimaFarewellCompleted) { SmokeFail("Nima não atravessou visualmente o portal final antes de Nara"); yield break; }
         if (statusMessage != VictoryEndingText) { SmokeFail("O encerramento não confirmou o retorno das vozes e dos sinos"); yield break; }
+        if (captureDirectory != null)
+        {
+            yield return new WaitForEndOfFrame();
+            if (!CaptureSmokeFrame(captureDirectory, "11-desfecho")) yield break;
+        }
         if (overlaySelection != 0) { SmokeFail("A tela final não selecionou a primeira opção ao abrir"); yield break; }
         string[] victoryColumns = FormatSessionCsvRow(IsRoomMarkedComplete(clearedRooms, roomIndex)).TrimEnd('\n').Split(',');
         string[] sessionColumns = SessionCsvHeader.TrimEnd('\n').Split(',');
@@ -2228,6 +2254,30 @@ public sealed partial class ScadrykGameDirector
         { SmokeFail("Continuar pelo título reaproveitou métricas da sessão anterior ou mudou a sala"); yield break; }
         Debug.Log("SCADRYK_SMOKE: SUCCESS nove salas, três poderes, Arauto e vitória");
         Application.Quit(0);
+    }
+
+    private static bool CaptureSmokeFrame(string directory, string name)
+    {
+        Texture2D frame = null;
+        try
+        {
+            frame = ScreenCapture.CaptureScreenshotAsTexture();
+            byte[] image = frame != null ? frame.EncodeToPNG() : null;
+            if (image == null || image.Length == 0) throw new IOException("O Unity não entregou um PNG.");
+            using (var file = new FileStream(Path.Combine(directory, name + ".png"), FileMode.CreateNew, FileAccess.Write))
+                file.Write(image, 0, image.Length);
+            Debug.Log("SCADRYK_SMOKE: captura " + name + ".png");
+            return true;
+        }
+        catch (System.Exception error)
+        {
+            SmokeFail("Falha ao capturar " + name + ": " + error.Message);
+            return false;
+        }
+        finally
+        {
+            if (frame != null) Destroy(frame);
+        }
     }
 
     private bool TryPlaceSmokePowerTarget(Vector2 origin, float distance, out Vector2 direction, out Vector2 target)
