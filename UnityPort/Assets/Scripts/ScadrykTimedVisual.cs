@@ -9,6 +9,7 @@ public sealed class ScadrykTimedVisual : MonoBehaviour
     private Color initialColor;
     private bool expanding;
     private bool dangerWarning;
+    private bool keepUntilCleared;
     private bool widenDangerWarning;
     private float baseDangerWarningLineStartWidth, baseDangerWarningLineEndWidth;
     private float spinDegreesPerSecond;
@@ -32,6 +33,7 @@ public sealed class ScadrykTimedVisual : MonoBehaviour
         initialScale = transform.localScale;
     }
     public void SetSpin(float degreesPerSecond) => spinDegreesPerSecond = degreesPerSecond;
+    internal void KeepUntilCleared() => keepUntilCleared = true;
     internal void MarkDangerWarning(Color baseColor, bool widenShape = false)
     {
         dangerWarning = true;
@@ -143,6 +145,6 @@ public sealed class ScadrykTimedVisual : MonoBehaviour
                 : initialScale * expansionScale;
         }
         if (spinDegreesPerSecond != 0f) transform.Rotate(0f, 0f, spinDegreesPerSecond * Time.deltaTime);
-        if (age >= lifetime) Destroy(gameObject);
+        if (!keepUntilCleared && age >= lifetime) Destroy(gameObject);
     }
 }

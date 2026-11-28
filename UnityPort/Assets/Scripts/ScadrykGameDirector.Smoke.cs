@@ -1992,12 +1992,13 @@ public sealed partial class ScadrykGameDirector
                 var attackIndexField = bossType.GetField("finalAttackIndex", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var previousPatternField = bossType.GetField("previousFinalPattern", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var attackTargetField = bossType.GetField("attackTarget", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var starfallWarningField = bossType.GetField("starfallWarning", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var stageBreatherPendingField = bossType.GetField("pendingFinalStageBreather", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var stageBreatherUntilField = bossType.GetField("finalStageBreatherUntil", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var nextBossAttackField = bossType.GetField("nextAttackAt", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var beginBossAttack = bossType.GetMethod("BeginFinalBossAttack", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var resolveBossAttack = bossType.GetMethod("ResolveAttack", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-                if (queuedStageField == null || attackIndexField == null || previousPatternField == null || attackTargetField == null || stageBreatherPendingField == null ||
+                if (queuedStageField == null || attackIndexField == null || previousPatternField == null || attackTargetField == null || starfallWarningField == null || stageBreatherPendingField == null ||
                     stageBreatherUntilField == null || nextBossAttackField == null || beginBossAttack == null || resolveBossAttack == null)
                 { SmokeFail("Não foi possível preparar a checagem de fase do Arauto"); yield break; }
                 foreach (ScadrykEnemyProjectile projectile in FindObjectsByType<ScadrykEnemyProjectile>())
@@ -2078,10 +2079,25 @@ public sealed partial class ScadrykGameDirector
                 float starfallProjectileWidth = ScadrykEnemyProjectile.HitboxDiameter(0.48f);
                 if ((int)queuedStageField.GetValue(finalBoss) != 2 || !SmokeAttackWarningsMatch((Vector2)finalBoss.transform.position, starfallForward, 10f, starfallProjectileWidth, 0.48f, 0))
                 { SmokeFail("A queda de estrelas da fase 2 não anuncia seu projétil lateral com a largura correta"); yield break; }
+                GameObject starfallMarker = (GameObject)starfallWarningField.GetValue(finalBoss);
+                finalBoss.enabled = false;
+                yield return new WaitForSeconds(ScadrykEnemyHealth.FinalStarfallWarningDuration(2) + 0.1f);
+                finalBoss.enabled = true;
+                if (starfallMarker == null || !starfallMarker.activeInHierarchy)
+                { SmokeFail("O círculo da queda de memória expirou antes de o Arauto concluir o ataque atrasado"); yield break; }
                 resolveBossAttack.Invoke(finalBoss, null);
                 if (SmokeProjectileCount("Arauto — falling memory") != 1 || !SmokeProjectileRangeMatches("Arauto — falling memory", 10f - ScadrykEnemyProjectile.HitboxRadius(0.48f), bossProbeOrigin, 0f))
                 { SmokeFail("A queda de estrelas da fase 2 não correspondeu ao aviso ou excedeu seu alcance"); yield break; }
                 ClearSmokeProjectiles();
+                if (!finalBoss.TryGetWindupAttackLabel(out string starfallCaption, out float secondsToStarfall) ||
+                    !starfallCaption.Contains("queda de memória") || secondsToStarfall <= 0f ||
+                    secondsToStarfall > ScadrykEnemyHealth.FinalStarfallImpactDelay + 0.001f)
+                { SmokeFail("A legenda perdeu a queda de memória antes do impacto no círculo"); yield break; }
+                yield return new WaitForSeconds(ScadrykEnemyHealth.FinalStarfallImpactDelay + 0.1f);
+                if ((starfallMarker != null && starfallMarker.activeInHierarchy) || finalBoss.TryGetWindupAttackLabel(out _))
+                { SmokeFail("O círculo ou a legenda da queda de memória permaneceu após o impacto"); yield break; }
+                finalBoss.transform.position = bossProbeOrigin;
+                Physics2D.SyncTransforms();
                 ClearSmokeAttackWarnings();
                 Debug.Log("SCADRYK_SMOKE: projétil lateral da queda de estrelas anunciado na fase 2");
 

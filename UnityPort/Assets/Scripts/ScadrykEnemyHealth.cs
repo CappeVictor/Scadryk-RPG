@@ -81,6 +81,8 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     private readonly RaycastHit2D[] steeringHits = new RaycastHit2D[SteeringHitCapacity];
     private readonly GameObject[] attackWarnings = new GameObject[AttackWarningCapacity];
     private int attackWarningCount;
+    private GameObject starfallWarning;
+    private float starfallImpactAt;
     internal static float AreaPulseDiameter => AreaPulseRadius * 2f;
     internal static float BellPulseDiameter => BellPulseRadius * 2f;
     internal static float SupportPulseDiameter => SupportPulseRadius * 2f;
@@ -263,13 +265,14 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     {
         label = null;
         secondsUntilImpact = float.PositiveInfinity;
-        if (dead || !isWindup) return false;
+        bool starfallPending = starfallImpactAt > 0f && starfallWarning != null;
+        if (dead || (!isWindup && !starfallPending)) return false;
         string direction = ThreatDirectionArrow(player != null ? (Vector2)player.transform.position : transform.position,
-            transform.position);
+            starfallPending ? starfallWarning.transform.position : transform.position);
         label = IsBoss && !isFinalBoss
             ? direction + " " + lastAttackReadabilityLabel + " · " + GuardianCounterplay(biomeIndex)
             : direction + " " + lastAttackReadabilityLabel;
-        secondsUntilImpact = Mathf.Max(0f, windupEndsAt - Time.time);
+        secondsUntilImpact = Mathf.Max(0f, (starfallPending ? starfallImpactAt : windupEndsAt) - Time.time);
         return !string.IsNullOrEmpty(label);
     }
 
@@ -396,6 +399,8 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
             if (body != null) BodyVelocity = Vector2.zero;
             return;
         }
+
+        if (starfallImpactAt > 0f && Time.time >= starfallImpactAt) ResolveStarfall();
 
         Vector2 delta = (Vector2)player.transform.position - body.position;
         float distance = delta.magnitude;
@@ -541,6 +546,8 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     private void ClearAttackWarnings()
     {
         attackWarningCount = ClearTrackedAttackWarnings(attackWarnings, attackWarningCount);
+        starfallWarning = null;
+        starfallImpactAt = 0f;
     }
 
     internal static int ClearTrackedAttackWarnings(GameObject[] warnings, int count)
@@ -638,7 +645,9 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         {
             float diameter = FinalStarfallVisualDiameter;
             TrackAttackWarning(ScadrykEffects.Voidburst(attackTarget, diameter, windup, true));
-            TrackAttackWarning(ScadrykEffects.Ring(attackTarget, diameter, warning, FinalStarfallWarningDuration(stage), true));
+            starfallWarning = ScadrykEffects.Ring(attackTarget, diameter, warning, FinalStarfallWarningDuration(stage), true);
+            starfallWarning.GetComponent<ScadrykTimedVisual>().KeepUntilCleared();
+            TrackAttackWarning(starfallWarning);
             if (stage > 1)
             {
                 int count = FinalStarfallSideProjectileCount(stage);
@@ -726,8 +735,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         }
         else if (pattern == 1)
         {
-            Vector2 target = attackTarget;
-            StartCoroutine(ResolveStarfall(target, lastAttackReadabilityLabel));
+            starfallImpactAt = Time.time + FinalStarfallImpactDelay;
             if (stage > 1)
                 LaunchPlannedShots(FinalStarfallProjectileSpeed, 14f,
                     stage == 2 ? ScadrykEffects.SaltShardSprite : ScadrykEffects.VoidburstSprite,
@@ -763,13 +771,17 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         BodyVelocity = Vector2.zero;
     }
 
-    private System.Collections.IEnumerator ResolveStarfall(Vector2 target, string sourceLabel)
+    private void ResolveStarfall()
     {
-        yield return new WaitForSeconds(FinalStarfallImpactDelay);
-        if (dead) yield break;
+        starfallImpactAt = 0f;
+        if (starfallWarning == null) return;
+        Vector2 target = starfallWarning.transform.position;
+        starfallWarning.SetActive(false);
+        Destroy(starfallWarning);
+        starfallWarning = null;
         ScadrykEffects.Voidburst(target, FinalStarfallVisualDiameter, 0.38f);
         if (player != null && FinalStarfallHits(player.transform.position, target))
-            player.TakeDamage(23f, sourceLabel);
+            player.TakeDamage(23f, lastAttackReadabilityLabel);
     }
 
     internal static float FinalStarfallVisualDiameter => FinalStarfallRadius * 2f;
