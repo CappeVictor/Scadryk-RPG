@@ -93,6 +93,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
 
     public Vector2 Facing => facing;
     public float Health => health;
+    internal bool IsDying => isDying;
     internal string LastDamageSource => lastDamageSource;
     public float MaxHealth => maxHealth;
     public float ShockwaveRadius => shockwaveRadius;
@@ -209,7 +210,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     {
         if (terrainZones.RemoveWhere(zone => zone == null) > 0) RefreshTerrainSpeed();
         bool paused = director != null && director.IsPaused;
-        if (!CanMeasureTerrainExposure(isDying, paused)) { BodyVelocity = Vector2.zero; return; }
+        if (!CanMeasureActivePlay(isDying, paused)) { BodyVelocity = Vector2.zero; return; }
         if (director != null)
         {
             if (IsInCoastalCurrent()) director.RecordCoastalCurrentExposure(Time.fixedDeltaTime);
@@ -287,7 +288,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         Vector2.ClampMagnitude(input, 1f) * (Mathf.Max(0f, speed) * Mathf.Clamp(terrainScale, 0.4f, 1f) * Mathf.Clamp(rootedScale, 0f, 1f)) +
         Vector2.ClampMagnitude(flow, ScadrykTerrainZone.MaximumFlowSpeed);
 
-    internal static bool CanMeasureTerrainExposure(bool isDying, bool isPaused) => !isDying && !isPaused;
+    internal static bool CanMeasureActivePlay(bool isDying, bool isPaused) => !isDying && !isPaused;
 
     private void AimAtPointer(bool keyboardMouseInput, bool gamepadInput)
     {
@@ -549,8 +550,6 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         }
         abilityBufferedUntil[index] = 0f;
 
-        if (director != null) director.RecordPowerUse(index);
-
         float radius;
         float damage;
         float cooldown = AbilityCooldownFor(index, HasPowerEcho(index));
@@ -580,6 +579,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         yield return new WaitForSeconds(AbilityWindupFor(index));
         offensiveWindup = null;
         if (isDying || (director != null && director.IsPaused)) yield break;
+        if (director != null) director.RecordPowerUse(index);
         offensiveRecoveryUntil = Time.time + AbilityRecoveryFor(index);
         Vector2 origin = transform.position;
         if (director != null) director.TryRevealSecret(index, origin, direction);

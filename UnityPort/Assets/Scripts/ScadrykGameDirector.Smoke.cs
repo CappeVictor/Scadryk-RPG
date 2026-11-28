@@ -124,9 +124,9 @@ public sealed partial class ScadrykGameDirector
         if (!SmokeSettingsPreferenceNormalization())
         { SmokeFail("As preferências salvas não recuperam valores padrão ou aceitam gravar NaN/infinito"); yield break; }
         Debug.Log("SCADRYK_SMOKE: preferências corrompidas usam padrões seguros, entradas não finitas não são salvas e dados originais são restaurados");
-        if (!ScadrykPlayerController.CanMeasureTerrainExposure(false, false) ||
-            ScadrykPlayerController.CanMeasureTerrainExposure(true, false) ||
-            ScadrykPlayerController.CanMeasureTerrainExposure(false, true))
+        if (!ScadrykPlayerController.CanMeasureActivePlay(false, false) ||
+            ScadrykPlayerController.CanMeasureActivePlay(true, false) ||
+            ScadrykPlayerController.CanMeasureActivePlay(false, true))
         { SmokeFail("A exposição ambiental ignora pausa ou continua sendo contada após a derrota"); yield break; }
         Debug.Log("SCADRYK_SMOKE: telemetria ambiental continua ativa no jogo e para na pausa ou na derrota");
         Vector2 cappedFlow = ScadrykTerrainZone.CombineFlow(Vector2.right * 1.8f, Vector2.right * 1.8f);
@@ -1135,6 +1135,16 @@ public sealed partial class ScadrykGameDirector
         SubmitGamepadOverlay();
         if (confirmNewJourney || overlaySelection != 0) { SmokeFail("Cancelar a jornada nova não restaurou o menu sem apagar o checkpoint"); yield break; }
         Debug.Log("SCADRYK_SMOKE: nova jornada com save pode ser cancelada");
+        float playTimeBeforeProbe = roomActiveSeconds;
+        AccumulateActivePlay(0.25f);
+        bool activeTimeAdvances = Mathf.Abs(roomActiveSeconds - playTimeBeforeProbe - 0.25f) < 0.001f;
+        bool savedMemoryModal = memoryModal;
+        memoryModal = true;
+        AccumulateActivePlay(1f);
+        memoryModal = savedMemoryModal;
+        AccumulateActivePlay(float.NaN);
+        if (!activeTimeAdvances || Mathf.Abs(roomActiveSeconds - playTimeBeforeProbe - 0.25f) > 0.001f)
+        { SmokeFail("A lembrança modal ou um tempo inválido entrou no cronômetro ativo"); yield break; }
         roomActiveSeconds = 17f;
         roomDeaths = 0;
         roomHitsTaken = 2;
@@ -1951,9 +1961,19 @@ public sealed partial class ScadrykGameDirector
                 if (string.IsNullOrEmpty(InputBinding(5)) || !statusMessage.Contains(PowerAcquisitionHint(2, InputBinding(5))))
                 { SmokeFail("O aviso do terceiro poder não explicou seu efeito e vínculo antes da luta final"); yield break; }
                 smokeRestoreFinalGuardianForRestart = true;
+                float clockBeforeDeath = roomActiveSeconds;
+                float availabilityBeforeDeath = roomPowerAvailableSeconds[2];
                 player.TakeDamage(player.MaxHealth + 1f);
+                if (!player.IsDying)
+                { SmokeFail("O dano de teste não iniciou a derrota"); yield break; }
                 float deathRestartDeadline = Time.time + 3f;
-                while (player.Health <= 0f && Time.time < deathRestartDeadline) yield return null;
+                while (player.IsDying && Time.time < deathRestartDeadline)
+                {
+                    if (Mathf.Abs(roomActiveSeconds - clockBeforeDeath) > 0.001f ||
+                        Mathf.Abs(roomPowerAvailableSeconds[2] - availabilityBeforeDeath) > 0.001f)
+                    { SmokeFail("O cronômetro contou tempo enquanto a animação de derrota estava ativa"); yield break; }
+                    yield return null;
+                }
                 smokeRestoreFinalGuardianForRestart = false;
                 if (player.Health <= 0f || roomHitsTaken != 1 || finalBoss != null || resumeFinalGuardianInterlude || enemiesRemaining != 1 ||
                     memoryText != GuardianMemories[PhaseNames.Length - 1] || memoryUntil <= Time.time)
@@ -2129,14 +2149,15 @@ public sealed partial class ScadrykGameDirector
                 var useAbility = typeof(ScadrykPlayerController).GetMethod("UseAbility", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 if (useAbility == null) { SmokeFail("Ação de poder indisponível"); yield break; }
                 Vector2 previousFacing = player.Facing;
+                int usesBeforeCast = roomPowerUses[phaseIndex];
                 facingField.SetValue(player, testDirection);
                 useAbility.Invoke(player, new object[] { phaseIndex });
                 facingField.SetValue(player, previousFacing);
-                if (player.AbilityCooldownLeft(phaseIndex) <= 0f)
+                if (player.AbilityCooldownLeft(phaseIndex) <= 0f || roomPowerUses[phaseIndex] != usesBeforeCast)
                 { SmokeFail("Poder recebido não pôde ser usado imediatamente na fase " + phaseIndex); yield break; }
                 yield return new WaitForSeconds(ScadrykPlayerController.AbilityWindupFor(phaseIndex) + 0.03f);
                 bool tacticalEffect = phaseIndex == 0 ? testHealth.IsStaggered : phaseIndex == 1 ? testHealth.IsExposed : (testHealth.IsKnockedBack || testHealth.IsStaggered);
-                if (testHealth.Health >= 1000f || !tacticalEffect)
+                if (testHealth.Health >= 1000f || !tacticalEffect || roomPowerUses[phaseIndex] != usesBeforeCast + 1)
                 { SmokeFail("Poder da fase " + phaseIndex + " não causou dano ou não aplicou seu efeito tático"); yield break; }
                 if (phaseIndex == 1)
                 {

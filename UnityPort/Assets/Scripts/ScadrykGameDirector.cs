@@ -195,13 +195,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
         ApplyPauseTimeScale();
         if (audio != null) audio.SetCombatIntensity(ScadrykAudio.CombatIntensityFor(activeEnemies.Count,
             phaseGuardian != null || finalBoss != null, IsPaused));
-        if (!showTitle && !isPaused && !showOptions && !victory && !transitioning && !showOpeningStory && !showWorldMap)
-        {
-            roomActiveSeconds += Time.deltaTime;
-            if (player != null)
-                for (int power = 0; power < roomPowerAvailableSeconds.Length; power++)
-                    if (player.HasAbility(power)) roomPowerAvailableSeconds[power] += Time.deltaTime;
-        }
+        AccumulateActivePlay(Time.deltaTime);
         if (ShouldAccumulateProgressHint(IsPaused, enemiesRemaining, anchorsActivated, anchorsRequired, statusUntil, Time.time))
             progressHintSeconds += Time.deltaTime;
         else if (enemiesRemaining > 0 || anchorsActivated >= anchorsRequired) progressHintSeconds = 0f;

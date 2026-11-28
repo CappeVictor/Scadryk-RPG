@@ -5,6 +5,17 @@ using UnityEngine;
 
 public sealed partial class ScadrykGameDirector
 {
+    private void AccumulateActivePlay(float seconds)
+    {
+        if (player == null || roomSessionRecorded ||
+            !ScadrykPlayerController.CanMeasureActivePlay(player.IsDying, IsPaused) ||
+            seconds <= 0f || float.IsNaN(seconds) || float.IsInfinity(seconds)) return;
+
+        roomActiveSeconds += seconds;
+        for (int power = 0; power < roomPowerAvailableSeconds.Length; power++)
+            if (player.HasAbility(power)) roomPowerAvailableSeconds[power] += seconds;
+    }
+
     public void RecordPowerUse(int index)
     {
         if (index >= 0 && index < roomPowerUses.Length) roomPowerUses[index]++;
