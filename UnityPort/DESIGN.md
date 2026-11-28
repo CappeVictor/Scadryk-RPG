@@ -2,6 +2,8 @@
 
 ## Revisão de estado (28/11/2026; branch `codex/unity-playable-phase-maps`)
 
+**Estouro prepara um combo de dano (28/11/2026, commit `9382dcd`):** o bônus de 30% aplicado aos golpes recebidos enquanto o Eco está exposto agora tem um cálculo nomeado e reutilizado pelo combate. O smoke cobre o valor de dano normal e exposto (20 → 26), além de rejeitar dano negativo; não foi executado. Unity `6000.6.9f1` compilou sem diagnósticos C# e a build Windows passou com fontes limpas (`9382dcdcd590`, `2026-11-28T16:30:08Z`). A utilidade tática ainda precisa de validação em gameplay.
+
 **Golpe fatal identificado após a derrota (28/11/2026, commit `612dd89`):** cada ataque que causa dano passa seu rótulo ao jogador; o último golpe recebido é preservado durante o reinício da sala e aparece na mensagem de retomada. Isso inclui ataques diretos, projéteis e padrões do Arauto. O smoke cobre o nome, o fallback genérico e a preservação da mensagem, mas não foi executado. Unity `6000.6.9f1` compilou sem diagnósticos C#; a build Windows passou com fontes limpas (`612dd898d1f5`, `2026-11-28T14:46:38Z`). Ainda falta confirmar a leitura do resumo em combate.
 
 
