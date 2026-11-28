@@ -227,6 +227,12 @@ public sealed partial class ScadrykGameDirector
             ScadrykActorAnimator.WindupStrength(2f, 1f, 1f) != 1f)
         { SmokeFail("A preparação animada não percorre o início, meio e fim do aviso inimigo"); yield break; }
         Debug.Log("SCADRYK_SMOKE: pose de preparação acompanha o aviso até a resolução do ataque");
+        if (Mathf.Abs(ScadrykActorAnimator.HitReactionStrength(0.5f, false) - 0.5f) > 0.001f ||
+            Mathf.Abs(ScadrykActorAnimator.HitReactionStrength(0.5f, true) - 0.175f) > 0.001f ||
+            ScadrykActorAnimator.HitReactionStrength(-1f, true) != 0f ||
+            ScadrykActorAnimator.HitReactionStrength(2f, true) > 0.35f)
+        { SmokeFail("Reduzir flashes precisa atenuar a reação visual ao dano sem remover o feedback por completo"); yield break; }
+        Debug.Log("SCADRYK_SMOKE: opção reduzir flashes atenua deformação e clarão da reação ao dano");
         Vector2 dashUp = ScadrykActorAnimator.DashVisualOffset(Vector2.up, 0.5f);
         Vector2 dashDown = ScadrykActorAnimator.DashVisualOffset(Vector2.down, 0.5f);
         Vector2 dashLeft = ScadrykActorAnimator.DashVisualOffset(Vector2.left, 0.5f);

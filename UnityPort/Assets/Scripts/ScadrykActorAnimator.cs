@@ -71,6 +71,9 @@ public sealed class ScadrykActorAnimator : MonoBehaviour
         return Mathf.Sin(progress * Mathf.PI);
     }
 
+    internal static float HitReactionStrength(float progress, bool reduceFlash) =>
+        Mathf.Clamp01(progress) * (reduceFlash ? 0.35f : 1f);
+
     public void PlayWindup(Vector2 direction, float duration)
     {
         if (direction.sqrMagnitude > 0.01f) attackDirection = direction.normalized;
@@ -145,7 +148,7 @@ public sealed class ScadrykActorAnimator : MonoBehaviour
 
         float dash = Mathf.Clamp01((dashUntil - Time.time) / 0.2f);
         Vector2 dashOffset = DashVisualOffset(dashDirection, dash);
-        float hit = Mathf.Clamp01((hitUntil - Time.time) / 0.24f);
+        float hit = HitReactionStrength((hitUntil - Time.time) / 0.24f, ScadrykSettings.ReduceFlash);
         float death = deathStartedAt < 0f ? 0f : Mathf.Clamp01((Time.time - deathStartedAt) / 0.72f);
         if (dash > 0f && Time.time >= nextTrailAt && visualRenderer != null)
         {
