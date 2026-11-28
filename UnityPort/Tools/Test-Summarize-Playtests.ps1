@@ -27,6 +27,9 @@ try {
     $sessionHeader = 'session_id,phase,room,seconds,deaths,unclear_attacks,crescent,salt,tide,enemies_left,completed,current_entries,current_seconds,input_mode,seals_revealed,shallow_water_seconds,resonance_activations,salt_crosswind_seconds'
     $sessionRows = @(
         'beginner,1,1,60,0,0,0,0,0,0,true,0,0,keyboard,0,0,0,7',
+        'beginner,2,1,60,0,0,2,0,0,0,true,0,0,keyboard,0,0,0,0',
+        'beginner,3,1,60,0,0,1,2,0,0,true,0,0,keyboard,0,0,0,0',
+        'beginner,3,3,60,0,0,1,2,3,0,true,0,0,keyboard,0,0,0,0',
         'intermediate1,1,1,60,0,0,0,0,0,0,true,0,0,keyboard,0,0,0,0',
         'intermediate2,1,2,60,0,0,0,0,0,0,true,0,0,keyboard,0,0,0,4'
     )
@@ -71,7 +74,19 @@ try {
     $v9SummaryPath = Join-Path $fixtureRoot 'v9-summary.csv'
     & $summaryScript -SessionsPath (Join-Path $fixtureRoot 'sessions.csv') -OutputPath $v9SummaryPath | Out-Null
     $v9Rows = @(Import-Csv -LiteralPath $v9SummaryPath)
-    Assert-Condition (($v9Rows | Where-Object session_id -eq 'beginner').salt_crosswind_seconds -eq '7') 'O resumo v9 perdeu a exposição à corrente de sal.'
+    $beginnerOpeningRow = $v9Rows | Where-Object { $_.session_id -eq 'beginner' -and $_.phase -eq '1' -and $_.room -eq '1' }
+    Assert-Condition ($beginnerOpeningRow.salt_crosswind_seconds -eq '7') 'O resumo v9 perdeu a exposição à corrente de sal.'
+    $beginnerPowerRows = @($v9Rows | Where-Object session_id -eq 'beginner')
+    $lockedCrescentRoom = $beginnerPowerRows | Where-Object { $_.phase -eq '1' -and $_.room -eq '1' }
+    $crescentRoom = $beginnerPowerRows | Where-Object { $_.phase -eq '2' -and $_.room -eq '1' }
+    $saltRoom = $beginnerPowerRows | Where-Object { $_.phase -eq '3' -and $_.room -eq '1' }
+    $tideRoom = $beginnerPowerRows | Where-Object { $_.phase -eq '3' -and $_.room -eq '3' }
+    Assert-Condition ([string]::IsNullOrWhiteSpace($lockedCrescentRoom.crescent_uses_per_active_minute) -and
+        [double]$crescentRoom.crescent_uses_per_active_minute -eq 2 -and
+        [double]$saltRoom.salt_uses_per_active_minute -eq 2 -and
+        [double]$tideRoom.tide_uses_per_active_minute -eq 3) 'A frequência por sala incluiu poder bloqueado ou calculou uso/minuto incorretamente.'
+    $rateSummary = & $summaryScript -SessionsPath (Join-Path $fixtureRoot 'sessions.csv') 2>&1 | Out-String
+    Assert-Condition ($rateSummary.Contains('beginner: Crescente 1.33/min; Estouro 2/min; Rompante 3/min')) 'O resumo por sessão omitiu frequência normalizada pelos minutos disponíveis de cada poder.'
 
     $legacyHeader = ($sessionHeader -split ',') | Where-Object { $_ -ne 'salt_crosswind_seconds' }
     $legacyRows = @($sessionRows | ForEach-Object { $_.Substring(0, $_.LastIndexOf(',')) })
@@ -79,7 +94,8 @@ try {
     $legacySummaryPath = Join-Path $fixtureRoot 'legacy-summary.csv'
     & $summaryScript -SessionsPath (Join-Path $fixtureRoot 'legacy-v8.csv') -OutputPath $legacySummaryPath | Out-Null
     $legacyRowsOut = @(Import-Csv -LiteralPath $legacySummaryPath)
-    Assert-Condition (($legacyRowsOut | Where-Object session_id -eq 'beginner').salt_crosswind_seconds -eq '0') 'CSV v8 legado não recebeu zero seguro para a nova métrica.'
+    $legacyBeginnerOpeningRow = $legacyRowsOut | Where-Object { $_.session_id -eq 'beginner' -and $_.phase -eq '1' -and $_.room -eq '1' }
+    Assert-Condition ($legacyBeginnerOpeningRow.salt_crosswind_seconds -eq '0') 'CSV v8 legado não recebeu zero seguro para a nova métrica.'
 
     $empty = Invoke-Summary 'empty-ratings.csv'
     Assert-Condition ($empty.Output.Contains('Cobertura das avaliações') -and $empty.Warnings.Count -eq 3) 'O CSV sem respostas não mostrou os três grupos pendentes.'

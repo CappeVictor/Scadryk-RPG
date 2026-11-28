@@ -14,6 +14,19 @@ $phaseNames = @('Bosque alagado', 'Bacia de sal', 'Costa das badaladas')
 $allowedExperience = @('iniciante', 'intermediária', 'experiente')
 $minimumRatingsPerExperience = 2
 
+function Get-UsesPerActiveMinute([int]$Uses, [int]$Seconds, [bool]$Available = $true) {
+    if (-not $Available) { return $null }
+    if ($Seconds -le 0) { return 0 }
+    return [math]::Round($Uses * 60.0 / $Seconds, 2)
+}
+
+function Get-UsesPerEligibleMinute($Rows, [string]$UseColumn) {
+    $seconds = ($Rows | Measure-Object seconds -Sum).Sum
+    $uses = ($Rows | Measure-Object $UseColumn -Sum).Sum
+    if ($null -eq $seconds -or $seconds -le 0) { return 0 }
+    return [math]::Round($uses * 60.0 / $seconds, 2)
+}
+
 if (-not (Test-Path -LiteralPath $SessionsPath -PathType Leaf)) {
     throw "CSV de sessões não encontrado: $SessionsPath"
 }
@@ -128,19 +141,26 @@ $details = foreach ($row in $sessions) {
         $_.session_id -eq $row.session_id -and $_.phase -eq $row.phase -and $_.room -eq $row.room
     })
     $patterns = @($roomEvents | ForEach-Object { $_.attack_patterns } | Where-Object { $_ } | Select-Object -Unique)
+    $activeSeconds = [int]$row.seconds
+    $crescentUses = [int]$row.crescent
+    $saltUses = [int]$row.salt
+    $tideUses = [int]$row.tide
     [pscustomobject]@{
         session_id = $row.session_id
         phase = $phase
         room = $room
         location = "$($phaseNames[$phase - 1]) $room"
-        seconds = [int]$row.seconds
+        seconds = $activeSeconds
         deaths = [int]$row.deaths
         unclear_attacks = [int]$row.unclear_attacks
         attack_marks = $roomEvents.Count
         attack_patterns = $patterns -join ' ; '
-        crescent = [int]$row.crescent
-        salt = [int]$row.salt
-        tide = [int]$row.tide
+        crescent = $crescentUses
+        crescent_uses_per_active_minute = Get-UsesPerActiveMinute $crescentUses $activeSeconds ($phase -ge 2)
+        salt = $saltUses
+        salt_uses_per_active_minute = Get-UsesPerActiveMinute $saltUses $activeSeconds ($phase -ge 3)
+        tide = $tideUses
+        tide_uses_per_active_minute = Get-UsesPerActiveMinute $tideUses $activeSeconds ($phase -eq 3 -and $room -eq 3)
         input_mode = $row.input_mode
         completed = [System.Convert]::ToBoolean($row.completed)
         enemies_left = [int]$row.enemies_left
@@ -155,6 +175,9 @@ $details = foreach ($row in $sessions) {
 
 $sessionSummary = foreach ($group in ($details | Group-Object session_id)) {
     $items = @($group.Group)
+    $crescentEligibleRooms = @($items | Where-Object { $_.phase -ge 2 })
+    $saltEligibleRooms = @($items | Where-Object { $_.phase -ge 3 })
+    $tideEligibleRooms = @($items | Where-Object { $_.phase -eq 3 -and $_.room -eq 3 })
     [pscustomobject]@{
         session_id = $group.Name
         rooms_recorded = $items.Count
@@ -164,8 +187,11 @@ $sessionSummary = foreach ($group in ($details | Group-Object session_id)) {
         unclear_attacks = ($items | Measure-Object unclear_attacks -Sum).Sum
         attack_marks = ($items | Measure-Object attack_marks -Sum).Sum
         crescent = ($items | Measure-Object crescent -Sum).Sum
+        crescent_uses_per_available_minute = Get-UsesPerEligibleMinute $crescentEligibleRooms 'crescent'
         salt = ($items | Measure-Object salt -Sum).Sum
+        salt_uses_per_available_minute = Get-UsesPerEligibleMinute $saltEligibleRooms 'salt'
         tide = ($items | Measure-Object tide -Sum).Sum
+        tide_uses_per_available_minute = Get-UsesPerEligibleMinute $tideEligibleRooms 'tide'
         salt_crosswind_seconds = ($items | Measure-Object salt_crosswind_seconds -Sum).Sum
         input_modes = (@($items.input_mode | Where-Object { $_ } | Select-Object -Unique) -join ', ')
     }
@@ -173,10 +199,19 @@ $sessionSummary = foreach ($group in ($details | Group-Object session_id)) {
 
 Write-Output 'Resumo por sessão'
 $sessionSummary | Format-Table -AutoSize | Out-String | Write-Output
+Write-Output 'Frequência de uso dos poderes (ativações por minuto nas salas em que estavam disponíveis)'
+foreach ($summary in $sessionSummary) {
+    $crescentRate = ([double]$summary.crescent_uses_per_available_minute).ToString('0.##', [cultureinfo]::InvariantCulture)
+    $saltRate = ([double]$summary.salt_uses_per_available_minute).ToString('0.##', [cultureinfo]::InvariantCulture)
+    $tideRate = ([double]$summary.tide_uses_per_available_minute).ToString('0.##', [cultureinfo]::InvariantCulture)
+    Write-Output ("{0}: Crescente {1}/min; Estouro {2}/min; Rompante {3}/min" -f $summary.session_id, $crescentRate, $saltRate, $tideRate)
+}
 Write-Output 'Detalhes por sala'
 $details | Sort-Object session_id, phase, room |
     Format-Table session_id, location, seconds, deaths, unclear_attacks, attack_marks,
-        crescent, salt, tide, current_seconds, salt_crosswind_seconds, shallow_water_seconds, completed, input_mode -AutoSize |
+        crescent, crescent_uses_per_active_minute, salt, salt_uses_per_active_minute,
+        tide, tide_uses_per_active_minute, current_seconds, salt_crosswind_seconds,
+        shallow_water_seconds, completed, input_mode -AutoSize |
     Out-String | Write-Output
 
 if (-not [string]::IsNullOrWhiteSpace($RatingsPath)) {
