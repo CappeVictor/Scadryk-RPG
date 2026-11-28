@@ -186,6 +186,10 @@ public sealed partial class ScadrykGameDirector
             CombatObjectiveLabel(2, 2, null, true, false) != "Derrotar o Arauto do Vazio")
         { SmokeFail("O objetivo ativo não acompanha combate, sinais, sequência e abertura do portal"); yield break; }
         Debug.Log("SCADRYK_SMOKE: objetivo ativo avança de combate para sinais e travessia do portal");
+        if (GuardianCombatObjective(0) != "Derrote a Raiz-Mor. Saia da faixa." ||
+            GuardianCombatObjective(1) != "Derrote a Vigia do Sal. Passe entre as linhas." ||
+            GuardianCombatObjective(2) != "Derrote o Vigia do Coro. Saia do anel.")
+        { SmokeFail("Os objetivos dos guardiões perderam as instruções de faixa, salva ou pulso"); yield break; }
         if (FirstRoomCombatInstruction(FirstRoomCombatLesson(0, 0, 1, false, false), "F", "B") !=
                 "Aproxime-se, mire no Eco e ataque (F)." ||
             FirstRoomCombatInstruction(FirstRoomCombatLesson(0, 0, 1, true, false), "F", "B") !=

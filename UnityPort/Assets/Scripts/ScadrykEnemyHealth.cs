@@ -258,10 +258,20 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         if (dead || !isWindup) return false;
         string direction = ThreatDirectionArrow(player != null ? (Vector2)player.transform.position : transform.position,
             transform.position);
-        label = direction + " " + lastAttackReadabilityLabel;
+        label = IsBoss && !isFinalBoss
+            ? direction + " " + lastAttackReadabilityLabel + " · " + GuardianCounterplay(biomeIndex)
+            : direction + " " + lastAttackReadabilityLabel;
         secondsUntilImpact = Mathf.Max(0f, windupEndsAt - Time.time);
         return !string.IsNullOrEmpty(label);
     }
+
+    internal static string GuardianCounterplay(int biome) => biome switch
+    {
+        0 => "Saia da faixa",
+        1 => "Passe entre as linhas",
+        2 => "Saia do anel",
+        _ => string.Empty
+    };
 
     internal static string ThreatDirectionArrow(Vector2 from, Vector2 threat)
     {

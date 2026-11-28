@@ -215,6 +215,8 @@ A tabela mostra os comandos padrão; ataque, esquiva, Pulso, poderes, interaçã
 
 Na primeira sala do Bosque, o objetivo do HUD ensina a se aproximar, mirar e acertar o primeiro Eco. Depois do primeiro corte que acertar, ele indica como esquivar dos golpes marcados se a pessoa ainda não usou a esquiva. Os comandos acompanham o dispositivo ativo e o remapeamento. Vencer o Eco mostra a saída, mesmo que a pessoa pule as dicas.
 
+Ao entrar nas arenas dos guardiões, o objetivo antecipa como reagir. Contra a Raiz-Mor, saia da faixa de raízes. Na salva da Vigia do Sal, passe entre as linhas. Contra o Vigia do Coro, saia do anel. A legenda de ameaça repete a instrução durante a preparação do golpe.
+
 No Bosque Alagado, as margens norte e sul têm poças opcionais que reduzem a velocidade; há espaço para contorná-las. As poças oscilam suavemente para sugerir água em movimento sem competir com os avisos de combate.
 
 O mapa da jornada conecta as três salas principais de cada bioma. Trechos concluídos ficam verdes, a rota até a sala atual fica ciano, próximos encontros aparecem como adiante e biomas ainda inacessíveis ficam marcados como selados. Setas nos nomes das salas indicam desvios; no minimapa, **◇ PEND.** indica selo ainda não obtido e **◆ FEITO**, selo liberado. O mapa completo também explica esses símbolos.

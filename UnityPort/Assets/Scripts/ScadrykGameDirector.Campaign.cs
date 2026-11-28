@@ -208,8 +208,16 @@ public sealed partial class ScadrykGameDirector
     private string ActiveObjectiveText(int lesson)
     {
         if (lesson != 0) return FirstRoomCombatInstruction(lesson, InputBinding(0), InputBinding(1));
+        if (phaseGuardian != null && enemiesRemaining > 0) return GuardianCombatObjective(phaseIndex);
         return ObjectiveText(phaseIndex, roomIndex, enemiesRemaining, anchorsActivated, anchorsRequired,
             anchorsNeedPulse, anchorsNeedSequence, gateObject != null, ActiveCombatObjectiveLabel(), InputBinding(6), InputBinding(2));
+    }
+
+    internal static string GuardianCombatObjective(int phase)
+    {
+        string name = GuardianNames[phase];
+        return "Derrote " + char.ToLowerInvariant(name[0]) + name.Substring(1) +
+            ". " + ScadrykEnemyHealth.GuardianCounterplay(phase) + ".";
     }
 
     internal static int FirstRoomCombatLesson(int phase, int room, int enemies, bool landedCut, bool dodged)
