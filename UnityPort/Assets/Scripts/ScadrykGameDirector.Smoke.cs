@@ -2303,10 +2303,12 @@ public sealed partial class ScadrykGameDirector
         int echoCountBeforeReveal = SmokeEffectCount("Liberated echo memory");
         playerHealthField.SetValue(player, player.MaxHealth - 35f);
         playerFacingField.SetValue(player, direction);
-        TryRevealSecret((requiredPower + 1) % 3, validSource);
-        TryRevealSecret(requiredPower, invalidSource);
+        TryRevealSecret((requiredPower + 1) % 3, validSource, direction);
+        TryRevealSecret(requiredPower, invalidSource, direction);
+        if (requiredPower != 1) TryRevealSecret(requiredPower, validSource, -direction);
         bool rejectedInvalidUses = worldSecret != null && Mathf.Abs(player.Health - (player.MaxHealth - 35f)) <= 0.01f;
-        if (rejectedInvalidUses) TryRevealSecret(requiredPower, validSource);
+        playerFacingField.SetValue(player, -direction);
+        if (rejectedInvalidUses) TryRevealSecret(requiredPower, validSource, direction);
         bool grantedReward = worldSecret == null && Mathf.Abs(player.Health - player.MaxHealth) <= 0.01f &&
             player.HasPowerEcho(requiredPower) && statusMessage.Contains(PowerEchoRewardText(requiredPower));
         bool echoVisualShown = SmokeEffectCount("Liberated echo memory") > echoCountBeforeReveal;

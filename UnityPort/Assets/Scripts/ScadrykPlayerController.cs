@@ -530,7 +530,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         yield return new WaitForSeconds(AbilityWindupFor(index));
         if (isDying || (director != null && director.IsPaused)) yield break;
         Vector2 origin = transform.position;
-        if (director != null) director.TryRevealSecret(index, origin);
+        if (director != null) director.TryRevealSecret(index, origin, direction);
         if (index == 0) ScadrykEffects.AbilityCrescent(origin, direction);
         else if (index == 1) ScadrykEffects.AbilitySaltburst(origin, ScadrykEffects.AbilitySaltburstVisualDiameter(radius));
         else ScadrykEffects.AbilityTidebreaker(origin, direction);
@@ -573,9 +573,6 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         float across = Mathf.Abs(offset.x * -forward.y + offset.y * forward.x);
         return Mathf.Abs(along - forwardCenter) <= size.x * 0.5f + targetRadius && across <= size.y * 0.5f + targetRadius;
     }
-
-    internal bool AbilityFootprintContainsPoint(int index, Vector2 target, Vector2 origin, float targetRadius = 0f)
-        => AbilityFootprintContainsPoint(index, target, origin, facing, targetRadius);
 
     internal static bool AbilityFootprintContainsPoint(int index, Vector2 target, Vector2 origin, Vector2 direction, float targetRadius = 0f)
     {

@@ -557,12 +557,13 @@ public sealed partial class ScadrykGameDirector
         return true;
     }
 
-    public void TryRevealSecret(int power, Vector2 source)
+    internal void TryRevealSecret(int power, Vector2 source, Vector2 direction)
     {
         if (worldSecret == null) return;
         int requiredPower = RequiredWorldSecretPower();
         Vector2 spot = worldSecret.transform.position;
-        if (power != requiredPower || player == null || !player.AbilityFootprintContainsPoint(requiredPower, spot, source) ||
+        if (power != requiredPower || player == null ||
+            !ScadrykPlayerController.AbilityFootprintContainsPoint(requiredPower, spot, source, direction) ||
             ScadrykPlayerController.AbilityPathIsBlocked(requiredPower, source, spot)) return;
         if (!smokeRun) ScadrykAudio.Play(ScadrykCue.EchoReleased);
         ScadrykEffects.Burst(spot, PhaseAccentColors[phaseIndex], 1.5f);
