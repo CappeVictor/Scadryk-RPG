@@ -921,6 +921,11 @@ public sealed partial class ScadrykGameDirector
             ScadrykPlayerController.AbilityFootprintContainsPoint(0, new Vector2(3f, 0f), Vector2.zero, Vector2.up))
         { SmokeFail("Os poderes não anunciam início, mantêm recuperação ou atingem segundo a mira fixada no começo da ação"); yield break; }
         Debug.Log("SCADRYK_SMOKE: poderes têm preparação/recuperação, mira fixa e aprimoramentos opcionais distintos");
+        if (Mathf.Abs(ScadrykEnemyHealth.IncomingDamageForExposure(20f, false) - 20f) > 0.001f ||
+            Mathf.Abs(ScadrykEnemyHealth.IncomingDamageForExposure(20f, true) - 26f) > 0.001f ||
+            ScadrykEnemyHealth.IncomingDamageForExposure(-1f, true) != 0f)
+        { SmokeFail("Estouro não aplica exatamente 30% de dano extra aos golpes seguintes sem dano negativo"); yield break; }
+        Debug.Log("SCADRYK_SMOKE: Estouro amplia em 30% o dano subsequente e não permite dano negativo");
         if (!RebindingCanBeCancelled(-1, 2) || !RebindingCanBeCancelled(4, -1) || RebindingCanBeCancelled(-1, -1) ||
             CanCaptureRebindKey(10, 10) || !CanCaptureRebindKey(11, 10))
         { SmokeFail("Cancelar remapeamento ou proteger a tecla de confirmação deixou de funcionar"); yield break; }

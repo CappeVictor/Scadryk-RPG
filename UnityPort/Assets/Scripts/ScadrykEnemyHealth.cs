@@ -5,6 +5,7 @@ using System.Collections.Generic;
 [RequireComponent(typeof(Rigidbody2D), typeof(CircleCollider2D))]
 public sealed class ScadrykEnemyHealth : MonoBehaviour
 {
+    internal const float ExposedDamageMultiplier = 1.3f;
     internal const float FinalWaveOuterRadius = 6.7f;
     internal const float FinalWaveSafeRadius = 2.2f;
     internal const float FinalStarfallRadius = 1.75f;
@@ -65,6 +66,8 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     internal static float FinalStarfallWarningDurationForSettings(int stage, bool extendedWarnings) =>
         FinalBossWindupDurationForSettings(stage, extendedWarnings) + FinalStarfallImpactDelay;
     internal static float SaltExposureDuration(bool boss, bool echo) => boss ? (echo ? 4f : 3f) : (echo ? 7f : 5f);
+    internal static float IncomingDamageForExposure(float amount, bool exposed) =>
+        Mathf.Max(0f, amount) * (exposed ? ExposedDamageMultiplier : 1f);
     internal static float TidePushStrength(bool echo) => echo ? 7.2f : 5.5f;
     internal static float TidePushDuration(bool echo) => echo ? 0.31f : 0.24f;
     // Candidates are ordered by absolute turn, so the first clear ray is the best-aligned route.
@@ -975,7 +978,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     {
         if (dead || !ScadrykCombatRules.IsValidDamageAmount(amount)) return;
         int previousStage = FinalStage;
-        health -= amount * (Time.time < exposedUntil ? 1.3f : 1f);
+        health -= IncomingDamageForExposure(amount, IsExposed);
         if (isFinalBoss && health > 0f && FinalStage != previousStage)
         {
             if (isWindup) pendingFinalStageBreather = true;
