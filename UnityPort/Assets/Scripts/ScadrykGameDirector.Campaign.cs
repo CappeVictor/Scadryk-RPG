@@ -65,7 +65,8 @@ public sealed partial class ScadrykGameDirector
         if (follow == null) follow = cam.gameObject.AddComponent<ScadrykCameraFollow>();
     }
 
-    private void BuildPhase(int newPhase, int newRoom, bool newGame, bool preserveRoomSession = false, bool restoreOpenExit = false)
+    private void BuildPhase(int newPhase, int newRoom, bool newGame, bool preserveRoomSession = false,
+        bool restoreOpenExit = false, int restoreAnchorMask = 0)
     {
         restoreOpenExit &= SupportsSavedRoomExit(newPhase, newRoom);
         if (newGame) firstRoomLandedCut = firstRoomDodged = false;
@@ -92,7 +93,7 @@ public sealed partial class ScadrykGameDirector
         exitPosition = roomCenter + Vector2.right * 8.05f;
         levelRoot = new GameObject("Phase " + (phaseIndex + 1) + " map");
         DrawPhaseMap(levelRoot.transform);
-        BuildRoomAnchors(restoreOpenExit);
+        BuildRoomAnchors(restoreOpenExit, restoreAnchorMask);
         BuildWitness();
         if (player == null)
         {
@@ -132,6 +133,9 @@ public sealed partial class ScadrykGameDirector
         bool openingCoversFirstRoom = OpeningStoryCoversRoomStatus(showOpeningStory, phaseIndex, roomIndex);
         statusMessage = roomIndex == RoomsPerPhase - 1 ? GuardianIntroductions[phaseIndex] : RoomStories[phaseIndex * RoomsPerPhase + roomIndex];
         statusUntil = Time.time + (openingCoversFirstRoom ? 0f : roomIndex == RoomsPerPhase - 1 ? 8f : 6f);
+        if (anchorsNeedSequence && anchorsActivated > 0 && anchorsActivated < anchorsRequired)
+            ShowStatus(AnchorActivationFeedback(phaseIndex * RoomsPerPhase + roomIndex,
+                anchorsActivated, anchorsRequired, InputBinding(2)), 6f);
         RecordCurrentRoomStory();
         if (restoreOpenExit) UnlockExit(restoringCheckpoint: true);
         else if (finalBossAlreadyDefeated) UnlockExit();
@@ -557,7 +561,8 @@ public sealed partial class ScadrykGameDirector
         bool interludeWasPending = resumeFinalGuardianInterlude;
         string deathSource = player != null ? player.LastDamageSource : null;
         if (player != null) player.ResetCombatCooldowns();
-        BuildPhase(phaseIndex, roomIndex, false, true);
+        BuildPhase(phaseIndex, roomIndex, false, true, restoreOpenExit: roomExit != null,
+            restoreAnchorMask: activatedAnchorMask);
         resumeFinalGuardianInterlude = ShouldContinueFinalGuardianInterludeAfterRestart(interludeWasPending, resumeFinalGuardianInterlude);
         StartFinalGuardianInterlude();
         ShowStatus(DeathRestartMessage(deathSource), 2.5f);

@@ -391,6 +391,10 @@ public sealed partial class ScadrykGameDirector
             PlayerPrefs.SetString(CheckpointProgressKey(checkpointTestPrefix), "{\"version\":1,\"phase\":2,\"room\":1}");
             bool oldRecordLeavesExitLocked = TryLoadCheckpoint(checkpointTestPrefix, out int oldPhase, out int oldRoom, out bool oldExit) &&
                 oldPhase == 2 && oldRoom == 1 && !oldExit;
+            WriteCheckpoint(checkpointTestPrefix, 2, 1, anchorMask: 1);
+            bool restoresPartialResonance = TryLoadCheckpoint(checkpointTestPrefix, out int beaconPhase,
+                out int beaconRoom, out bool beaconExit, out int beaconMask) &&
+                beaconPhase == 2 && beaconRoom == 1 && !beaconExit && beaconMask == 1;
             WriteCheckpoint(checkpointTestPrefix, 2, 1, exitUnlocked: true);
             bool restoresOpenExit = TryLoadCheckpoint(checkpointTestPrefix, out int clearPhase, out int clearRoom, out bool clearExit) &&
                 clearPhase == 2 && clearRoom == 1 && clearExit;
@@ -493,7 +497,8 @@ public sealed partial class ScadrykGameDirector
             witnessProgressRoundTrip = witnessStartsAtFirstLine && restoresWitnessLine && clampsWitnessLine && clearsWitnessLines;
             checkpointRoundTrip = newGameDefaults && quitCheckpointStateIsValid && campaignProgressCleanupRoundTrip && ignoresOrphanedRoom &&
                 ignoresOrphanedPhase && restoresLegacyCheckpoint && restoresLastPortal && partialCheckpointUsesRecoveryPair &&
-                damagedCheckpointUsesRecoveryPair && clampsInvalidData && oldRecordLeavesExitLocked && restoresOpenExit && ignoresOpenExitForBoss;
+                damagedCheckpointUsesRecoveryPair && clampsInvalidData && oldRecordLeavesExitLocked && restoresPartialResonance &&
+                restoresOpenExit && ignoresOpenExitForBoss;
         }
         finally
         {
@@ -2329,6 +2334,21 @@ public sealed partial class ScadrykGameDirector
         if (newJourneyRoom == null || ActiveRoomRoot != newJourneyRoom || player.IsDying ||
             player.Health != player.MaxHealth || roomDeaths != 0)
         { SmokeFail("A derrota da jornada anterior afetou a primeira sala da nova jornada"); yield break; }
+        BuildPhase(1, 1, false, restoreAnchorMask: 2);
+        if (anchorsActivated != 1 || roomAnchors[0] == null || roomAnchors[1] != null || roomExit != null)
+        { SmokeFail("O checkpoint confundiu os dois cristais de sal acionáveis em qualquer ordem"); yield break; }
+        BuildPhase(2, 1, false, restoreAnchorMask: 2);
+        if (anchorsActivated != 0 || roomAnchors[0] == null || roomAnchors[1] == null)
+        { SmokeFail("Um checkpoint incoerente deixou o sino salvo antes do farol"); yield break; }
+        BuildPhase(2, 1, false, restoreAnchorMask: 1);
+        if (anchorsActivated != 1 || roomAnchors[0] != null || roomAnchors[1] == null || !statusMessage.Contains("sino do recife"))
+        { SmokeFail("O checkpoint do farol não reabriu a sala apontando para o sino do recife"); yield break; }
+        RestartCurrentRoom();
+        if (anchorsActivated != 1 || roomAnchors[0] != null || roomAnchors[1] == null)
+        { SmokeFail("Reiniciar a sala apagou o farol já acionado"); yield break; }
+        TryPulseAnchor(roomAnchors[1].transform.position);
+        if (anchorsActivated != 2 || roomAnchors[1] != null)
+        { SmokeFail("O sino do recife não respondeu depois da retomada do farol"); yield break; }
         BuildPhase(2, 1, false, restoreOpenExit: true);
         if (enemiesRemaining != 0 || activeEnemies.Count != 0 || anchorsRequired != 2 || anchorsActivated != 2 ||
             roomAnchors[0] != null || roomAnchors[1] != null || roomExit == null)

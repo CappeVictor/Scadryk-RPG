@@ -6,19 +6,27 @@ public sealed partial class ScadrykGameDirector
     private SpriteRenderer witnessRenderer;
     private SpriteRenderer witnessReflectionRenderer;
     private Transform witnessVisualTransform;
+    private int activatedAnchorMask;
 
-    private void BuildRoomAnchors(bool alreadyActivated)
+    private void BuildRoomAnchors(bool alreadyActivated, int restoredMask)
     {
         roomAnchors[0] = roomAnchors[1] = null;
         int id = phaseIndex * RoomsPerPhase + roomIndex;
         Vector2[] offsets = RoomAnchorOffsets(phaseIndex, roomIndex);
         anchorsNeedSequence = id == 7;
         anchorsRequired = offsets.Length;
-        anchorsActivated = alreadyActivated ? anchorsRequired : 0;
+        int validMask = (1 << anchorsRequired) - 1;
+        activatedAnchorMask = alreadyActivated ? validMask : (Mathf.Max(0, restoredMask) & validMask);
+        if (anchorsNeedSequence && (activatedAnchorMask & 1) == 0) activatedAnchorMask = 0;
+        anchorsActivated = 0;
         anchorsNeedPulse = id == 4 || id == 7;
-        if (alreadyActivated) return;
         for (int i = 0; i < anchorsRequired; i++)
         {
+            if ((activatedAnchorMask & (1 << i)) != 0)
+            {
+                anchorsActivated++;
+                continue;
+            }
             Vector2 offset = offsets[i];
             string anchorName = anchorsNeedSequence ? (i == 0 ? "Coast beacon resonator" : "Reef bell resonator") :
                 anchorsNeedPulse ? "Resonant world object" : "Memory world object";
@@ -179,6 +187,7 @@ public sealed partial class ScadrykGameDirector
         GameObject anchor = roomAnchors[index];
         if (anchor == null) return;
         roomAnchors[index] = null;
+        activatedAnchorMask |= 1 << index;
         anchorsActivated++;
         progressHintSeconds = 0f;
         hintStage = 0;
@@ -194,6 +203,7 @@ public sealed partial class ScadrykGameDirector
             if (id == 6) ShowMemory("Um sino encalhado repete o pedido dos navegantes: não apagar a lembrança da onda. Eles não pedem vingança; pedem que alguém a escute.", 8f);
             if (enemiesRemaining == 0) UnlockExit();
         }
+        if (roomExit == null) SaveProgress(phaseIndex, roomIndex);
     }
 
     internal static string AnchorActivationFeedback(int roomId, int activated, int required, string pulseBinding)
