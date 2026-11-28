@@ -89,6 +89,29 @@ try {
     $rateSummary = & $summaryScript -SessionsPath (Join-Path $fixtureRoot 'sessions.csv') 2>&1 | Out-String
     Assert-Condition ($rateSummary.Contains('beginner: Crescente 1.33/min; Estouro 2/min; Rompante 6/min') -and $rateSummary.Contains('hits_taken')) 'O resumo por sessão omitiu frequência normalizada pelos segundos reais ou contagem de golpes recebidos.'
 
+    $balanceSessions = Join-Path $fixtureRoot 'balance.csv'
+    $balanceAttacks = Join-Path $fixtureRoot 'balance-attacks.csv'
+    $balanceDetails = Join-Path $fixtureRoot 'balance-details.csv'
+    [IO.File]::WriteAllLines($balanceSessions, @(
+        $sessionHeader,
+        'first,1,3,40,1,2,2,0,0,0,true,0,0,keyboard,0,0,0,0,20,0,0,2',
+        'second,1,3,80,2,1,1,0,0,0,true,0,0,keyboard,0,0,0,0,10,0,0,4',
+        'third,1,3,500,0,0,0,0,0,1,false,0,0,keyboard,0,0,0,0,0,0,0,1'
+    ))
+    [IO.File]::WriteAllLines($balanceAttacks, @(
+        'session_id,utc,phase,room,attack_patterns',
+        'first,2026-11-28T00:00:00Z,1,3,Raízes | Pulso',
+        'first,2026-11-28T00:00:05Z,1,3,Raízes',
+        'second,2026-11-28T00:00:08Z,1,3,Raízes',
+        'orphan,2026-11-28T00:00:10Z,1,3,Evento órfão'
+    ))
+    $balance = & $summaryScript -SessionsPath $balanceSessions -AttackClarityPath $balanceAttacks -OutputPath $balanceDetails | Out-String
+    $firstBalanceRow = Import-Csv -LiteralPath $balanceDetails | Where-Object session_id -eq 'first'
+    Assert-Condition ($firstBalanceRow.crescent_uses_per_active_minute -eq '6') 'O primeiro guardião omitiu o poder usado após o desbloqueio.'
+    Assert-Condition ($balance -match '(?m)^Bosque alagado 3\s+3\s+2\s+60(?:[,.]00)?\s+3(?:[,.]00)?\s+7(?:[,.]00)?\s+3(?:[,.]00)?\s+6(?:[,.]00)?\s*$') 'A mediana incluiu uma tentativa incompleta ou o resumo da sala perdeu contagens e frequência.'
+    Assert-Condition ($balance -match '(?m)^\s*1\s+3\s+Raízes\s+3\s+2\s*$' -and
+        $balance -match '(?m)^\s*1\s+3\s+Pulso\s+1\s+1\s*$' -and -not $balance.Contains('Evento órfão')) 'As marcações simultâneas, sessões distintas ou eventos órfãos foram contabilizados incorretamente.'
+
     $v10Header = ($sessionHeader -split ',') | Where-Object { $_ -ne 'hits_taken' }
     $v10Rows = @($sessionRows | ForEach-Object { (($_ -split ',') | Select-Object -First 21) -join ',' })
     [IO.File]::WriteAllText((Join-Path $fixtureRoot 'v10.csv'), (($v10Header -join ',') + "`n" + ($v10Rows -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
@@ -172,10 +195,10 @@ try {
     catch { $duplicateRoomRejected = $_.Exception.Message -like '*Sala duplicada*' }
     Assert-Condition $duplicateRoomRejected 'A coleta aceitou a mesma sala duas vezes na sessão.'
 
-    Write-Output 'PASS: resumo v11/v10/v9/v8 e coleta em duas máquinas com filtro por ID, fichas e eventos; rejeição de revisão incorreta e sala duplicada.'
+    Write-Output 'PASS: balanceamento por sala, padrões de ataque, CSVs v11/v10/v9/v8 e coleta de duas máquinas.'
 }
 finally {
-    foreach ($name in @('sessions.csv', 'empty-session-id.csv', 'ratings.csv', 'empty-ratings.csv', 'orphan-ratings.csv', 'v11-summary.csv', 'v10.csv', 'v10-legacy-summary.csv', 'v9.csv', 'v9-summary.csv', 'legacy-v8.csv', 'legacy-summary.csv', 'merged.csv', 'wrong-build.csv')) {
+    foreach ($name in @('sessions.csv', 'empty-session-id.csv', 'ratings.csv', 'empty-ratings.csv', 'orphan-ratings.csv', 'v11-summary.csv', 'v10.csv', 'v10-legacy-summary.csv', 'v9.csv', 'v9-summary.csv', 'legacy-v8.csv', 'legacy-summary.csv', 'merged.csv', 'wrong-build.csv', 'balance.csv', 'balance-attacks.csv', 'balance-details.csv')) {
         $path = Join-Path $fixtureRoot $name
         if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path }
     }

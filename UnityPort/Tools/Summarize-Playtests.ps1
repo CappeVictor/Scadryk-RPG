@@ -23,8 +23,16 @@ function Get-UsesPerActiveMinute([double]$Uses, [double]$Seconds, [bool]$Availab
 function Get-UsesPerAvailableMinute($Rows, [string]$UseColumn, [string]$SecondsColumn) {
     $seconds = ($Rows | Measure-Object $SecondsColumn -Sum).Sum
     $uses = ($Rows | Measure-Object $UseColumn -Sum).Sum
-    if ($null -eq $seconds -or $seconds -le 0) { return 0 }
+    if ($null -eq $seconds -or $seconds -le 0) { return $null }
     return [math]::Round($uses * 60.0 / $seconds, 2)
+}
+
+function Get-CompletedMedianSeconds($Rows) {
+    $seconds = @($Rows | Where-Object completed | Sort-Object seconds | ForEach-Object { $_.seconds })
+    if ($seconds.Count -eq 0) { return $null }
+    $upper = [int][math]::Floor($seconds.Count / 2)
+    if ($seconds.Count % 2 -ne 0) { return $seconds[$upper] }
+    return ($seconds[$upper - 1] + $seconds[$upper]) / 2.0
 }
 
 if (-not (Test-Path -LiteralPath $SessionsPath -PathType Leaf)) {
@@ -158,6 +166,11 @@ $details = foreach ($row in $sessions) {
     $crescentAvailableSeconds = if ($hasPowerAvailabilityMetrics) { [double]::Parse($row.crescent_available_seconds, [cultureinfo]::InvariantCulture) } elseif ($crescentAvailable) { $activeSeconds } else { 0 }
     $saltAvailableSeconds = if ($hasPowerAvailabilityMetrics) { [double]::Parse($row.salt_available_seconds, [cultureinfo]::InvariantCulture) } elseif ($saltAvailable) { $activeSeconds } else { 0 }
     $tideAvailableSeconds = if ($hasPowerAvailabilityMetrics) { [double]::Parse($row.tide_available_seconds, [cultureinfo]::InvariantCulture) } elseif ($tideAvailable) { $activeSeconds } else { 0 }
+    if ($hasPowerAvailabilityMetrics) {
+        $crescentAvailable = $crescentAvailableSeconds -gt 0
+        $saltAvailable = $saltAvailableSeconds -gt 0
+        $tideAvailable = $tideAvailableSeconds -gt 0
+    }
     [pscustomobject]@{
         session_id = $row.session_id
         phase = $phase
@@ -228,6 +241,51 @@ $details | Sort-Object session_id, phase, room |
         tide, tide_uses_per_active_minute, current_seconds, salt_crosswind_seconds,
         shallow_water_seconds, completed, input_mode -AutoSize |
     Out-String | Write-Output
+
+$roomSummary = foreach ($group in ($details | Group-Object phase, room)) {
+    $items = @($group.Group)
+    [pscustomobject]@{
+        fase = $items[0].phase
+        sala = $items[0].room
+        local = $items[0].location
+        sessoes = @($items.session_id | Sort-Object -Unique).Count
+        concluidas = @($items | Where-Object completed).Count
+        mediana_s = Get-CompletedMedianSeconds $items
+        mortes = ($items | Measure-Object deaths -Sum).Sum
+        golpes = if ($hasPlayerHitsMetric) { ($items | Measure-Object hits_taken -Sum).Sum } else { $null }
+        marcacoes = ($items | Measure-Object unclear_attacks -Sum).Sum
+        'Crescente/min' = Get-UsesPerAvailableMinute $items 'crescent' 'crescent_available_seconds'
+        'Estouro/min' = Get-UsesPerAvailableMinute $items 'salt' 'salt_available_seconds'
+        'Rompante/min' = Get-UsesPerAvailableMinute $items 'tide' 'tide_available_seconds'
+    }
+}
+Write-Output 'Balanceamento por sala (mediana das conclusões e usos por minuto disponível)'
+$roomSummary | Sort-Object fase, sala |
+    Format-Table local, sessoes, concluidas, mediana_s, mortes, golpes, marcacoes, 'Crescente/min', 'Estouro/min', 'Rompante/min' -AutoSize |
+    Out-String -Width 160 | Write-Output
+
+$recordedRoomKeys = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+foreach ($detail in $details) { [void]$recordedRoomKeys.Add("$($detail.session_id)/$($detail.phase)/$($detail.room)") }
+$patternMarks = foreach ($event in $attackEvents) {
+    if (-not $recordedRoomKeys.Contains("$($event.session_id)/$($event.phase)/$($event.room)")) { continue }
+    foreach ($pattern in ($event.attack_patterns -split '\s*\|\s*' | Where-Object { $_ } | Select-Object -Unique)) {
+        [pscustomobject]@{ fase = [int]$event.phase; sala = [int]$event.room; padrao = $pattern; session_id = $event.session_id }
+    }
+}
+if ($patternMarks) {
+    $patternSummary = foreach ($group in ($patternMarks | Group-Object fase, sala, padrao)) {
+        [pscustomobject]@{
+            fase = $group.Group[0].fase
+            sala = $group.Group[0].sala
+            padrao = $group.Group[0].padrao
+            marcacoes = $group.Count
+            sessoes = @($group.Group.session_id | Sort-Object -Unique).Count
+        }
+    }
+    Write-Output 'Padrões associados às marcações de ataque (uma marcação pode ter vários padrões)'
+    $patternSummary | Sort-Object @{ Expression = 'marcacoes'; Descending = $true }, fase, sala, padrao |
+        Format-Table -AutoSize -Wrap | Out-String -Width 160 | Write-Output
+}
 
 if (-not [string]::IsNullOrWhiteSpace($RatingsPath)) {
     $ratingCoverage = foreach ($experience in $allowedExperience) {
