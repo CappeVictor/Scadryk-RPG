@@ -245,6 +245,13 @@ public sealed partial class ScadrykGameDirector
             ScadrykActorAnimator.StrideWave(0f, 1f, Mathf.PI * 0.5f)) < 0.5f)
         { SmokeFail("As animações dos Ecos e seus passos ainda começam sincronizados"); yield break; }
         Debug.Log("SCADRYK_SMOKE: Ecos usam fases individuais para passos e quadros de movimento");
+        if (ScadrykPlayerController.ShouldAdvanceWalkAnimation(0.14f) ||
+            ScadrykPlayerController.ShouldAdvanceWalkAnimation(0.15f) ||
+            !ScadrykPlayerController.ShouldAdvanceWalkAnimation(0.16f) ||
+            ScadrykPlayerController.ShouldAdvanceWalkAnimation(float.NaN) ||
+            ScadrykPlayerController.ShouldAdvanceWalkAnimation(float.PositiveInfinity))
+        { SmokeFail("A animação de Nara deve acompanhar velocidade física válida, não só uma tecla pressionada"); yield break; }
+        Debug.Log("SCADRYK_SMOKE: caminhada de Nara anima pelo movimento físico e para quando a colisão bloqueia o corpo");
         if (!RoomGroundOrientationsAreUnique())
         { SmokeFail("As três salas repetem a mesma orientação do cenário de fundo"); yield break; }
         Debug.Log("SCADRYK_SMOKE: fundos pintados variam entre as três salas de cada bioma");

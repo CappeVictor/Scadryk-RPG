@@ -320,7 +320,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         if (spriteFrames != null && spriteFrames.Length >= 16)
         {
             int row = Mathf.Abs(facing.x) > Mathf.Abs(facing.y) ? (facing.x < 0f ? 1 : 2) : (facing.y < 0f ? 0 : 3);
-            int column = moveInput.sqrMagnitude > 0.02f ? Mathf.FloorToInt(Time.time * 8f) % 4 : 0;
+            int column = ShouldAdvanceWalkAnimation(BodyVelocity.magnitude) ? Mathf.FloorToInt(Time.time * 8f) % 4 : 0;
             sprite.sprite = spriteFrames[row * 4 + column];
         }
         bool invulnerableTint = Time.time < invulnerableUntil && (ScadrykSettings.ReduceFlash || Mathf.FloorToInt(Time.time * 18f) % 2 != 0);
@@ -335,6 +335,9 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         if (knockedBack) return new Color(0.42f, 0.88f, 0.94f);
         return Color.white;
     }
+
+    internal static bool ShouldAdvanceWalkAnimation(float actualSpeed) =>
+        !float.IsNaN(actualSpeed) && !float.IsInfinity(actualSpeed) && actualSpeed > 0.15f;
 
     internal static bool InputBufferCanStart(float now, float bufferedUntil, float cooldownEndsAt) =>
         bufferedUntil > now && now >= cooldownEndsAt;
