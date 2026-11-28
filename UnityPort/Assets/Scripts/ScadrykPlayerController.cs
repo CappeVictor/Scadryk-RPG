@@ -358,6 +358,13 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     internal static float DashInvulnerabilityUntil(float currentUntil, float dashEndsAt, float graceDuration) =>
         Mathf.Max(currentUntil, dashEndsAt + Mathf.Max(0f, graceDuration));
 
+    internal static Vector2 ResolveDashDirection(Vector2 movement, Vector2 aim)
+    {
+        float threshold = GamepadAimActivationMagnitude;
+        if (movement.sqrMagnitude > threshold * threshold) return movement.normalized;
+        return aim.sqrMagnitude > 0.001f ? aim.normalized : Vector2.right;
+    }
+
     private void TryStartBufferedDash()
     {
         if (!DashBufferCanStart(Time.time, dashBufferedUntil, nextDashAt))
@@ -437,7 +444,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     private void Dash()
     {
         if (Time.time < nextDashAt) return;
-        dashDirection = moveInput.sqrMagnitude > 0.01f ? moveInput : facing;
+        dashDirection = ResolveDashDirection(moveInput, facing);
         dashEndsAt = Time.time + dashDuration;
         nextDashAt = Time.time + dashCooldown;
         invulnerableUntil = DashInvulnerabilityUntil(invulnerableUntil, dashEndsAt, DashPostInvulnerabilityGrace);

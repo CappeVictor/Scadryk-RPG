@@ -902,7 +902,11 @@ public sealed partial class ScadrykGameDirector
                 ScadrykPlayerController.DashPostInvulnerabilityGrace) - 1.62f) > 0.001f ||
             Mathf.Abs(ScadrykPlayerController.DashInvulnerabilityUntil(1.2f, 1.4f,
                 ScadrykPlayerController.DashPostInvulnerabilityGrace) - 1.48f) > 0.001f ||
-            Mathf.Abs(ScadrykPlayerController.DashBufferWindow - 0.12f) > 0.001f)
+            Mathf.Abs(ScadrykPlayerController.DashBufferWindow - 0.12f) > 0.001f ||
+            Vector2.Distance(ScadrykPlayerController.ResolveDashDirection(new Vector2(0.06f, 0.08f), Vector2.left),
+                new Vector2(0.6f, 0.8f)) > 0.001f ||
+            ScadrykPlayerController.ResolveDashDirection(new Vector2(0f, 0.03f), Vector2.left) != Vector2.left ||
+            ScadrykPlayerController.ResolveDashDirection(Vector2.zero, Vector2.zero) != Vector2.right)
         { SmokeFail("Buffers, proteção de invulnerabilidade do dash ou combo perderam suas janelas válidas"); yield break; }
         Debug.Log("SCADRYK_SMOKE: combo, buffers de ataque/esquiva/poder e invulnerabilidade preservam as janelas previstas");
         if (ScadrykPlayerController.AbilityWindupFor(0) <= 0f ||
