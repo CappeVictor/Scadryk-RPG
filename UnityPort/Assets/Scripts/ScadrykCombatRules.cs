@@ -47,9 +47,17 @@ public static class ScadrykCombatRules
         return start + delta / distance * visibleDistance;
     }
 
-    private static float FirstWorldBlockDistance(Vector2 origin, Vector2 direction, float distance)
+    internal static float ProjectileCenterReach(Vector2 origin, Vector2 direction, float centerDistance, float radius)
     {
-        int hitCount = Physics2D.Raycast(origin, direction, WorldQueryFilter, RaycastHits, distance);
+        if (centerDistance <= 0f) return 0f;
+        return Mathf.Min(centerDistance, FirstWorldBlockDistance(origin, direction, centerDistance, radius));
+    }
+
+    private static float FirstWorldBlockDistance(Vector2 origin, Vector2 direction, float distance, float radius = 0f)
+    {
+        int hitCount = radius > 0f
+            ? Physics2D.CircleCast(origin, radius, direction, WorldQueryFilter, RaycastHits, distance)
+            : Physics2D.Raycast(origin, direction, WorldQueryFilter, RaycastHits, distance);
         float nearestDistance = float.PositiveInfinity;
         for (int i = 0; i < hitCount; i++)
         {

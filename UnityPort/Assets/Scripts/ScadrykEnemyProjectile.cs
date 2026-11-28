@@ -18,6 +18,8 @@ public sealed class ScadrykEnemyProjectile : MonoBehaviour
     private float damage;
     private float expiresAt;
     private float travelDistanceLimit;
+    private Vector2 travelOrigin, travelHeading;
+    private float travelSpeed;
     private int hitEffectBiome = -1;
     private string sourceLabel;
     internal float TravelDistanceLimit => travelDistanceLimit;
@@ -52,6 +54,7 @@ public sealed class ScadrykEnemyProjectile : MonoBehaviour
         ScadrykEnemyProjectile projectile = Acquire(roomRoot, projectileName);
         GameObject shard = projectile.gameObject;
         shard.transform.position = position;
+        projectile.body.position = position;
         shard.transform.localScale = Vector3.one * size;
         projectile.spriteRenderer.sprite = projectileSprite != null ? projectileSprite : ScadrykEffects.SaltShardSprite ?? ScadrykEffects.WhiteSprite;
         projectile.spriteRenderer.color = tint ?? Color.white;
@@ -105,7 +108,21 @@ public sealed class ScadrykEnemyProjectile : MonoBehaviour
         travelDistanceLimit = travelDistance >= 0f && speed > 0f ? travelDistance : Mathf.Max(0f, speed) * 3.2f;
         float lifetime = speed > 0f ? travelDistanceLimit / speed : 3.2f;
         expiresAt = Time.time + lifetime;
-        BodyVelocity = direction.normalized * speed;
+        travelOrigin = body.position;
+        travelHeading = direction.normalized;
+        travelSpeed = speed;
+        BodyVelocity = travelHeading * travelSpeed;
+    }
+
+    private void FixedUpdate()
+    {
+        float remaining = travelDistanceLimit - Vector2.Dot(body.position - travelOrigin, travelHeading);
+        if (remaining <= 0.0001f)
+        {
+            ReturnToPool();
+            return;
+        }
+        BodyVelocity = travelHeading * Mathf.Min(travelSpeed, remaining / Time.fixedDeltaTime);
     }
 
     private void Update()

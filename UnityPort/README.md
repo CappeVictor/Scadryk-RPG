@@ -245,6 +245,8 @@ A esquiva usa uma janela defensiva menor, de 0,12 s antes do fim da recarga. Pau
 
 O Arauto agora muda de fase em 70% e 35% da vida: primeiro retoma as raízes, depois os estilhaços do sal e por fim reúne esses ataques à onda da costa. A barra marca os dois limiares. A linha ou círculo no chão precede o dano; a onda final mostra também um anel interno seguro junto ao chefe.
 
+As salvas e os projéteis laterais do Arauto seguem as linhas desenhadas durante a preparação. A cobertura encurta cada trajetória considerando a largura do estilhaço, inclusive quando a borda do projétil raspa na ruína.
+
 A investida usa as quatro bordas da faixa anunciada para decidir o dano. A cobertura encurta a faixa durante a preparação, e impacto e dano mantêm o mesmo alcance mesmo se o inimigo for deslocado. Uma faixa curta demais para aparecer não causa dano.
 
 Os inimigos usam ataques próprios do bioma: raízes que avançam pelo chão e podem prender Nara por um instante, estilhaços de sal que são lançados à distância e ondas circulares de ressonância na costa. Esses ataques usam sprites ilustrados próprios, além do aviso visual antes de causar dano; guardiões ampliam o alcance ou disparam salvas múltiplas. Depois do impacto, o atacante faz uma breve pausa, maior nos chefes, para deixar clara a recuperação e abrir espaço para Nara reagir. Inimigos comuns ficam próximos do tamanho de Nara, e guardiões são maiores. Os avisos em sprite têm uma borda escura discreta para destacá-los tanto nos pisos claros do sal quanto nos fundos escuros da costa; o alto contraste também amplia linhas e clareia seus sinais.

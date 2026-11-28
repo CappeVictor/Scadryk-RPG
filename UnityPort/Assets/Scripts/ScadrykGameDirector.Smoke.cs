@@ -1968,22 +1968,33 @@ public sealed partial class ScadrykGameDirector
                 var bossType = typeof(ScadrykEnemyHealth);
                 var queuedStageField = bossType.GetField("queuedFinalStage", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var attackIndexField = bossType.GetField("finalAttackIndex", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var previousPatternField = bossType.GetField("previousFinalPattern", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var attackTargetField = bossType.GetField("attackTarget", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var stageBreatherPendingField = bossType.GetField("pendingFinalStageBreather", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var stageBreatherUntilField = bossType.GetField("finalStageBreatherUntil", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var nextBossAttackField = bossType.GetField("nextAttackAt", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var beginBossAttack = bossType.GetMethod("BeginFinalBossAttack", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var resolveBossAttack = bossType.GetMethod("ResolveAttack", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-                if (queuedStageField == null || attackIndexField == null || attackTargetField == null || stageBreatherPendingField == null ||
+                if (queuedStageField == null || attackIndexField == null || previousPatternField == null || attackTargetField == null || stageBreatherPendingField == null ||
                     stageBreatherUntilField == null || nextBossAttackField == null || beginBossAttack == null || resolveBossAttack == null)
                 { SmokeFail("Não foi possível preparar a checagem de fase do Arauto"); yield break; }
                 foreach (ScadrykEnemyProjectile projectile in FindObjectsByType<ScadrykEnemyProjectile>())
                     if (projectile != null) { projectile.gameObject.SetActive(false); Destroy(projectile.gameObject); }
                 ClearSmokeAttackWarnings();
-                attackIndexField.SetValue(finalBoss, 0);
-                attackTargetField.SetValue(finalBoss, (Vector2)player.transform.position);
-                Vector2 volleyForward = ((Vector2)player.transform.position - (Vector2)finalBoss.transform.position).normalized;
-                beginBossAttack.Invoke(finalBoss, null);
+                Vector2 bossProbeOrigin = roomCenter + Vector2.up * 25f;
+                finalBoss.transform.position = bossProbeOrigin;
+                Physics2D.SyncTransforms();
+                attackTargetField.SetValue(finalBoss, bossProbeOrigin + Vector2.right * 5f);
+                Vector2 volleyForward = Vector2.right;
+                float expectedVolleyRange = 7.2f - 0.75f - ScadrykEnemyProjectile.HitboxRadius(0.58f);
+                void AnnouncePattern(int phase, int pattern)
+                {
+                    int count = phase == 1 ? 2 : 3;
+                    attackIndexField.SetValue(finalBoss, (pattern - (phase - 1) + count) % count);
+                    previousPatternField.SetValue(finalBoss, -1);
+                    beginBossAttack.Invoke(finalBoss, null);
+                }
+                AnnouncePattern(1, 0);
                 if (!finalBoss.TryGetWindupAttackLabel(out string windupCaption, out float captionSecondsUntilImpact) ||
                     !windupCaption.Contains("Arauto fase 1") || !windupCaption.Contains("salva de Ecos") ||
                     captionSecondsUntilImpact <= 0f || captionSecondsUntilImpact > 1.36f)
@@ -1997,24 +2008,27 @@ public sealed partial class ScadrykGameDirector
                     Vector2.Distance(transitionPulse.transform.position, finalBoss.transform.position) < 0.02f;
                 float volleyWidth = ScadrykEnemyProjectile.HitboxDiameter(0.58f);
                 if (announcedStage != 1 || finalBoss.FinalStage != 2 || finalBoss.DisplayStage != 1 ||
-                    !SmokeAttackWarningsMatch((Vector2)finalBoss.transform.position, volleyForward, 7.2f, volleyWidth, 0.19f, 1) ||
+                    !SmokeAttackWarningsMatch(bossProbeOrigin, volleyForward, 7.2f, volleyWidth, 0.19f, 1) ||
                     !(bool)stageBreatherPendingField.GetValue(finalBoss) || !transitionPulseReadable)
                 { SmokeFail("A transição não preservou o ataque anunciado ou o pulso inofensivo ficou ilegível"); yield break; }
+                finalBoss.transform.position = bossProbeOrigin + Vector2.up;
+                Physics2D.SyncTransforms();
                 resolveBossAttack.Invoke(finalBoss, null);
+                finalBoss.transform.position = bossProbeOrigin;
+                Physics2D.SyncTransforms();
                 if (finalBoss.TryGetWindupAttackLabel(out _))
                 { SmokeFail("A legenda textual do Arauto permaneceu ativa após o impacto do golpe"); yield break; }
                 bool transitionBreatherApplied = !(bool)stageBreatherPendingField.GetValue(finalBoss) &&
                     (float)stageBreatherUntilField.GetValue(finalBoss) >= Time.time + ScadrykEnemyHealth.FinalStageBreatherDuration - 0.01f &&
                     (float)nextBossAttackField.GetValue(finalBoss) >= Time.time + ScadrykEnemyHealth.FinalStageAttackDelay - 0.01f;
                 int announcedVolleyCount = 0;
-                bool volleyRangeMatchesWarning = true;
+                bool volleyRangeMatchesWarning = SmokeProjectileRangeMatches("Arauto — remembered volley", expectedVolleyRange, bossProbeOrigin, 0.75f);
                 foreach (ScadrykEnemyProjectile projectile in FindObjectsByType<ScadrykEnemyProjectile>())
                 {
                     if (projectile == null) continue;
                     if (projectile.gameObject.name == "Arauto — remembered volley")
                     {
                         announcedVolleyCount++;
-                        if (Mathf.Abs(projectile.TravelDistanceLimit - (7.2f - 0.75f - ScadrykEnemyProjectile.HitboxRadius(0.58f))) > 0.01f) volleyRangeMatchesWarning = false;
                     }
                     projectile.gameObject.SetActive(false);
                     Destroy(projectile.gameObject);
@@ -2025,38 +2039,31 @@ public sealed partial class ScadrykGameDirector
                 { SmokeFail("A barra do Arauto não avançou após resolver a salva anunciada na fase anterior"); yield break; }
                 Debug.Log("SCADRYK_SMOKE: salva do Arauto manteve fase e alcance dentro do aviso");
 
-                attackTargetField.SetValue(finalBoss, (Vector2)player.transform.position);
-                attackIndexField.SetValue(finalBoss, 0);
                 ClearSmokeAttackWarnings();
-                volleyForward = ((Vector2)player.transform.position - (Vector2)finalBoss.transform.position).normalized;
-                beginBossAttack.Invoke(finalBoss, null);
-                float expectedCrystalRange = Mathf.Clamp(Vector2.Distance(finalBoss.transform.position, player.transform.position) + 1.25f, 2.8f, 7.2f);
+                AnnouncePattern(2, 0);
                 if ((int)queuedStageField.GetValue(finalBoss) != 2 ||
                     !SmokeAttackWarningsMatch((Vector2)finalBoss.transform.position, volleyForward, 7.2f, ScadrykEnemyProjectile.HitboxDiameter(0.58f), 0.19f, 2))
                 { SmokeFail("A salva da fase 2 não anuncia as cinco trajetórias"); yield break; }
                 resolveBossAttack.Invoke(finalBoss, null);
                 if (SmokeProjectileCount("Arauto — remembered volley") != 5 ||
-                    !SmokeProjectileRangeMatches("Arauto — remembered volley", expectedCrystalRange - 0.55f - ScadrykEnemyProjectile.HitboxRadius(0.34f)))
+                    !SmokeProjectileRangeMatches("Arauto — remembered volley", expectedVolleyRange, bossProbeOrigin, 0.75f))
                 { SmokeFail("As cinco trajetórias da fase 2 não respeitam a faixa anunciada"); yield break; }
                 ClearSmokeProjectiles();
                 ClearSmokeAttackWarnings();
 
-                attackIndexField.SetValue(finalBoss, 1);
-                Vector2 starfallForward = ((Vector2)player.transform.position - (Vector2)finalBoss.transform.position).normalized;
-                beginBossAttack.Invoke(finalBoss, null);
+                Vector2 starfallForward = Vector2.right;
+                AnnouncePattern(2, 1);
                 float starfallProjectileWidth = ScadrykEnemyProjectile.HitboxDiameter(0.48f);
                 if ((int)queuedStageField.GetValue(finalBoss) != 2 || !SmokeAttackWarningsMatch((Vector2)finalBoss.transform.position, starfallForward, 10f, starfallProjectileWidth, 0.48f, 0))
                 { SmokeFail("A queda de estrelas da fase 2 não anuncia seu projétil lateral com a largura correta"); yield break; }
                 resolveBossAttack.Invoke(finalBoss, null);
-                if (SmokeProjectileCount("Arauto — falling memory") != 1 || !SmokeProjectileRangeMatches("Arauto — falling memory", 10f - ScadrykEnemyProjectile.HitboxRadius(0.48f)))
+                if (SmokeProjectileCount("Arauto — falling memory") != 1 || !SmokeProjectileRangeMatches("Arauto — falling memory", 10f - ScadrykEnemyProjectile.HitboxRadius(0.48f), bossProbeOrigin, 0f))
                 { SmokeFail("A queda de estrelas da fase 2 não correspondeu ao aviso ou excedeu seu alcance"); yield break; }
                 ClearSmokeProjectiles();
                 ClearSmokeAttackWarnings();
                 Debug.Log("SCADRYK_SMOKE: projétil lateral da queda de estrelas anunciado na fase 2");
 
-                attackTargetField.SetValue(finalBoss, (Vector2)player.transform.position);
-                attackIndexField.SetValue(finalBoss, 0);
-                beginBossAttack.Invoke(finalBoss, null);
+                AnnouncePattern(2, 0);
                 finalBoss.TakeDamage(600f);
                 bool canceledStageAttackPending = finalBoss.FinalStage == 3 && finalBoss.DisplayStage == 2 &&
                     (bool)stageBreatherPendingField.GetValue(finalBoss);
@@ -2068,28 +2075,23 @@ public sealed partial class ScadrykGameDirector
                 if (!interruptedTransitionBreatherApplied)
                 { SmokeFail("Crescente cancelou o aviso do Arauto sem iniciar a pausa segura da nova fase"); yield break; }
                 Debug.Log("SCADRYK_SMOKE: interrupção de Crescente conclui a mudança de fase e preserva a janela segura");
-                attackIndexField.SetValue(finalBoss, 0);
                 ClearSmokeAttackWarnings();
-                volleyForward = ((Vector2)player.transform.position - (Vector2)finalBoss.transform.position).normalized;
-                beginBossAttack.Invoke(finalBoss, null);
-                expectedCrystalRange = Mathf.Clamp(Vector2.Distance(finalBoss.transform.position, player.transform.position) + 1.25f, 2.8f, 7.2f);
+                AnnouncePattern(3, 0);
                 if ((int)queuedStageField.GetValue(finalBoss) != 3 ||
                     !SmokeAttackWarningsMatch((Vector2)finalBoss.transform.position, volleyForward, 7.2f, ScadrykEnemyProjectile.HitboxDiameter(0.58f), 0.19f, 3))
                 { SmokeFail("A salva da fase 3 não anuncia as sete trajetórias"); yield break; }
                 resolveBossAttack.Invoke(finalBoss, null);
                 if (SmokeProjectileCount("Arauto — remembered volley") != 7 ||
-                    !SmokeProjectileRangeMatches("Arauto — remembered volley", expectedCrystalRange - 0.55f - ScadrykEnemyProjectile.HitboxRadius(0.34f)))
+                    !SmokeProjectileRangeMatches("Arauto — remembered volley", expectedVolleyRange, bossProbeOrigin, 0.75f))
                 { SmokeFail("As sete trajetórias da fase 3 não respeitam a faixa anunciada"); yield break; }
                 ClearSmokeProjectiles();
                 ClearSmokeAttackWarnings();
 
-                attackIndexField.SetValue(finalBoss, 1);
-                starfallForward = ((Vector2)player.transform.position - (Vector2)finalBoss.transform.position).normalized;
-                beginBossAttack.Invoke(finalBoss, null);
+                AnnouncePattern(3, 1);
                 if ((int)queuedStageField.GetValue(finalBoss) != 3 || !SmokeAttackWarningsMatch((Vector2)finalBoss.transform.position, starfallForward, 10f, starfallProjectileWidth, 0.48f, 1))
                 { SmokeFail("A queda de estrelas da fase 3 não anuncia os três projéteis laterais"); yield break; }
                 resolveBossAttack.Invoke(finalBoss, null);
-                if (SmokeProjectileCount("Arauto — falling memory") != 3 || !SmokeProjectileRangeMatches("Arauto — falling memory", 10f - ScadrykEnemyProjectile.HitboxRadius(0.48f)))
+                if (SmokeProjectileCount("Arauto — falling memory") != 3 || !SmokeProjectileRangeMatches("Arauto — falling memory", 10f - ScadrykEnemyProjectile.HitboxRadius(0.48f), bossProbeOrigin, 0f))
                 { SmokeFail("A queda de estrelas da fase 3 não correspondeu aos avisos ou excedeu seu alcance"); yield break; }
                 ClearSmokeProjectiles();
                 ClearSmokeAttackWarnings();
@@ -2368,6 +2370,12 @@ public sealed partial class ScadrykGameDirector
                 !ScadrykPlayerController.AbilityPathIsBlocked(1, origin, target) &&
                 ScadrykPlayerController.AbilityPathIsBlocked(2, origin, target);
             distantCover.GetComponent<BoxCollider2D>().enabled = false;
+            Vector3 coverPosition = cover.transform.position;
+            cover.transform.position = coverPosition + Vector3.up * 0.62f;
+            Physics2D.SyncTransforms();
+            bool projectileEdgeMeetsCover = !ScadrykCombatRules.WorldBlocks(origin, target) &&
+                ScadrykCombatRules.ProjectileCenterReach(origin, Vector2.right, 4f, 0.17f) < 2f;
+            cover.transform.position = coverPosition;
             collider.isTrigger = true;
             Physics2D.SyncTransforms();
             bool ignoresTrigger = !ScadrykCombatRules.WorldBlocks(origin, target);
@@ -2383,6 +2391,7 @@ public sealed partial class ScadrykGameDirector
             Vector2 clearWarning = ScadrykCombatRules.ClipWarningLineEnd(origin, target, 0.34f);
             bool clearWarningKeepsFullLength = (clearWarning - target).sqrMagnitude < 0.001f;
             return blocksWhenSolid && warningStopsBeforeNearestCover && thrustVisualAndHitLaneStopAtCover && coverStopsDirectionalPowers &&
+                projectileEdgeMeetsCover &&
                 ignoresTrigger && warningIgnoresTrigger && powersIgnoreTrigger && openLineRemainsClear && clearWarningKeepsFullLength;
         }
         finally
@@ -2515,14 +2524,16 @@ public sealed partial class ScadrykGameDirector
         return count;
     }
 
-    private static bool SmokeProjectileRangeMatches(string projectileName, float expectedRange)
+    private static bool SmokeProjectileRangeMatches(string projectileName, float expectedRange, Vector2 origin, float spawnOffset)
     {
         int count = 0;
         foreach (ScadrykEnemyProjectile projectile in FindObjectsByType<ScadrykEnemyProjectile>())
         {
             if (projectile == null || !projectile.gameObject.activeInHierarchy || projectile.gameObject.name != projectileName) continue;
             count++;
-            if (Mathf.Abs(projectile.TravelDistanceLimit - expectedRange) > 0.01f) return false;
+            Vector2 expectedStart = origin + (Vector2)projectile.transform.up * spawnOffset;
+            if (Mathf.Abs(projectile.TravelDistanceLimit - expectedRange) > 0.01f ||
+                Vector2.Distance(projectile.transform.position, expectedStart) > 0.01f) return false;
         }
         return count > 0;
     }

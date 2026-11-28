@@ -147,6 +147,9 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     private int queuedFinalPattern;
     private int queuedFinalStage;
     private int previousFinalPattern = -1;
+    private Vector2 finalAttackOrigin, finalAttackDirection;
+    private (Vector2 start, Vector2 direction, float travel)[] finalShots;
+    private int finalShotCount;
     private string lastAttackReadabilityLabel;
     private bool pendingFinalStageBreather;
     private float finalStageBreatherUntil;
@@ -353,6 +356,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     {
         lastAttackReadabilityLabel = null;
         isFinalBoss = true;
+        finalShots = new (Vector2 start, Vector2 direction, float travel)[FinalVolleyHalfCount(3) * 2 + 1];
         IsBoss = true;
         nextAttackAt = Time.time + OpeningAttackDelay(0, true);
         attackStartSlotReserved = false;
@@ -633,18 +637,16 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         isWindup = true;
         windupEndsAt = Time.time + windup;
         Vector2 origin = transform.position;
+        finalAttackOrigin = origin;
+        finalAttackDirection = AnnouncedAttackDirection(origin, attackTarget);
+        finalShotCount = 0;
         Color warning = stage == 1 ? new Color(0.62f, 0.9f, 0.42f, 0.82f) : stage == 2 ? new Color(1f, 0.72f, 0.32f, 0.82f) : new Color(0.98f, 0.26f, 0.62f, 0.85f);
         if (queuedFinalPattern == 0)
         {
-            Vector2 direction = AnnouncedAttackDirection(origin, attackTarget);
             int halfCount = FinalVolleyHalfCount(stage);
             for (int i = -halfCount; i <= halfCount; i++)
-            {
-                float shardWidth = ScadrykEnemyProjectile.HitboxDiameter(0.58f);
-                Vector2 shardEnd = ScadrykCombatRules.ClipWarningLineEnd(origin,
-                    origin + Rotate(direction, i * FinalVolleyAngleStep) * FinalVolleyLength, shardWidth);
-                TrackAttackWarning(ScadrykEffects.TelegraphLine(origin, shardEnd, warning, shardWidth, windup));
-            }
+                PlanFinalShot(Rotate(finalAttackDirection, i * FinalVolleyAngleStep),
+                    FinalVolleyLength, FinalVolleySpawnOffset, 0.58f, warning, windup);
         }
         else if (queuedFinalPattern == 1)
         {
@@ -653,16 +655,10 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
             TrackAttackWarning(ScadrykEffects.Ring(attackTarget, diameter, warning, FinalStarfallWarningDuration(stage), true));
             if (stage > 1)
             {
-                Vector2 direction = AnnouncedAttackDirection(origin, attackTarget);
                 int count = FinalStarfallSideProjectileCount(stage);
                 for (int i = 0; i < count; i++)
-                {
-                    Vector2 shardDirection = Rotate(direction, FinalStarfallSideProjectileAngle(stage, i));
-                    float shardWidth = ScadrykEnemyProjectile.HitboxDiameter(FinalStarfallProjectileScale);
-                    Vector2 shardEnd = ScadrykCombatRules.ClipWarningLineEnd(origin,
-                        origin + shardDirection * FinalStarfallProjectileLength, shardWidth);
-                    TrackAttackWarning(ScadrykEffects.TelegraphLine(origin, shardEnd, warning, shardWidth, windup));
-                }
+                    PlanFinalShot(Rotate(finalAttackDirection, FinalStarfallSideProjectileAngle(stage, i)),
+                        FinalStarfallProjectileLength, 0f, FinalStarfallProjectileScale, warning, windup);
             }
         }
         else
@@ -672,13 +668,25 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         }
     }
 
+    private void PlanFinalShot(Vector2 direction, float length, float spawnOffset, float scale, Color warning, float windup)
+    {
+        float radius = ScadrykEnemyProjectile.HitboxRadius(scale);
+        float centerReach = ScadrykCombatRules.ProjectileCenterReach(finalAttackOrigin, direction, length - radius, radius);
+        if (centerReach <= spawnOffset) return;
+        Vector2 end = finalAttackOrigin + direction * (centerReach + radius);
+        GameObject signal = ScadrykEffects.TelegraphLine(finalAttackOrigin, end, warning, radius * 2f, windup);
+        if (signal == null) return;
+        TrackAttackWarning(signal);
+        finalShots[finalShotCount++] = (finalAttackOrigin + direction * spawnOffset, direction, centerReach - spawnOffset);
+    }
+
     private void ResolveAttack()
     {
         isWindup = false;
         ScadrykAudio.Play(ScadrykCue.Impact);
         windupEndsAt = 0f;
         nextAttackAt = Time.time + (IsBoss ? 2.3f : 2.6f);
-        if (animator != null) animator.PlayAttack(AnnouncedAttackDirection(transform.position, attackTarget), IsBoss);
+        if (animator != null) animator.PlayAttack(isFinalBoss ? finalAttackDirection : AnnouncedAttackDirection(transform.position, attackTarget), IsBoss);
         recoveryUntil = Time.time + AttackRecoveryDuration(IsBoss, isFinalBoss);
         if (player == null) return;
 
@@ -714,30 +722,22 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         int stage = queuedFinalStage;
         finalAttackIndex++;
         nextAttackAt = Time.time + (stage == 3 ? 1.9f : 2.25f);
-        Vector2 origin = transform.position;
+        Vector2 origin = finalAttackOrigin;
         if (pattern == 0)
         {
-            Vector2 direction = AnnouncedAttackDirection(origin, attackTarget);
-            int halfCount = FinalVolleyHalfCount(stage);
             Sprite shot = stage == 1 ? ScadrykEffects.RootThrustSprite : stage == 2 ? ScadrykEffects.SaltShardSprite : ScadrykEffects.VoidburstSprite;
             Color color = stage == 1 ? new Color(0.66f, 1f, 0.52f) : stage == 2 ? new Color(1f, 0.84f, 0.5f) : new Color(1f, 0.72f, 0.92f);
-            for (int i = -halfCount; i <= halfCount; i++)
-            ScadrykEnemyProjectile.Launch(origin + direction * FinalVolleySpawnOffset, Rotate(direction, i * FinalVolleyAngleStep), FinalVolleySpeed, 14f + stage, shot, color, 0.58f, "Arauto — remembered volley",
-                    Mathf.Max(0f, FinalVolleyLength - FinalVolleySpawnOffset - ScadrykEnemyProjectile.HitboxRadius(0.58f)), roomRoot: director != null ? director.ActiveRoomRoot : null,
-                    sourceLabel: lastAttackReadabilityLabel);
-            ScadrykEffects.Voidburst(origin + direction * 1.1f, 2.3f, 0.26f);
+            LaunchFinalShots(FinalVolleySpeed, 14f + stage, shot, color, 0.58f, "Arauto — remembered volley");
+            ScadrykEffects.Voidburst(origin + finalAttackDirection * 1.1f, 2.3f, 0.26f);
         }
         else if (pattern == 1)
         {
             Vector2 target = attackTarget;
             StartCoroutine(ResolveStarfall(target, lastAttackReadabilityLabel));
-            Vector2 direction = (target - origin).normalized;
             if (stage > 1)
-                for (int i = 0; i < FinalStarfallSideProjectileCount(stage); i++)
-                    ScadrykEnemyProjectile.Launch(origin, Rotate(direction, FinalStarfallSideProjectileAngle(stage, i)), FinalStarfallProjectileSpeed, 14f,
-                        stage == 2 ? ScadrykEffects.SaltShardSprite : ScadrykEffects.VoidburstSprite, new Color(1f, 0.7f, 0.8f), FinalStarfallProjectileScale, "Arauto — falling memory",
-                        FinalStarfallProjectileLength - ScadrykEnemyProjectile.HitboxRadius(FinalStarfallProjectileScale), roomRoot: director != null ? director.ActiveRoomRoot : null,
-                        sourceLabel: lastAttackReadabilityLabel);
+                LaunchFinalShots(FinalStarfallProjectileSpeed, 14f,
+                    stage == 2 ? ScadrykEffects.SaltShardSprite : ScadrykEffects.VoidburstSprite,
+                    new Color(1f, 0.7f, 0.8f), FinalStarfallProjectileScale, "Arauto — falling memory");
         }
         else
         {
@@ -746,6 +746,17 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
             ScadrykEffects.Voidburst(origin, diameter, 0.42f);
             ScadrykEffects.Ring(origin, diameter, new Color(0.98f, 0.24f, 0.57f, 0.96f), 0.42f);
             if (FinalWaveHitsAtDistance(distance)) player.TakeDamage(stage == 3 ? 27f : 23f, lastAttackReadabilityLabel);
+        }
+    }
+
+    private void LaunchFinalShots(float speed, float damage, Sprite sprite, Color color, float scale, string shotName)
+    {
+        Transform room = director != null ? director.ActiveRoomRoot : null;
+        for (int i = 0; i < finalShotCount; i++)
+        {
+            var shot = finalShots[i];
+            ScadrykEnemyProjectile.Launch(shot.start, shot.direction, speed, damage, sprite, color, scale, shotName,
+                shot.travel, roomRoot: room, sourceLabel: lastAttackReadabilityLabel);
         }
     }
 
