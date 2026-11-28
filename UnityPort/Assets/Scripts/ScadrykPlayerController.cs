@@ -465,8 +465,9 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     private IEnumerator ResolveBasicAttack(Vector2 direction, int comboStep, float damage, float range, float windup)
     {
         yield return new WaitForSeconds(windup);
+        while (!isDying && director != null && director.IsPaused) yield return null;
         offensiveWindup = null;
-        if (isDying || (director != null && director.IsPaused)) yield break;
+        if (isDying) yield break;
         bool finisher = comboStep == BasicAttackComboLength - 1;
         float recovery = Mathf.Max(0.05f, attackCooldown * BasicAttackCooldownScale(comboStep) - windup);
         offensiveRecoveryUntil = nextAttackAt = Time.time + recovery;
@@ -517,7 +518,6 @@ public sealed class ScadrykPlayerController : MonoBehaviour
             return;
         }
         pulseBufferedUntil = 0f;
-        nextShockwaveAt = Time.time + shockwaveCooldown;
         Vector2 direction = facing;
         aimLockedUntil = Time.time + ShockwaveWindup + 0.04f;
         if (animator != null) animator.PlayWindup(direction, ShockwaveWindup);
@@ -527,8 +527,10 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     private IEnumerator ResolveShockwave(Vector2 direction)
     {
         yield return new WaitForSeconds(ShockwaveWindup);
+        while (!isDying && director != null && director.IsPaused) yield return null;
         offensiveWindup = null;
-        if (isDying || (director != null && director.IsPaused)) yield break;
+        if (isDying) yield break;
+        nextShockwaveAt = Time.time + shockwaveCooldown;
         offensiveRecoveryUntil = Time.time + ShockwaveRecovery;
         if (director != null) director.TryPulseAnchor(transform.position);
         ScadrykAudio.Play(ScadrykCue.Pulse);
@@ -566,7 +568,6 @@ public sealed class ScadrykPlayerController : MonoBehaviour
 
         float radius;
         float damage;
-        float cooldown = AbilityCooldownFor(index, HasPowerEcho(index));
         if (index == 0)
         {
             radius = 3.6f; damage = 72f;
@@ -580,7 +581,6 @@ public sealed class ScadrykPlayerController : MonoBehaviour
             radius = 7.6f; damage = 120f;
         }
 
-        abilityReadyAt[index] = Time.time + cooldown;
         ScadrykAudio.Play(ScadrykCue.Power);
         Vector2 direction = facing;
         aimLockedUntil = Time.time + AbilityWindupFor(index) + 0.04f;
@@ -591,8 +591,10 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     private IEnumerator ResolveAbility(int index, Vector2 direction, float radius, float damage)
     {
         yield return new WaitForSeconds(AbilityWindupFor(index));
+        while (!isDying && director != null && director.IsPaused) yield return null;
         offensiveWindup = null;
-        if (isDying || (director != null && director.IsPaused)) yield break;
+        if (isDying) yield break;
+        abilityReadyAt[index] = Time.time + AbilityCooldownFor(index, HasPowerEcho(index));
         if (director != null) director.RecordPowerUse(index);
         offensiveRecoveryUntil = Time.time + AbilityRecoveryFor(index);
         Vector2 origin = transform.position;

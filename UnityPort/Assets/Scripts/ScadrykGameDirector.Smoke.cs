@@ -2221,11 +2221,26 @@ public sealed partial class ScadrykGameDirector
                 facingField.SetValue(player, testDirection);
                 useAbility.Invoke(player, new object[] { phaseIndex });
                 facingField.SetValue(player, previousFacing);
-                if (player.AbilityCooldownLeft(phaseIndex) <= 0f || roomPowerUses[phaseIndex] != usesBeforeCast)
+                if (player.CurrentOffensiveState != ScadrykPlayerController.OffensiveState.Windup ||
+                    player.AbilityCooldownLeft(phaseIndex) != 0f || roomPowerUses[phaseIndex] != usesBeforeCast)
                 { SmokeFail("Poder recebido não pôde ser usado imediatamente na fase " + phaseIndex); yield break; }
-                yield return new WaitForSeconds(ScadrykPlayerController.AbilityWindupFor(phaseIndex) + 0.03f);
+                if (phaseIndex == 0)
+                {
+                    isPaused = true;
+                    ApplyPauseTimeScale();
+                    yield return new WaitForSecondsRealtime(ScadrykPlayerController.AbilityWindupFor(phaseIndex) + 0.1f);
+                    bool pausedCastPreserved = player.CurrentOffensiveState == ScadrykPlayerController.OffensiveState.Windup &&
+                        player.AbilityCooldownLeft(phaseIndex) == 0f && roomPowerUses[phaseIndex] == usesBeforeCast;
+                    isPaused = false;
+                    ApplyPauseTimeScale();
+                    if (!pausedCastPreserved) { SmokeFail("Pausar apagou ou gastou um poder em preparação"); yield break; }
+                }
+                float powerDeadline = Time.time + 2f;
+                while (player.CurrentOffensiveState == ScadrykPlayerController.OffensiveState.Windup && Time.time < powerDeadline)
+                    yield return null;
                 bool tacticalEffect = phaseIndex == 0 ? testHealth.IsStaggered : phaseIndex == 1 ? testHealth.IsExposed : (testHealth.IsKnockedBack || testHealth.IsStaggered);
-                if (testHealth.Health >= 1000f || !tacticalEffect || roomPowerUses[phaseIndex] != usesBeforeCast + 1)
+                if (testHealth.Health >= 1000f || !tacticalEffect || player.AbilityCooldownLeft(phaseIndex) <= 0f ||
+                    roomPowerUses[phaseIndex] != usesBeforeCast + 1)
                 { SmokeFail("Poder da fase " + phaseIndex + " não causou dano ou não aplicou seu efeito tático"); yield break; }
                 if (phaseIndex == 1)
                 {
@@ -2464,6 +2479,18 @@ public sealed partial class ScadrykGameDirector
         if (blockedDashDistance < 0.4f || blockedDashDistance > 1f || dashBody.linearVelocity.sqrMagnitude > 0.001f)
         { SmokeFail("A esquiva atravessou cobertura sólida ou manteve impulso contra a parede"); yield break; }
         Destroy(dashBarrier);
+        var probePower = typeof(ScadrykPlayerController).GetMethod("UseAbility",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        player.UnlockAbility(0);
+        probePower?.Invoke(player, new object[] { 0 });
+        if (player.CurrentOffensiveState != ScadrykPlayerController.OffensiveState.Windup)
+        { SmokeFail("O poder não iniciou a preparação para verificar o cancelamento"); yield break; }
+        int powerUsesBeforeRoomChange = roomPowerUses[0];
+        player.ResetForRoom(roomCenter + Vector2.left * 6.2f);
+        yield return new WaitForSeconds(ScadrykPlayerController.AbilityWindupFor(0) + 0.1f);
+        if (player.AbilityCooldownLeft(0) != 0f || roomPowerUses[0] != powerUsesBeforeRoomChange ||
+            player.CurrentOffensiveState != ScadrykPlayerController.OffensiveState.Ready)
+        { SmokeFail("A reconstrução da sala gastou ou disparou um poder incompleto"); yield break; }
         Debug.Log("SCADRYK_SMOKE: SUCCESS nove salas, três poderes, Arauto e vitória");
         Application.Quit(0);
     }
