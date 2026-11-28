@@ -190,7 +190,7 @@ public sealed partial class ScadrykGameDirector
         if (!ObjectiveText(0, 0, 3, 0, 0, false, false, false, "Derrotar os Ecos", "E", "Q").Contains("3 restantes") ||
             !ObjectiveText(0, 0, 1, 0, 0, false, false, false, "Derrotar os Ecos", "E", "Q").Contains("1 restante") ||
             !ObjectiveText(1, 1, 0, 1, 2, true, false, false, "Derrotar os Ecos", "E", "Q").Contains("1/2") ||
-            !ObjectiveText(2, 1, 0, 1, 2, true, true, false, "Derrotar os Ecos", "E", "Q").StartsWith("Ressoar o sino do recife") ||
+            ObjectiveText(2, 1, 0, 1, 2, true, true, false, "Derrotar os Ecos", "E", "Botão X") != "Ressoar o sino do recife (Botão X, 1/2)" ||
             !ObjectiveText(2, 2, 0, 0, 0, false, false, true, "Derrotar o Arauto", "E", "Q").StartsWith("Atravessar o portal colossal") ||
             CombatObjectiveLabel(0, 2, "A Raiz-Mor", false, false) != "Derrotar A Raiz-Mor" ||
             CombatObjectiveLabel(2, 2, null, false, true) != "Escutar a última lembrança antes do despertar" ||
@@ -1850,7 +1850,7 @@ public sealed partial class ScadrykGameDirector
                 yield return new WaitForEndOfFrame();
                 if (!CaptureSmokeFrame(captureDirectory, "sala-" + (room + 1).ToString("00"))) yield break;
             }
-            if (!TryGetMiniMapTarget(out _)) { SmokeFail("O minimapa não identificou um alvo ativo na sala " + (room + 1)); yield break; }
+            if (!TryGetMiniMapTarget(out _, out _)) { SmokeFail("O minimapa não identificou um alvo ativo na sala " + (room + 1)); yield break; }
             if (room % RoomsPerPhase == RoomsPerPhase - 1 &&
                 (phaseGuardian == null || phaseGuardian.gameObject.name != GuardianNames[room / RoomsPerPhase]))
             { SmokeFail("O nome persistente não corresponde ao guardião da sala " + (room + 1)); yield break; }
@@ -1968,7 +1968,7 @@ public sealed partial class ScadrykGameDirector
                     yield return new WaitForEndOfFrame();
                     if (!CaptureSmokeFrame(captureDirectory, "10-arauto")) yield break;
                 }
-                if (!TryGetMiniMapTarget(out Vector2 bossMapTarget) ||
+                if (!TryGetMiniMapTarget(out Vector2 bossMapTarget, out string bossMapLabel) || bossMapLabel != "ARAUTO" ||
                     Vector2.Distance(bossMapTarget, finalBoss.transform.position) > 0.001f)
                 { SmokeFail("O minimapa não acompanhou o Arauto após a última memória"); yield break; }
                 if (string.IsNullOrEmpty(InputBinding(5)) || !statusMessage.Contains(PowerAcquisitionHint(2, InputBinding(5))))
@@ -1997,7 +1997,7 @@ public sealed partial class ScadrykGameDirector
                 while (finalBoss == null && Time.time < resumedBossDeadline) yield return null;
                 if (finalBoss == null || enemiesRemaining != 1 || phaseGuardian != null)
                 { SmokeFail("O Arauto não reapareceu após a lembrança reaberta na retomada por morte"); yield break; }
-                if (!TryGetMiniMapTarget(out bossMapTarget) || Vector2.Distance(bossMapTarget, finalBoss.transform.position) > 0.001f)
+                if (!TryGetMiniMapTarget(out bossMapTarget, out _) || Vector2.Distance(bossMapTarget, finalBoss.transform.position) > 0.001f)
                 { SmokeFail("O minimapa não voltou a apontar para o Arauto após morrer na arena final"); yield break; }
                 Debug.Log("SCADRYK_SMOKE: morte na arena final reconstrói a espera, relê a lembrança e desperta o Arauto novamente");
                 var bossType = typeof(ScadrykEnemyHealth);
@@ -2212,9 +2212,17 @@ public sealed partial class ScadrykGameDirector
                 Debug.Log("SCADRYK_SMOKE: as três falas de Nima avançam em ordem na sala " + (room + 1) + "/9");
             }
             GameObject nextAnchor = null;
+            float nextAnchorDistance = float.PositiveInfinity;
             for (int i = 0; i < anchorsRequired; i++)
-                if (roomAnchors[i] != null) { nextAnchor = roomAnchors[i]; break; }
-            if (nextAnchor != null && (!TryGetMiniMapTarget(out Vector2 anchorMapTarget) ||
+            {
+                if (roomAnchors[i] == null) continue;
+                float distance = Vector2.Distance(player.transform.position, roomAnchors[i].transform.position);
+                if (distance >= nextAnchorDistance) continue;
+                nextAnchor = roomAnchors[i];
+                nextAnchorDistance = distance;
+                if (anchorsNeedSequence) break;
+            }
+            if (nextAnchor != null && (!TryGetMiniMapTarget(out Vector2 anchorMapTarget, out _) ||
                 Vector2.Distance(anchorMapTarget, nextAnchor.transform.position) > 0.001f))
             { SmokeFail("O minimapa não apontou para o próximo sinal na sala " + (room + 1)); yield break; }
             if (room == 7 && anchorsNeedSequence && roomAnchors[1] != null)
@@ -2222,7 +2230,8 @@ public sealed partial class ScadrykGameDirector
                 TryPulseAnchor(roomAnchors[1].transform.position);
                 if (anchorsActivated != 0 || roomAnchors[1] == null)
                 { SmokeFail("O sino do recife respondeu antes do farol"); yield break; }
-                if (!TryGetMiniMapTarget(out anchorMapTarget) || Vector2.Distance(anchorMapTarget, roomAnchors[0].transform.position) > 0.001f)
+                if (!TryGetMiniMapTarget(out anchorMapTarget, out string beaconLabel) || beaconLabel != "FAROL" ||
+                    Vector2.Distance(anchorMapTarget, roomAnchors[0].transform.position) > 0.001f)
                 { SmokeFail("A indicação do minimapa mudou após uma ordem de sinais inválida"); yield break; }
                 Debug.Log("SCADRYK_SMOKE: sala 8 exige farol antes do sino do recife");
             }
@@ -2244,7 +2253,8 @@ public sealed partial class ScadrykGameDirector
             int expectedResonances = IsResonanceMetricsRoom(phaseIndex, roomIndex) ? anchorsRequired : 0;
             if (enemiesRemaining != 0 || anchorsActivated != anchorsRequired || roomExit == null || resonanceActivations != expectedResonances)
             { SmokeFail("Objetivo não abriu portal na sala " + room); yield break; }
-            if (!TryGetMiniMapTarget(out Vector2 portalTarget) || Vector2.Distance(portalTarget, exitPosition) > 0.001f)
+            if (!TryGetMiniMapTarget(out Vector2 portalTarget, out string portalLabel) ||
+                portalLabel != (room == 8 ? "PORTAL COLOSSAL" : "PORTAL") || Vector2.Distance(portalTarget, exitPosition) > 0.001f)
             { SmokeFail("O minimapa não marcou o portal aberto na sala " + (room + 1)); yield break; }
             ScadrykPortalVisual activePortal = roomExit;
             if (activePortal == null || PortalCanBeEntered(false, true) || PortalCanBeEntered(true, false) || !PortalCanBeEntered(true, true))
@@ -2343,6 +2353,10 @@ public sealed partial class ScadrykGameDirector
         BuildPhase(2, 1, false, restoreAnchorMask: 1);
         if (anchorsActivated != 1 || roomAnchors[0] != null || roomAnchors[1] == null || !statusMessage.Contains("sino do recife"))
         { SmokeFail("O checkpoint do farol não reabriu a sala apontando para o sino do recife"); yield break; }
+        activeEnemies.Clear();
+        if (!TryGetMiniMapTarget(out Vector2 reefBellTarget, out string reefBellLabel) ||
+            reefBellLabel != "SINO DO RECIFE" || Vector2.Distance(reefBellTarget, roomAnchors[1].transform.position) > 0.001f)
+        { SmokeFail("O minimapa não identificou o sino como próximo objetivo após recuperar o farol"); yield break; }
         RestartCurrentRoom();
         if (anchorsActivated != 1 || roomAnchors[0] != null || roomAnchors[1] == null)
         { SmokeFail("Reiniciar a sala apagou o farol já acionado"); yield break; }

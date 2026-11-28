@@ -174,7 +174,8 @@ public sealed partial class ScadrykGameDirector
         if (anchorsDone < anchorsNeeded)
         {
             if (anchorsNeedSequence)
-                return (anchorsDone == 0 ? "Ressoar o farol" : "Ressoar o sino do recife") + " (" + anchorsDone + "/" + anchorsNeeded + ")";
+                return (anchorsDone == 0 ? "Ressoar o farol" : "Ressoar o sino do recife") +
+                    " (" + pulseBinding + ", " + anchorsDone + "/" + anchorsNeeded + ")";
             if (anchorsNeedPulse)
                 return "Ressoar os cristais com o Pulso (" + pulseBinding + ", " + anchorsDone + "/" + anchorsNeeded + ")";
             return "Interagir com o vestígio marcado (" + interactBinding + ", " + anchorsDone + "/" + anchorsNeeded + ")";

@@ -87,6 +87,7 @@ public sealed partial class ScadrykGameDirector
     private int cachedMiniMapHeaderBiome = -1;
     private int cachedFinalBossDisplayStage = -1;
     private string cachedOffscreenTargetArrow;
+    private string cachedOffscreenTargetLabel;
     private string cachedWitnessInputMode;
     private int cachedWitnessBindingRevision = -1;
 
@@ -879,7 +880,7 @@ public sealed partial class ScadrykGameDirector
             if (i < RoomsPerPhase - 1) GUI.Label(new Rect(cell.xMax, cell.y + 20, gap + 2, 20), "›", bodyStyle);
         }
         Rect currentCell = new Rect(mapX + roomIndex * (roomW + gap), mapY, roomW, roomH);
-        if (TryGetMiniMapTarget(out Vector2 target))
+        if (TryGetMiniMapTarget(out Vector2 target, out _))
         {
             Rect targetMarker = MiniMapPositionMarkerRect(currentCell, target - roomCenter, ScadrykSettings.TextScale);
             GUI.color = Color.white;
@@ -904,7 +905,8 @@ public sealed partial class ScadrykGameDirector
 
     private void DrawOffscreenTargetHint()
     {
-        if (player == null || Time.time < statusUntil || Time.time < memoryUntil || !TryGetMiniMapTarget(out Vector2 target)) return;
+        if (player == null || Time.time < statusUntil || Time.time < memoryUntil ||
+            !TryGetMiniMapTarget(out Vector2 target, out string label)) return;
         Camera sceneCamera = Camera.main;
         if (sceneCamera == null) return;
         Vector3 viewport = sceneCamera.WorldToViewportPoint(target);
@@ -917,10 +919,11 @@ public sealed partial class ScadrykGameDirector
         GUI.color = new Color(0.025f, 0.04f, 0.045f, 0.9f);
         GUI.DrawTexture(hint, Texture2D.whiteTexture);
         GUI.color = new Color(0.28f, 0.88f, 1f, 1f);
-        if (cachedOffscreenTargetArrow != arrow)
+        if (cachedOffscreenTargetArrow != arrow || cachedOffscreenTargetLabel != label)
         {
-            offscreenTargetContent.text = arrow + "  ALVO FORA DA TELA";
+            offscreenTargetContent.text = arrow + "  " + label;
             cachedOffscreenTargetArrow = arrow;
+            cachedOffscreenTargetLabel = label;
         }
         GUI.Label(hint, offscreenTargetContent, offscreenTargetStyle);
         GUI.color = Color.white;
@@ -950,7 +953,7 @@ public sealed partial class ScadrykGameDirector
             marker.yMin >= roomCell.yMin && marker.yMax <= roomCell.yMax;
     }
 
-    private bool TryGetMiniMapTarget(out Vector2 target)
+    private bool TryGetMiniMapTarget(out Vector2 target, out string label)
     {
         ScadrykEnemyHealth nearestEnemy = null;
         float nearestDistance = float.MaxValue;
@@ -964,11 +967,38 @@ public sealed partial class ScadrykGameDirector
                 if (distance < nearestDistance) { nearestDistance = distance; nearestEnemy = enemy; }
             }
         }
-        if (nearestEnemy != null) { target = nearestEnemy.transform.position; return true; }
+        if (nearestEnemy != null)
+        {
+            target = nearestEnemy.transform.position;
+            label = nearestEnemy.IsFinalBoss ? "ARAUTO" : nearestEnemy.IsBoss ? "GUARDIÃO" : "ECO";
+            return true;
+        }
+        int nextAnchor = -1;
+        Vector2 origin = player != null ? (Vector2)player.transform.position : roomCenter;
         for (int i = 0; i < anchorsRequired; i++)
-            if (roomAnchors[i] != null) { target = roomAnchors[i].transform.position; return true; }
-        if (roomExit != null) { target = exitPosition; return true; }
+        {
+            if (roomAnchors[i] == null) continue;
+            float distance = ((Vector2)roomAnchors[i].transform.position - origin).sqrMagnitude;
+            if (distance >= nearestDistance) continue;
+            nearestDistance = distance;
+            nextAnchor = i;
+            if (anchorsNeedSequence) break;
+        }
+        if (nextAnchor >= 0)
+        {
+            target = roomAnchors[nextAnchor].transform.position;
+            if (anchorsNeedSequence) label = nextAnchor == 0 ? "FAROL" : "SINO DO RECIFE";
+            else label = anchorsNeedPulse ? "CRISTAL MARCADO" : "VESTÍGIO";
+            return true;
+        }
+        if (roomExit != null)
+        {
+            target = exitPosition;
+            label = phaseIndex == PhaseNames.Length - 1 && roomIndex == RoomsPerPhase - 1 ? "PORTAL COLOSSAL" : "PORTAL";
+            return true;
+        }
         target = Vector2.zero;
+        label = null;
         return false;
     }
 
