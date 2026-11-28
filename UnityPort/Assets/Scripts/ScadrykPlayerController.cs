@@ -32,6 +32,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     private Vector2 moveInput;
     private Vector2 facing = Vector2.right;
     private Vector2 dashDirection;
+    private bool dashVelocityApplied;
     private float dashEndsAt, nextDashAt, nextAttackAt, nextShockwaveAt, dashBufferedUntil, attackBufferedUntil, pulseBufferedUntil;
     private float health = 120f;
     private float maxHealth = 120f;
@@ -221,17 +222,21 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         }
         if (Time.time < dashEndsAt)
         {
-            BodyVelocity = dashDirection * dashSpeed;
+            BodyVelocity = dashDirection * DashSpeedForStep(dashSpeed, dashEndsAt - Time.time, Time.fixedDeltaTime);
+            dashVelocityApplied = true;
             return;
         }
         if (Time.time < impactKnockbackUntil)
         {
+            dashVelocityApplied = false;
             BodyVelocity = impactKnockbackVelocity;
             return;
         }
         float rootScale = Time.time < rootedUntil ? 0.52f : Time.time < saltCrustUntil ? SaltCrustSlowScale : 1f;
         Vector2 targetVelocity = ResolveTerrainTargetVelocity(moveInput, moveSpeed, terrainSpeedScale, terrainFlowVelocity, rootScale);
-        BodyVelocity = Vector2.MoveTowards(BodyVelocity, targetVelocity, acceleration * Time.fixedDeltaTime);
+        BodyVelocity = dashVelocityApplied ? targetVelocity :
+            Vector2.MoveTowards(BodyVelocity, targetVelocity, acceleration * Time.fixedDeltaTime);
+        dashVelocityApplied = false;
     }
 
     private void OnTriggerEnter2D(Collider2D other)
@@ -390,6 +395,9 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         InputBufferCanStart(now, bufferedUntil, cooldownEndsAt);
     internal static float DashInvulnerabilityUntil(float currentUntil, float dashEndsAt, float graceDuration) =>
         Mathf.Max(currentUntil, dashEndsAt + Mathf.Max(0f, graceDuration));
+
+    internal static float DashSpeedForStep(float speed, float secondsLeft, float stepDuration) =>
+        stepDuration > 0f ? speed * Mathf.Clamp01(secondsLeft / stepDuration) : 0f;
 
     internal static Vector2 ResolveDashDirection(Vector2 movement, Vector2 aim)
     {
@@ -698,6 +706,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     public void ResetCombatCooldowns()
     {
         dashEndsAt = nextDashAt = nextAttackAt = nextShockwaveAt = 0f;
+        dashVelocityApplied = false;
         dashBufferedUntil = attackBufferedUntil = pulseBufferedUntil = 0f;
         lastBasicAttackStep = -1;
         basicAttackComboUntil = 0f;
@@ -732,6 +741,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         if (offensiveWindup != null) StopCoroutine(offensiveWindup);
         offensiveWindup = null;
         offensiveRecoveryUntil = dashEndsAt = 0f;
+        dashVelocityApplied = false;
         keyboardAttackArmed = gamepadAttackArmed = false;
         health = maxHealth;
         rootedUntil = 0f;

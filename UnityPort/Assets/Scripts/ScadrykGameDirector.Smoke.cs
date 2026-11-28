@@ -957,6 +957,9 @@ public sealed partial class ScadrykGameDirector
             Mathf.Abs(ScadrykPlayerController.DashInvulnerabilityUntil(1.2f, 1.4f,
                 ScadrykPlayerController.DashPostInvulnerabilityGrace) - 1.48f) > 0.001f ||
             Mathf.Abs(ScadrykPlayerController.DashBufferWindow - 0.12f) > 0.001f ||
+            Mathf.Abs(ScadrykPlayerController.DashSpeedForStep(13f, 0.08f, 0.02f) - 13f) > 0.001f ||
+            Mathf.Abs(ScadrykPlayerController.DashSpeedForStep(13f, 0.005f, 0.02f) - 3.25f) > 0.001f ||
+            ScadrykPlayerController.DashSpeedForStep(13f, -0.01f, 0.02f) != 0f ||
             Vector2.Distance(ScadrykPlayerController.ResolveDashDirection(new Vector2(0.06f, 0.08f), Vector2.left),
                 new Vector2(0.6f, 0.8f)) > 0.001f ||
             ScadrykPlayerController.ResolveDashDirection(new Vector2(0f, 0.03f), Vector2.left) != Vector2.left ||
@@ -2397,6 +2400,32 @@ public sealed partial class ScadrykGameDirector
             yield return null;
         if (player.CurrentOffensiveState != ScadrykPlayerController.OffensiveState.Ready)
         { SmokeFail("A recuperação do corte básico não devolveu o comando"); yield break; }
+        var startDash = typeof(ScadrykPlayerController).GetMethod("Dash",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        if (startDash == null) { SmokeFail("A preparação da checagem de esquiva falhou"); yield break; }
+        Vector2 dashOrigin = roomCenter + Vector2.up * 25f;
+        Rigidbody2D dashBody = player.GetComponent<Rigidbody2D>();
+        player.ResetCombatCooldowns();
+        player.ResetForRoom(dashOrigin);
+        Physics2D.SyncTransforms();
+        startDash.Invoke(player, null);
+        yield return new WaitForSeconds(0.3f);
+        float dashDistance = dashBody.position.x - dashOrigin.x;
+        if (dashDistance < 1.6f || dashDistance > 2.1f || dashBody.linearVelocity.sqrMagnitude > 0.001f)
+        { SmokeFail("A esquiva em espaço livre não encerrou o impulso dentro do alcance"); yield break; }
+        var dashBarrier = new GameObject("Smoke dash barrier");
+        dashBarrier.transform.SetParent(levelRoot.transform);
+        dashBarrier.transform.position = dashOrigin + Vector2.right * 1.1f;
+        dashBarrier.AddComponent<BoxCollider2D>().size = new Vector2(0.2f, 3f);
+        player.ResetCombatCooldowns();
+        player.ResetForRoom(dashOrigin);
+        Physics2D.SyncTransforms();
+        startDash.Invoke(player, null);
+        yield return new WaitForSeconds(0.3f);
+        float blockedDashDistance = dashBody.position.x - dashOrigin.x;
+        if (blockedDashDistance < 0.4f || blockedDashDistance > 1f || dashBody.linearVelocity.sqrMagnitude > 0.001f)
+        { SmokeFail("A esquiva atravessou cobertura sólida ou manteve impulso contra a parede"); yield break; }
+        Destroy(dashBarrier);
         Debug.Log("SCADRYK_SMOKE: SUCCESS nove salas, três poderes, Arauto e vitória");
         Application.Quit(0);
     }
