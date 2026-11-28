@@ -298,6 +298,8 @@ public sealed partial class ScadrykGameDirector
         yield return SmokeProjectileCover();
         if (!smokeProjectileCoverPassed) { SmokeFail("Projéteis em movimento não param na cobertura sólida ou atravessam o gatilho de teste"); yield break; }
         Debug.Log("SCADRYK_SMOKE: projétil respeita cobertura, atravessa gatilho e é limpo no fim do encontro");
+        if (!SmokeRangedAttackKeepsWarning(false) || !SmokeRangedAttackKeepsWarning(true))
+        { SmokeFail("O Atirador ou a Vigia do Sal deslocou a origem ou o alcance após anunciar a salva"); yield break; }
         if (!SmokeBindingResetIsolation()) { SmokeFail("Restaurar controles alterou outro dispositivo ou preferências"); yield break; }
         Debug.Log("SCADRYK_SMOKE: padrões de teclado e controle são independentes e preservam preferências");
         string checkpointTestPrefix = "Scadryk.Smoke." + System.DateTime.UtcNow.Ticks + ".";
@@ -2436,6 +2438,46 @@ public sealed partial class ScadrykGameDirector
             ScadrykEnemyProjectile projectile = FindSmokeProjectile(projectileName);
             if (projectile != null) Destroy(projectile.gameObject);
             Destroy(cover);
+            Physics2D.SyncTransforms();
+        }
+    }
+
+    private bool SmokeRangedAttackKeepsWarning(bool guardian)
+    {
+        var begin = typeof(ScadrykEnemyHealth).GetMethod("BeginAttack", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        var resolve = typeof(ScadrykEnemyHealth).GetMethod("ResolveAttack", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        if (begin == null || resolve == null) return false;
+
+        Vector2 originalPosition = player.transform.position;
+        Vector2 origin = roomCenter + Vector2.up * 25f;
+        var probe = new GameObject("Smoke ranged attack probe");
+        try
+        {
+            probe.transform.position = origin;
+            var enemy = probe.AddComponent<ScadrykEnemyHealth>();
+            enemy.Configure(100f, 0f, guardian, 1, null, 1);
+            player.SetPortalTransitPose(origin + Vector2.right * 5f, 1f);
+            Physics2D.SyncTransforms();
+            begin.Invoke(enemy, null);
+            int halfCount = guardian ? 1 : 0;
+            float length = guardian ? 6.25f : 5f;
+            const float scale = 0.34f;
+            const float offset = 0.55f;
+            if (!SmokeAttackWarningsMatch(origin, Vector2.right, length, ScadrykEnemyProjectile.HitboxDiameter(scale), 0.32f, halfCount)) return false;
+
+            probe.transform.position = origin + Vector2.up * 2f;
+            Physics2D.SyncTransforms();
+            resolve.Invoke(enemy, null);
+            return SmokeProjectileCount("Salt crystal shard") == halfCount * 2 + 1 &&
+                SmokeProjectileRangeMatches("Salt crystal shard", length - offset - ScadrykEnemyProjectile.HitboxRadius(scale), origin, offset);
+        }
+        finally
+        {
+            player.SetPortalTransitPose(originalPosition, 1f);
+            probe.SetActive(false);
+            Destroy(probe);
+            ClearSmokeAttackWarnings();
+            ClearSmokeProjectiles();
             Physics2D.SyncTransforms();
         }
     }
