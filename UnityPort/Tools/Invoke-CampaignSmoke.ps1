@@ -12,7 +12,8 @@ $ErrorActionPreference = 'Stop'
 $buildRoot = (Resolve-Path -LiteralPath $BuildDirectory).Path
 $player = Join-Path $buildRoot 'ScadrykSmoke.exe'
 $manifest = Join-Path $buildRoot 'SCADRYK_BUILD_INFO.txt'
-foreach ($file in @($player, $manifest)) {
+$appInfoPath = Join-Path $buildRoot 'ScadrykSmoke_Data/app.info'
+foreach ($file in @($player, $manifest, $appInfoPath)) {
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Arquivo da build de teste ausente: $file" }
 }
 $buildInfo = Get-Content -LiteralPath $manifest
@@ -21,6 +22,10 @@ if (-not ($buildInfo -match '^Commit: [0-9a-f]{12}$')) {
 }
 if ($ExpectedCommit -and $buildInfo -cnotcontains "Commit: $ExpectedCommit") {
     throw "A build de teste não corresponde ao commit esperado: $ExpectedCommit"
+}
+$appInfo = @(Get-Content -LiteralPath $appInfoPath)
+if ($appInfo.Count -lt 2 -or $appInfo[1] -cne 'ScadrykUnity QA') {
+    throw 'Use uma build com o perfil ScadrykUnity QA para separar os dados da campanha.'
 }
 $buildInfo | Write-Host
 

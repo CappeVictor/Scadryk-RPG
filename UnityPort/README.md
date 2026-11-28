@@ -129,6 +129,8 @@ No computador com o Unity Editor licenciado, gere o executável de QA com `.\Uni
 
 Com o script ao lado da pasta copiada, use `.\Invoke-CampaignSmoke.ps1 -BuildDirectory .\BuildSmoke -LogPath .\ScadrykCampaignSmoke.log`. Use um nome de log novo a cada execução. O script imprime a identificação do commit, dá até 10 minutos para a campanha e só aprova se o jogo sair com código zero e registrar a vitória no log. Guarde o manifesto e o log juntos para identificar qual revisão foi executada.
 
+A build de QA usa o perfil **ScadrykUnity QA** para que os saves e as preferências sejam separados dos da build jogável. O script confere o perfil do executável antes de iniciar. [Como o Unity separa as preferências no Windows](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/PlayerPrefs.html)
+
 ### Build e smoke remotos no GitHub Actions
 
 Quando o Unity termina de compilar no runner, o workflow publica a build jogável e a build de QA antes de rodar a campanha. Se o teste falhar, as duas builds continuam disponíveis para inspeção. O pacote de QA tem o nome `scadryk-unity-windows-qa-<commit>` e inclui as pastas `BuildSmoke` e `Tools`. O runner usa o mesmo script de teste do pacote portátil e confere se o manifesto corresponde à revisão do workflow antes de iniciar.

@@ -2,6 +2,8 @@
 
 Extraia o ZIP em um Windows separado de 64 bits. Mantenha todos os arquivos na mesma pasta. O teste usa uma build de desenvolvimento e não requer Unity Editor.
 
+O executável usa o perfil próprio **ScadrykUnity QA**. O script confere o perfil antes de iniciar para proteger os saves e as preferências do jogo normal.
+
 Abra o PowerShell na pasta extraída e rode:
 
 ```powershell

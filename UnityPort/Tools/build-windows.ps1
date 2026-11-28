@@ -58,6 +58,7 @@ if (-not $buildSuccess) {
 
 $dataPath = Join-Path $buildRoot "${playerName}_Data"
 $requiredPayloadFiles = @(
+    (Join-Path $dataPath 'app.info'),
     (Join-Path $dataPath 'Managed/Assembly-CSharp.dll'),
     (Join-Path $dataPath 'boot.config'),
     (Join-Path $dataPath 'globalgamemanagers')
@@ -65,6 +66,12 @@ $requiredPayloadFiles = @(
 $missingPayload = $requiredPayloadFiles | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) }
 if ($missingPayload) {
     throw "A build foi confirmada, mas o payload está incompleto: $($missingPayload -join ', '). Consulte o log: $logPath"
+}
+if ($CampaignSmoke) {
+    $appInfo = @(Get-Content -LiteralPath (Join-Path $dataPath 'app.info'))
+    if ($appInfo.Count -lt 2 -or $appInfo[1] -cne 'ScadrykUnity QA') {
+        throw "A build de QA não está isolada dos saves do jogo. Consulte o log: $logPath"
+    }
 }
 
 $buildInfoPath = Join-Path $buildRoot 'SCADRYK_BUILD_INFO.txt'

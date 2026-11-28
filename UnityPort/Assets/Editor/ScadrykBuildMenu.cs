@@ -6,6 +6,7 @@ using UnityEngine;
 
 public static class ScadrykBuildMenu
 {
+    private const string CampaignSmokeProductName = "ScadrykUnity QA";
     public static void BuildWindowsAndCampaignSmoke()
     {
         BuildWindowsDemo();
@@ -106,7 +107,17 @@ public static class ScadrykBuildMenu
             options = BuildOptions.Development,
             extraScriptingDefines = new[] { "SCADRYK_SMOKE" }
         };
-        BuildReport report = BuildPipeline.BuildPlayer(options);
+        string playableProductName = PlayerSettings.productName;
+        BuildReport report;
+        try
+        {
+            PlayerSettings.productName = CampaignSmokeProductName;
+            report = BuildPipeline.BuildPlayer(options);
+        }
+        finally
+        {
+            PlayerSettings.productName = playableProductName;
+        }
         if (report.summary.result != BuildResult.Succeeded)
             throw new System.Exception("Falha no build de teste da campanha: " + report.summary.result);
         WriteBuildInfo(outputDirectory, sourceCommit, sourceStatus);
