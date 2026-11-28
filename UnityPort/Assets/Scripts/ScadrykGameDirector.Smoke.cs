@@ -2294,6 +2294,17 @@ public sealed partial class ScadrykGameDirector
         if (sessionId == previousSessionId || roomActiveSeconds != 0f || roomHitsTaken != 0 || roomDeaths != 0 ||
             roomPowerUses[0] != 0 || roomSessionRecorded || phaseIndex != 0 || roomIndex != 0)
         { SmokeFail("Continuar pelo título reaproveitou métricas da sessão anterior ou mudou a sala"); yield break; }
+        yield return new WaitForSeconds(1.05f);
+        if (!player.TakeDamage(player.MaxHealth + 1f) || !player.IsDying)
+        { SmokeFail("O dano letal não iniciou a derrota antes da nova jornada"); yield break; }
+        ReturnToTitle();
+        BeginJourney();
+        DismissOpeningStory();
+        Transform newJourneyRoom = ActiveRoomRoot;
+        yield return new WaitForSeconds(ScadrykPlayerController.DeathRespawnDelay + 0.1f);
+        if (newJourneyRoom == null || ActiveRoomRoot != newJourneyRoom || player.IsDying ||
+            player.Health != player.MaxHealth || roomDeaths != 0)
+        { SmokeFail("A derrota da jornada anterior afetou a primeira sala da nova jornada"); yield break; }
         Debug.Log("SCADRYK_SMOKE: SUCCESS nove salas, três poderes, Arauto e vitória");
         Application.Quit(0);
     }

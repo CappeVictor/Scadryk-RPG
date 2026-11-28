@@ -42,6 +42,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     private int lastBasicAttackStep = -1;
     private float basicAttackComboUntil;
     private bool isDying;
+    private Coroutine pendingRespawn;
     private string lastDamageSource;
     private float invulnerableUntil;
     private float rootedUntil;
@@ -67,6 +68,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     internal const float DashBufferWindow = 0.12f;
     internal const float GamepadAimActivationMagnitude = 0.05f;
     internal const float DashPostInvulnerabilityGrace = 0.08f;
+    internal const float DeathRespawnDelay = 0.76f;
     internal const float ShockwaveWindup = 0.08f;
     internal const float ShockwaveRecovery = 0.28f;
     internal const float SaltburstAbilityRadius = 4.25f;
@@ -659,14 +661,15 @@ public sealed class ScadrykPlayerController : MonoBehaviour
             if (director != null) director.RecordPlayerDeath();
             BodyVelocity = Vector2.zero;
             if (animator != null) animator.PlayDeath();
-            StartCoroutine(RespawnAfterDeath());
+            pendingRespawn = StartCoroutine(RespawnAfterDeath());
         }
         return true;
     }
 
     private IEnumerator RespawnAfterDeath()
     {
-        yield return new WaitForSeconds(0.76f);
+        yield return new WaitForSeconds(DeathRespawnDelay);
+        pendingRespawn = null;
         if (director != null) director.RestartCurrentRoom();
     }
 
@@ -720,6 +723,8 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     }
     public void ResetForRoom(Vector2 position)
     {
+        if (pendingRespawn != null) StopCoroutine(pendingRespawn);
+        pendingRespawn = null;
         if (offensiveWindup != null) StopCoroutine(offensiveWindup);
         offensiveWindup = null;
         offensiveRecoveryUntil = dashEndsAt = 0f;
