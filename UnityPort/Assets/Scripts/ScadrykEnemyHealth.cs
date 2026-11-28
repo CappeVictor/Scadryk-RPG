@@ -7,6 +7,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
 {
     internal const float ExposedDamageMultiplier = 1.3f;
     internal const float FinalWaveOuterRadius = 6.7f;
+    internal const float FinalBossColliderRadius = 0.86f;
     internal const float FinalWaveSafeRadius = 2.2f;
     internal const float FinalStarfallRadius = 1.75f;
     internal const float FinalStarfallImpactDelay = 0.46f;
@@ -386,7 +387,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         biomeIndex = 2;
         animationFrames = frames;
         if (sprite != null && frames != null && frames.Length > 0) sprite.sprite = frames[0];
-        GetComponent<CircleCollider2D>().radius = 0.86f;
+        GetComponent<CircleCollider2D>().radius = FinalBossColliderRadius;
     }
 
     private void Awake()

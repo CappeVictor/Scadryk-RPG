@@ -74,8 +74,9 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
     private bool nimaFarewellCompleted;
 #endif
     private bool resumeFinalGuardianInterlude;
-    private Coroutine heraldBellRoutine;
+    private Coroutine heraldIntroRoutine;
     private GameObject heraldBell;
+    private GameObject heraldArrivalMark;
     private bool smokeRestoreFinalGuardianForRestart;
     private ScadrykEnemyHealth finalBoss;
     private ScadrykEnemyHealth phaseGuardian;

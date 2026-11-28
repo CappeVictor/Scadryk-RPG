@@ -82,6 +82,7 @@ public sealed partial class ScadrykGameDirector
     private bool cachedHudObjectiveNeedsSequence;
     private bool cachedHudObjectiveHasGate;
     private bool cachedHudObjectiveHeraldBell;
+    private bool cachedHudObjectiveHeraldArrival;
     private bool cachedHudObjectiveGateReady;
     private ScadrykEnemyHealth cachedHudObjectiveGuardian;
     private ScadrykEnemyHealth cachedHudObjectiveBoss;
@@ -193,6 +194,7 @@ public sealed partial class ScadrykGameDirector
             cachedHudObjectiveNeedsSequence == anchorsNeedSequence && cachedHudObjectiveHasGate == (roomExit != null) &&
             cachedHudObjectiveGateReady == RoomExitIsReady &&
             cachedHudObjectiveHeraldBell == (heraldBell != null) &&
+            cachedHudObjectiveHeraldArrival == (heraldArrivalMark != null) &&
             cachedHudObjectiveGuardian == phaseGuardian && cachedHudObjectiveBoss == finalBoss &&
             cachedHudObjectiveInputMode == sessionInputMode && cachedHudObjectiveBindingRevision == bindingRevision) return;
 
@@ -207,6 +209,7 @@ public sealed partial class ScadrykGameDirector
         cachedHudObjectiveHasGate = roomExit != null;
         cachedHudObjectiveGateReady = RoomExitIsReady;
         cachedHudObjectiveHeraldBell = heraldBell != null;
+        cachedHudObjectiveHeraldArrival = heraldArrivalMark != null;
         cachedHudObjectiveGuardian = phaseGuardian;
         cachedHudObjectiveBoss = finalBoss;
         cachedHudObjectiveInputMode = sessionInputMode;
@@ -1029,6 +1032,12 @@ public sealed partial class ScadrykGameDirector
         {
             target = heraldBell.transform.position;
             label = "SINO DO ARAUTO";
+            return true;
+        }
+        if (heraldArrivalMark != null)
+        {
+            target = heraldArrivalMark.transform.position;
+            label = "CHEGADA DO ARAUTO";
             return true;
         }
         target = Vector2.zero;

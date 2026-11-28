@@ -1994,8 +1994,26 @@ public sealed partial class ScadrykGameDirector
                 if (finalBoss != null || heraldBell == null)
                 { SmokeFail("O selo final disparou o combate ou removeu o sino"); yield break; }
                 TryInteract(heraldBell.transform.position);
-                if (finalBoss == null || heraldBell != null)
-                { SmokeFail("Tocar o sino não iniciou o combate com o Arauto"); yield break; }
+                if (finalBoss != null || heraldBell != null || heraldArrivalMark == null ||
+                    !TryGetMiniMapTarget(out Vector2 arrivalPosition, out string arrivalLabel) || arrivalLabel != "CHEGADA DO ARAUTO")
+                { SmokeFail("Tocar o sino não marcou a chegada segura do Arauto"); yield break; }
+                Physics2D.SyncTransforms();
+                foreach (Collider2D obstacle in Physics2D.OverlapCircleAll(arrivalPosition, HeraldArrivalRadius))
+                    if (!obstacle.isTrigger && obstacle.gameObject != player.gameObject)
+                    { SmokeFail("A área de chegada do Arauto intercepta cobertura sólida"); yield break; }
+                Vector3 beforeArrival = player.transform.position;
+                player.transform.position = arrivalPosition;
+                Physics2D.SyncTransforms();
+                yield return new WaitForSeconds(HeraldArrivalDelay + 0.12f);
+                if (finalBoss != null || heraldArrivalMark == null)
+                { SmokeFail("O Arauto apareceu sobre Nara antes de liberar a área marcada"); yield break; }
+                player.transform.position = beforeArrival;
+                Physics2D.SyncTransforms();
+                float arrivalDeadline = Time.time + 3f;
+                while (finalBoss == null && Time.time < arrivalDeadline) yield return null;
+                if (finalBoss == null || heraldArrivalMark != null ||
+                    Vector2.Distance(finalBoss.transform.position, arrivalPosition) > 0.3f)
+                { SmokeFail("O Arauto não chegou à posição anunciada depois de liberar a área"); yield break; }
                 if (captureDirectory != null)
                 {
                     yield return new WaitForEndOfFrame();
@@ -2031,6 +2049,8 @@ public sealed partial class ScadrykGameDirector
                 if (finalBoss != null || heraldBell == null)
                 { SmokeFail("A retomada por morte não restaurou o sino do Arauto"); yield break; }
                 TryInteract(heraldBell.transform.position);
+                float resumedArrivalDeadline = Time.time + 3f;
+                while (finalBoss == null && Time.time < resumedArrivalDeadline) yield return null;
                 if (finalBoss == null || enemiesRemaining != 1 || phaseGuardian != null)
                 { SmokeFail("O Arauto não reapareceu após a lembrança reaberta na retomada por morte"); yield break; }
                 if (!TryGetMiniMapTarget(out bossMapTarget, out _) || Vector2.Distance(bossMapTarget, finalBoss.transform.position) > 0.001f)

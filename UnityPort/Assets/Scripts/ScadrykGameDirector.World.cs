@@ -178,7 +178,7 @@ public sealed partial class ScadrykGameDirector
             Destroy(heraldBell);
             heraldBell = null;
             ScadrykAudio.Play(ScadrykCue.Portal);
-            SpawnFinalBoss();
+            heraldIntroRoutine = StartCoroutine(AwakenHerald());
             return;
         }
         TryUseExit(position);

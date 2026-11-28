@@ -5,6 +5,9 @@ using UnityEngine;
 public sealed partial class ScadrykGameDirector
 {
     private bool firstRoomLandedCut, firstRoomDodged;
+    private const float HeraldScale = 2.65f;
+    private const float HeraldArrivalDelay = 1.1f;
+    private const float HeraldArrivalRadius = HeraldScale * ScadrykEnemyHealth.FinalBossColliderRadius;
 
     private string ProgressHint(int roomId, int activated, int stage)
     {
@@ -70,13 +73,14 @@ public sealed partial class ScadrykGameDirector
     {
         restoreOpenExit &= SupportsSavedRoomExit(newPhase, newRoom);
         if (newGame) firstRoomLandedCut = firstRoomDodged = false;
-        if (heraldBellRoutine != null)
+        if (heraldIntroRoutine != null)
         {
-            StopCoroutine(heraldBellRoutine);
-            heraldBellRoutine = null;
+            StopCoroutine(heraldIntroRoutine);
+            heraldIntroRoutine = null;
         }
         finalBoss = null;
         heraldBell = null;
+        heraldArrivalMark = null;
         resumeFinalGuardianInterlude = false;
         phaseGuardian = null;
         nextEnemyAttackSlotAt = 0f;
@@ -221,6 +225,7 @@ public sealed partial class ScadrykGameDirector
     {
         if (lesson != 0) return FirstRoomCombatInstruction(lesson, InputBinding(0), InputBinding(1));
         if (heraldBell != null) return "Toque o sino para despertar o Arauto (" + InputBinding(6) + ")";
+        if (heraldArrivalMark != null) return "Afaste-se da marca ao norte. O Arauto surge ali.";
         if (phaseGuardian != null && enemiesRemaining > 0) return GuardianCombatObjective(phaseIndex);
         if (roomExit != null && !RoomExitIsReady) return "Aproxime-se enquanto o portal se abre.";
         return ObjectiveText(phaseIndex, roomIndex, enemiesRemaining, anchorsActivated, anchorsRequired,
@@ -313,14 +318,14 @@ public sealed partial class ScadrykGameDirector
         }
     }
 
-    private void SpawnFinalBoss()
+    private void SpawnFinalBoss(Vector2 position)
     {
         if (audio != null) audio.SetContext(phaseIndex, true);
         enemiesRemaining = 1;
         var bossObject = new GameObject("O Arauto do Vazio — superchefe final");
         bossObject.transform.SetParent(levelRoot.transform);
-        bossObject.transform.position = roomCenter + new Vector2(1.2f, 0.2f);
-        bossObject.transform.localScale = Vector3.one * 2.65f;
+        bossObject.transform.position = position;
+        bossObject.transform.localScale = Vector3.one * HeraldScale;
         Sprite[] frames = LoadSheetRow("BossesEndgame", 0, false);
 
         var shadow = new GameObject("Final boss ground shadow"); shadow.transform.SetParent(bossObject.transform, false);
@@ -333,7 +338,7 @@ public sealed partial class ScadrykGameDirector
 
         var visual = new GameObject("Animated visual"); visual.transform.SetParent(bossObject.transform, false);
         var renderer = visual.AddComponent<SpriteRenderer>(); renderer.sprite = frames != null && frames.Length > 0 ? frames[0] : CircleSprite; renderer.color = Color.white; renderer.sortingOrder = 4;
-        bossObject.AddComponent<CircleCollider2D>().radius = 0.86f;
+        bossObject.AddComponent<CircleCollider2D>().radius = ScadrykEnemyHealth.FinalBossColliderRadius;
         bossObject.AddComponent<Rigidbody2D>();
         bossObject.AddComponent<ScadrykDepthSort>().SetBias(4);
         bossObject.AddComponent<ScadrykActorAnimator>().SetVisual(visual.transform, volumeRenderer);
@@ -345,10 +350,30 @@ public sealed partial class ScadrykGameDirector
         statusUntil = Time.time + 8f;
     }
 
+    private IEnumerator AwakenHerald()
+    {
+        Vector2 position = roomCenter + Vector2.up * 4.6f;
+        heraldArrivalMark = MakeDecoration(levelRoot.transform, "Herald arrival mark", position,
+            Vector2.one * (HeraldArrivalRadius * 2f), new Color(0.78f, 0.49f, 0.95f, 0.56f), true, 2);
+        float readyAt = Time.time + HeraldArrivalDelay;
+        ShowStatus("O sino chamou o Arauto. Afaste-se da marca ao norte.", 4f);
+        ScadrykAudio.PlayWarningFrom(ScadrykCue.FinalBossWarning, position.x, player.transform.position.x);
+        while (IsPaused || Time.time < readyAt ||
+            Vector2.Distance(player.transform.position, position) <= HeraldArrivalRadius + player.CollisionRadius + 0.12f)
+            yield return null;
+
+        heraldArrivalMark.SetActive(false);
+        Destroy(heraldArrivalMark);
+        heraldArrivalMark = null;
+        heraldIntroRoutine = null;
+        ScadrykEffects.Ring(position, HeraldArrivalRadius * 2f, new Color(0.78f, 0.49f, 0.95f, 0.8f), 0.36f);
+        SpawnFinalBoss(position);
+    }
+
     private IEnumerator PrepareHeraldBellAfterMemory()
     {
         while (showTitle || memoryModal || Time.time < memoryUntil) yield return null;
-        heraldBellRoutine = null;
+        heraldIntroRoutine = null;
         if (player == null || victory || finalBoss != null) yield break;
 
         Color accent = PhaseAccentColors[phaseIndex];
@@ -365,8 +390,8 @@ public sealed partial class ScadrykGameDirector
 
     private void QueueHeraldBellAfterMemory()
     {
-        if (heraldBellRoutine != null) StopCoroutine(heraldBellRoutine);
-        heraldBellRoutine = StartCoroutine(PrepareHeraldBellAfterMemory());
+        if (heraldIntroRoutine != null) StopCoroutine(heraldIntroRoutine);
+        heraldIntroRoutine = StartCoroutine(PrepareHeraldBellAfterMemory());
     }
 
     private void StartFinalGuardianInterlude()
