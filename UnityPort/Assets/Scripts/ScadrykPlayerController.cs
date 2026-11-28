@@ -463,7 +463,11 @@ public sealed class ScadrykPlayerController : MonoBehaviour
             if (comboStep == BasicAttackComboLength - 1) enemy.ApplyBasicFinisherStagger(transform.position, direction);
             hitEnemy = true;
         }
-        if (hitEnemy) ScadrykAudio.Play(comboStep == BasicAttackComboLength - 1 ? ScadrykCue.PlayerFinisher : ScadrykCue.PlayerStrike);
+        if (hitEnemy)
+        {
+            if (director != null) director.RecordFirstRoomCut();
+            ScadrykAudio.Play(comboStep == BasicAttackComboLength - 1 ? ScadrykCue.PlayerFinisher : ScadrykCue.PlayerStrike);
+        }
     }
 
     private void Dash()
@@ -473,6 +477,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         dashEndsAt = Time.time + dashDuration;
         nextDashAt = Time.time + dashCooldown;
         invulnerableUntil = DashInvulnerabilityUntil(invulnerableUntil, dashEndsAt, DashPostInvulnerabilityGrace);
+        if (director != null) director.RecordFirstRoomDodge();
         ScadrykAudio.Play(ScadrykCue.Dash);
         if (animator != null) animator.PlayDash(dashDirection);
         ScadrykEffects.Burst(transform.position, new Color(0.55f, 0.85f, 1f, 0.75f), 0.75f);

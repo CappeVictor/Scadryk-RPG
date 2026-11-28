@@ -4,6 +4,8 @@ using UnityEngine;
 
 public sealed partial class ScadrykGameDirector
 {
+    private bool firstRoomLandedCut, firstRoomDodged;
+
     private string ProgressHint(int roomId, int activated, int stage)
     {
         if (roomId == 7)
@@ -65,6 +67,7 @@ public sealed partial class ScadrykGameDirector
 
     private void BuildPhase(int newPhase, int newRoom, bool newGame, bool preserveRoomSession = false)
     {
+        if (newGame) firstRoomLandedCut = firstRoomDodged = false;
         if (finalBossSpawnRoutine != null)
         {
             StopCoroutine(finalBossSpawnRoutine);
@@ -202,8 +205,36 @@ public sealed partial class ScadrykGameDirector
         phaseGuardian != null ? phaseGuardian.name : null, finalBoss != null,
         phaseIndex == PhaseNames.Length - 1 && roomIndex == RoomsPerPhase - 1 && enemiesRemaining > 0 && phaseGuardian == null);
 
-    private string ActiveObjectiveText() => ObjectiveText(phaseIndex, roomIndex, enemiesRemaining, anchorsActivated, anchorsRequired,
-        anchorsNeedPulse, anchorsNeedSequence, gateObject != null, ActiveCombatObjectiveLabel(), InputBinding(6), InputBinding(2));
+    private string ActiveObjectiveText(int lesson)
+    {
+        if (lesson != 0) return FirstRoomCombatInstruction(lesson, InputBinding(0), InputBinding(1));
+        return ObjectiveText(phaseIndex, roomIndex, enemiesRemaining, anchorsActivated, anchorsRequired,
+            anchorsNeedPulse, anchorsNeedSequence, gateObject != null, ActiveCombatObjectiveLabel(), InputBinding(6), InputBinding(2));
+    }
+
+    internal static int FirstRoomCombatLesson(int phase, int room, int enemies, bool landedCut, bool dodged)
+    {
+        if (phase != 0 || room != 0 || enemies <= 0) return 0;
+        if (!landedCut) return 1;
+        return dodged ? 0 : 2;
+    }
+
+    internal static string FirstRoomCombatInstruction(int lesson, string attackBinding, string dodgeBinding) => lesson switch
+    {
+        1 => "Aproxime-se, mire no Eco e ataque (" + attackBinding + ").",
+        2 => "Esquive do golpe marcado (" + dodgeBinding + ").",
+        _ => string.Empty
+    };
+
+    internal void RecordFirstRoomCut()
+    {
+        if (phaseIndex == 0 && roomIndex == 0) firstRoomLandedCut = true;
+    }
+
+    internal void RecordFirstRoomDodge()
+    {
+        if (phaseIndex == 0 && roomIndex == 0) firstRoomDodged = true;
+    }
 
     internal float ScheduleEnemyAttackStart(float requestedAt) =>
         ScadrykEnemyHealth.ReserveEnemyAttackSlot(ref nextEnemyAttackSlotAt, requestedAt);

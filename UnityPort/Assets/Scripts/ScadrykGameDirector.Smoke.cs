@@ -186,6 +186,15 @@ public sealed partial class ScadrykGameDirector
             CombatObjectiveLabel(2, 2, null, true, false) != "Derrotar o Arauto do Vazio")
         { SmokeFail("O objetivo ativo não acompanha combate, sinais, sequência e abertura do portal"); yield break; }
         Debug.Log("SCADRYK_SMOKE: objetivo ativo avança de combate para sinais e travessia do portal");
+        if (FirstRoomCombatInstruction(FirstRoomCombatLesson(0, 0, 1, false, false), "F", "B") !=
+                "Aproxime-se, mire no Eco e ataque (F)." ||
+            FirstRoomCombatInstruction(FirstRoomCombatLesson(0, 0, 1, true, false), "F", "B") !=
+                "Esquive do golpe marcado (B)." ||
+            FirstRoomCombatLesson(0, 0, 1, true, true) != 0 ||
+            FirstRoomCombatLesson(0, 0, 0, false, false) != 0 ||
+            FirstRoomCombatLesson(1, 0, 1, false, false) != 0 ||
+            FirstRoomCombatLesson(0, 1, 1, false, false) != 0)
+        { SmokeFail("A lição de combate perdeu os vínculos ou bloqueou a transição para o objetivo da sala"); yield break; }
         bool[] blockedHeadings = new bool[10];
         blockedHeadings[0] = true;
         blockedHeadings[1] = true;

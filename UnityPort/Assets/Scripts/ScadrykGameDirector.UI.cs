@@ -71,6 +71,7 @@ public sealed partial class ScadrykGameDirector
     private string cachedHudInputMode;
     private int cachedHudBindingRevision = -1;
     private int cachedHudObjectivePhase = -1;
+    private int cachedHudObjectiveLesson = -1;
     private int cachedHudObjectiveRoom = -1;
     private int cachedHudObjectiveEnemies = int.MinValue;
     private int cachedHudObjectiveAnchors = int.MinValue;
@@ -179,7 +180,9 @@ public sealed partial class ScadrykGameDirector
     private void RefreshHudObjectiveCache()
     {
         int bindingRevision = ScadrykSettings.BindingRevision;
+        int lesson = FirstRoomCombatLesson(phaseIndex, roomIndex, enemiesRemaining, firstRoomLandedCut, firstRoomDodged);
         if (cachedHudObjectivePhase == phaseIndex && cachedHudObjectiveRoom == roomIndex &&
+            cachedHudObjectiveLesson == lesson &&
             cachedHudObjectiveEnemies == enemiesRemaining && cachedHudObjectiveAnchors == anchorsActivated &&
             cachedHudObjectiveRequired == anchorsRequired && cachedHudObjectiveNeedsPulse == anchorsNeedPulse &&
             cachedHudObjectiveNeedsSequence == anchorsNeedSequence && cachedHudObjectiveHasGate == (gateObject != null) &&
@@ -187,6 +190,7 @@ public sealed partial class ScadrykGameDirector
             cachedHudObjectiveInputMode == sessionInputMode && cachedHudObjectiveBindingRevision == bindingRevision) return;
 
         cachedHudObjectivePhase = phaseIndex;
+        cachedHudObjectiveLesson = lesson;
         cachedHudObjectiveRoom = roomIndex;
         cachedHudObjectiveEnemies = enemiesRemaining;
         cachedHudObjectiveAnchors = anchorsActivated;
@@ -198,7 +202,7 @@ public sealed partial class ScadrykGameDirector
         cachedHudObjectiveBoss = finalBoss;
         cachedHudObjectiveInputMode = sessionInputMode;
         cachedHudObjectiveBindingRevision = bindingRevision;
-        hudObjectiveContent.text = "Objetivo: " + ActiveObjectiveText();
+        hudObjectiveContent.text = "Objetivo: " + ActiveObjectiveText(lesson);
     }
 
     internal static int ThreatCaptionTenthsUntilImpact(float secondsUntilImpact) =>
