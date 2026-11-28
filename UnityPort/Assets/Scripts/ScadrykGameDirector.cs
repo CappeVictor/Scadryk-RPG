@@ -406,10 +406,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
             else if (optionsTab == 2 && optionsSelection == 12 && (left || right))
                 ScadrykSettings.GamepadDeadzone += right ? 0.02f : -0.02f;
             if (up || down)
-            {
-                int max = OptionsBackSelection(optionsTab);
-                optionsSelection = Mathf.Clamp(optionsSelection + (down ? 1 : -1), 0, max);
-            }
+                optionsSelection = MoveOptionsSelection(optionsTab, optionsSelection, down ? 1 : -1);
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space))
                 SubmitGamepadOptions();
             return;
@@ -440,7 +437,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
     {
         if (gamepadRebindAction >= 0)
         {
-            if (Time.frameCount > gamepadRebindAfterFrame)
+            if (CanCaptureRebindKey(Time.frameCount, gamepadRebindAfterFrame))
             {
                 for (int button = 0; button < 20; button++)
                 {
@@ -465,10 +462,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
         if (Time.unscaledTime >= nextGamepadNavigationAt && Mathf.Abs(navigation.y) > 0.55f)
         {
             if (showOptions)
-            {
-                int max = OptionsBackSelection(optionsTab);
-                optionsSelection = Mathf.Clamp(optionsSelection - (navigation.y > 0f ? 1 : -1), 0, max);
-            }
+                optionsSelection = MoveOptionsSelection(optionsTab, optionsSelection, navigation.y > 0f ? -1 : 1);
             else if (!showTitle && !victory && !confirmNewJourney)
             {
                 overlaySelection = MovePauseGridSelection(overlaySelection, 0, navigation.y > 0f ? -1 : 1);
@@ -577,7 +571,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
                 rebindingAction = -1;
                 ShowStatus("Teclas padrão restauradas.", 2f);
             }
-            else if (optionsSelection == 16) showOptions = false;
+            else if (optionsSelection == OptionsBackSelection(1)) showOptions = false;
         }
         else if (optionsTab == 2)
         {
@@ -592,7 +586,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
                 gamepadRebindAction = -1;
                 ShowStatus("Controle padrão restaurado.", 2f);
             }
-            else if (optionsSelection == 13) showOptions = false;
+            else if (optionsSelection == OptionsBackSelection(2)) showOptions = false;
         }
     }
 

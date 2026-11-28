@@ -1617,6 +1617,12 @@ public sealed partial class ScadrykGameDirector
             compactWarningVolume.height, CompactOptionsContentHeight(0));
         if (warningVolumeScroll <= holdAttackScroll || compactWarningVolume.yMax > warningVolumeScroll + shortOptionsViewport + 0.001f)
         { SmokeFail("O volume dos avisos sonoros ficou fora da área rolável"); yield break; }
+        if (MoveOptionsSelection(0, 0, 1) != 3 || MoveOptionsSelection(0, 3, -1) != 0 ||
+            MoveOptionsSelection(0, WarningVolumeSelection, 1) != OptionsBackSelection(0) ||
+            MoveOptionsSelection(1, 1, 1) != 15 || MoveOptionsSelection(1, 15, 1) != 3 ||
+            MoveOptionsSelection(2, 2, 1) != 11 || MoveOptionsSelection(2, 3, -1) != 11 ||
+            MoveOptionsSelection(2, 10, 1) != 12 || MoveOptionsSelection(2, 12, 1) != OptionsBackSelection(2))
+        { SmokeFail("A ordem de navegação das opções divergiu da ordem visual de cada aba"); yield break; }
         bool frameRateModesWork = ScadrykSettings.FrameRateTargetForMode(ScadrykSettings.FrameRateMonitor) == -1 &&
             ScadrykSettings.VSyncForFrameRateMode(ScadrykSettings.FrameRateMonitor) == 1 &&
             ScadrykSettings.FrameRateTargetForMode(ScadrykSettings.FrameRate30) == 30 &&

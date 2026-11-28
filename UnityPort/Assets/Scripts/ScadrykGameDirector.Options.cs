@@ -3,7 +3,28 @@ using UnityEngine;
 public sealed partial class ScadrykGameDirector
 {
     private const int WarningVolumeSelection = 13;
-    internal static int OptionsBackSelection(int tab) => tab == 1 ? 16 : tab == 2 ? 13 : 14;
+    private static readonly int[][] OptionsFocusOrder =
+    {
+        new[] { 0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, WarningVolumeSelection, 14 },
+        new[] { 1, 15, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16 },
+        new[] { 2, 11, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13 }
+    };
+
+    private static int[] FocusOrderForOptionsTab(int tab) =>
+        OptionsFocusOrder[Mathf.Clamp(tab, 0, OptionsFocusOrder.Length - 1)];
+
+    internal static int OptionsBackSelection(int tab)
+    {
+        int[] order = FocusOrderForOptionsTab(tab);
+        return order[order.Length - 1];
+    }
+
+    internal static int MoveOptionsSelection(int tab, int selection, int direction)
+    {
+        int[] order = FocusOrderForOptionsTab(tab);
+        int index = Mathf.Max(0, System.Array.IndexOf(order, selection));
+        return order[Mathf.Clamp(index + System.Math.Sign(direction), 0, order.Length - 1)];
+    }
 
     private void DrawOptions()
     {
@@ -118,7 +139,7 @@ public sealed partial class ScadrykGameDirector
             GUI.Label(new Rect(x + 15f, y + 525f, width - 30f, 48f), GamepadAnalogReadout(false), smallStyle);
         }
         if (OptionButton(new Rect(x + (width - 180f) * 0.5f, y + backOffset, 180f, 42f), "Voltar", OptionsBackSelection(optionsTab))) { showOptions = false; rebindingAction = gamepadRebindAction = -1; }
-        GUI.Label(new Rect(x, y + footerOffset, width, 28f), "Controle: analógico navega · A confirma · B volta · Start pausa · L3 mapa.", smallStyle);
+        GUI.Label(new Rect(x, y + footerOffset, width, 28f), OptionsFooterText(compact: false), smallStyle);
     }
 
     private void DrawCompactOptionsContent(float x, float y, float width)
@@ -153,7 +174,15 @@ public sealed partial class ScadrykGameDirector
         int backSelection = OptionsBackSelection(optionsTab);
         if (OptionButton(back, "Voltar", backSelection)) { showOptions = false; rebindingAction = gamepadRebindAction = -1; }
         GUI.Label(new Rect(x + 4f, Screen.height - footerHeight - 2f, width - 8f, footerHeight),
-            "Analógico: navegar · A: confirmar · B: voltar", smallStyle);
+            OptionsFooterText(compact: true), smallStyle);
+    }
+
+    private string OptionsFooterText(bool compact)
+    {
+        if (gamepadRebindAction >= 0) return "Pressione um botão. Start ou Esc cancela.";
+        if (rebindingAction >= 0) return "Pressione uma tecla. Esc cancela.";
+        return compact ? "Analógico: navegar · A: confirmar · B: voltar" :
+            "Controle: analógico navega · A confirma · B volta · Start pausa · L3 mapa.";
     }
 
     private void DrawCompactSoundOptions(float width)
@@ -187,10 +216,10 @@ public sealed partial class ScadrykGameDirector
         ScadrykSettings.ExtendedAttackWarnings = GUI.Toggle(new Rect(left, 311f, width - 24f, 34f), ScadrykSettings.ExtendedAttackWarnings, "Avisos: +0,25 s para reagir");
         GUI.Label(new Rect(left, 352f, width - 24f, 38f),
             "Sinais visuais seguem ativos sem som; " + InputBinding(ScadrykSettings.UnclearAttackAction) + " marca os difíceis.", smallStyle);
-        DrawCompactOptionSelection(10, 392f, 40f, width);
-        DrawCompactOptionSelection(11, 392f, 40f, width);
         float toggleWidth = Mathf.Max(80f, (width - 36f) * 0.52f);
-        ScadrykSettings.Fullscreen = GUI.Toggle(new Rect(left, 395f, toggleWidth, 34f), ScadrykSettings.Fullscreen, "Tela cheia");
+        Rect fullscreenRect = new Rect(left, 395f, toggleWidth, 34f);
+        if (optionsSelection == 10) DrawSelection(fullscreenRect);
+        ScadrykSettings.Fullscreen = GUI.Toggle(fullscreenRect, ScadrykSettings.Fullscreen, "Tela cheia");
         Rect frameRateRect = new Rect(left + toggleWidth + 8f, 395f, Mathf.Max(72f, width - toggleWidth - left - 20f), 34f);
         if (OptionButton(frameRateRect, ScadrykSettings.FrameRateModeLabel(ScadrykSettings.FrameRateMode), 11))
             ScadrykSettings.FrameRateMode = ScadrykSettings.NextFrameRateMode(ScadrykSettings.FrameRateMode, 1);
