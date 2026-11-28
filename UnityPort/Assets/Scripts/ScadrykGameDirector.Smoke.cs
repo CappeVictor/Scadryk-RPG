@@ -1264,10 +1264,15 @@ public sealed partial class ScadrykGameDirector
         Debug.Log("SCADRYK_SMOKE: métricas ambientais são por sala e reiniciam na nova tentativa");
         float laneRadius = ScadrykEnemyHealth.PlayerCollisionRadius(player);
         float laneWidth = ScadrykEnemyHealth.RootLaneVisualWidth(0.86f, laneRadius);
-        if (!ScadrykEnemyHealth.RootLaneHits(new Vector2(1.5f, laneWidth * 0.5f - 0.01f), Vector2.zero, new Vector2(3.3f, 0f), 0.86f, laneRadius) ||
-            ScadrykEnemyHealth.RootLaneHits(new Vector2(1.5f, laneWidth * 0.5f + 0.01f), Vector2.zero, new Vector2(3.3f, 0f), 0.86f, laneRadius))
-        { SmokeFail("A borda de dano do golpe de raízes não corresponde à largura anunciada"); yield break; }
-        Debug.Log("SCADRYK_SMOKE: largura do aviso de raízes corresponde à área de dano");
+        Vector2 laneEnd = new Vector2(3.3f, 0f);
+        if (!ScadrykEnemyHealth.RootLaneHits(new Vector2(1.5f, laneWidth * 0.5f - 0.01f), Vector2.zero, laneEnd, laneWidth) ||
+            ScadrykEnemyHealth.RootLaneHits(new Vector2(1.5f, laneWidth * 0.5f + 0.01f), Vector2.zero, laneEnd, laneWidth) ||
+            ScadrykEnemyHealth.RootLaneHits(Vector2.left * 0.01f, Vector2.zero, laneEnd, laneWidth) ||
+            ScadrykEnemyHealth.RootLaneHits(laneEnd + Vector2.right * 0.01f, Vector2.zero, laneEnd, laneWidth) ||
+            ScadrykEnemyHealth.RootLaneHits(Vector2.right * 0.03f, Vector2.zero, Vector2.right * 0.06f, laneWidth) ||
+            !ScadrykEnemyHealth.RootLaneHits(Vector2.one, Vector2.zero, Vector2.one * 2f, laneWidth))
+        { SmokeFail("A área de dano da investida não corresponde às bordas do aviso"); yield break; }
+        Debug.Log("SCADRYK_SMOKE: as quatro bordas do aviso de investida limitam o dano");
         Vector2 telegraphDirection = ScadrykEnemyHealth.AnnouncedAttackDirection(new Vector2(1f, 1f), new Vector2(4f, 5f));
         if ((telegraphDirection - new Vector2(0.6f, 0.8f)).sqrMagnitude > 0.001f ||
             (ScadrykEnemyHealth.AnnouncedAttackDirection(Vector2.one, Vector2.one) - Vector2.up).sqrMagnitude > 0.001f)
@@ -2354,10 +2359,11 @@ public sealed partial class ScadrykGameDirector
             Vector2 clippedWarning = ScadrykCombatRules.ClipWarningLineEnd(origin, target, 0.34f);
             bool warningStopsBeforeNearestCover = clippedWarning.x < -0.34f && clippedWarning.x > -0.36f &&
                 Mathf.Abs(clippedWarning.y - origin.y) < 0.001f;
-            Vector2 clippedThrust = ScadrykCombatRules.ClipWarningLineEnd(origin, target,
-                ScadrykEnemyHealth.RootLaneVisualWidth(0.86f, 0.28f));
-            bool thrustVisualAndHitLaneStopAtCover = !ScadrykEnemyHealth.RootLaneHits(target, origin, clippedThrust, 0.86f, 0.28f) &&
-                ScadrykEnemyHealth.RootLaneHits(origin + Vector2.right * 0.5f, origin, clippedThrust, 0.86f, 0.28f);
+            float thrustWidth = ScadrykEnemyHealth.RootLaneVisualWidth(0.86f, 0.28f);
+            Vector2 clippedThrust = ScadrykCombatRules.ClipWarningLineEnd(origin, target, thrustWidth);
+            bool thrustVisualAndHitLaneStopAtCover =
+                !ScadrykEnemyHealth.RootLaneHits(clippedThrust + Vector2.right * 0.01f, origin, clippedThrust, thrustWidth) &&
+                ScadrykEnemyHealth.RootLaneHits(origin + Vector2.right * 0.5f, origin, clippedThrust, thrustWidth);
             bool coverStopsDirectionalPowers = ScadrykPlayerController.AbilityPathIsBlocked(0, origin, target) &&
                 !ScadrykPlayerController.AbilityPathIsBlocked(1, origin, target) &&
                 ScadrykPlayerController.AbilityPathIsBlocked(2, origin, target);

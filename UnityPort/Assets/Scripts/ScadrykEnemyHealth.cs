@@ -138,6 +138,8 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     private bool attackStartSlotReserved;
     private Sprite[] animationFrames;
     private Vector2 attackTarget;
+    private Vector2 rootLaneStart, rootLaneEnd;
+    private float rootLaneWidth;
     private int biomeIndex;
     private float moveSpeed;
     private bool isFinalBoss;
@@ -603,9 +605,16 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
                 IsBoss && biomeIndex == 0 ? origin + direction * Mathf.Clamp(Vector2.Distance(origin, attackTarget) + 1.25f, 2.8f, 7.2f) : attackTarget;
             float telegraphThickness = !IsBoss && combatRole == 0 ? 0.86f :
             !IsBoss && combatRole == 1 ? ScadrykEnemyProjectile.HitboxDiameter(0.34f) : IsBoss && biomeIndex == 0 ? 1.4f : ScadrykEnemyProjectile.HitboxDiameter(0.34f);
-            if ((!IsBoss && combatRole == 0) || (IsBoss && biomeIndex == 0))
+            bool rootLane = (!IsBoss && combatRole == 0) || (IsBoss && biomeIndex == 0);
+            if (rootLane)
                 telegraphThickness = RootLaneVisualWidth(telegraphThickness, PlayerCollisionRadius(player));
             end = ScadrykCombatRules.ClipWarningLineEnd(origin, end, telegraphThickness);
+            if (rootLane)
+            {
+                rootLaneStart = origin;
+                rootLaneEnd = end;
+                rootLaneWidth = telegraphThickness;
+            }
             TrackAttackWarning(ScadrykEffects.TelegraphLine(origin, end, warning, telegraphThickness, windup));
         }
     }
@@ -783,21 +792,17 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
 
     private void ResolveRootThrust()
     {
-        Vector2 start = transform.position;
-        Vector2 direction = AnnouncedAttackDirection(start, attackTarget);
-        float length = IsBoss ? Mathf.Clamp(Vector2.Distance(start, attackTarget) + 1.25f, 2.8f, 7.2f) : 3.3f;
-        float width = IsBoss ? 1.4f : 0.86f;
-        Vector2 end = start + direction * length;
-        float warnedWidth = RootLaneVisualWidth(width, PlayerCollisionRadius(player));
-        end = ScadrykCombatRules.ClipWarningLineEnd(start, end, warnedWidth);
-        float visibleLength = Vector2.Distance(start, end);
+        Vector2 start = rootLaneStart;
+        Vector2 end = rootLaneEnd;
+        Vector2 lane = end - start;
+        float visibleLength = lane.magnitude;
+        if (visibleLength < ScadrykEffects.MinimumTelegraphLength) return;
         Color laneColor = biomeIndex == 0 ? new Color(0.42f, 0.72f, 0.28f, 0.95f) :
             biomeIndex == 1 ? new Color(0.94f, 0.69f, 0.31f, 0.95f) : new Color(0.3f, 0.78f, 0.88f, 0.95f);
         Sprite laneSprite = biomeIndex == 0 ? ScadrykEffects.RootThrustSprite :
             biomeIndex == 1 ? ScadrykEffects.SaltShardSprite : ScadrykEffects.TidebreakerSprite;
-        if (visibleLength > 0.05f)
-            ScadrykEffects.GroundLane((start + end) * 0.5f, direction, visibleLength, warnedWidth, laneColor, 0.3f, laneSprite);
-        if (RootLaneHits(player.transform.position, start, end, width, PlayerCollisionRadius(player)) &&
+        ScadrykEffects.GroundLane((start + end) * 0.5f, lane / visibleLength, visibleLength, rootLaneWidth, laneColor, 0.3f, laneSprite);
+        if (RootLaneHits(player.transform.position, start, end, rootLaneWidth) &&
             !ScadrykCombatRules.WorldBlocks(start, player.transform.position))
         {
             bool hit = player.TakeDamage(IsBoss ? 21f : 13f, lastAttackReadabilityLabel);
@@ -973,13 +978,6 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         return new Vector2(vector.x * cos - vector.y * sin, vector.x * sin + vector.y * cos);
     }
 
-    private static float DistanceToSegment(Vector2 point, Vector2 start, Vector2 end)
-    {
-        Vector2 segment = end - start;
-        float t = segment.sqrMagnitude < 0.001f ? 0f : Mathf.Clamp01(Vector2.Dot(point - start, segment) / segment.sqrMagnitude);
-        return Vector2.Distance(point, start + segment * t);
-    }
-
     internal static float PlayerCollisionRadius(ScadrykPlayerController target)
     {
         return target != null ? target.CollisionRadius : 0.38f;
@@ -987,8 +985,17 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
 
     internal static float RootLaneVisualWidth(float attackWidth, float playerRadius) => attackWidth + playerRadius * 2f;
 
-    internal static bool RootLaneHits(Vector2 target, Vector2 start, Vector2 end, float attackWidth, float playerRadius) =>
-        DistanceToSegment(target, start, end) <= RootLaneVisualWidth(attackWidth, playerRadius) * 0.5f;
+    internal static bool RootLaneHits(Vector2 target, Vector2 start, Vector2 end, float warnedWidth)
+    {
+        Vector2 segment = end - start;
+        float length = segment.magnitude;
+        if (length < ScadrykEffects.MinimumTelegraphLength) return false;
+        Vector2 forward = segment / length;
+        Vector2 offset = target - start;
+        float along = Vector2.Dot(offset, forward);
+        float across = Vector2.Dot(offset, new Vector2(-forward.y, forward.x));
+        return along >= 0f && along <= length && Mathf.Abs(across) <= warnedWidth * 0.5f;
+    }
 
     public void TakeDamage(float amount)
     {

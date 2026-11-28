@@ -231,12 +231,15 @@ public static class ScadrykEffects
         return effect;
     }
 
+    internal const float MinimumTelegraphLength = 0.1f;
+
     public static GameObject TelegraphLine(Vector2 start, Vector2 end, Color color, float thickness, float lifetime)
     {
         Vector2 delta = end - start;
-        if (delta.sqrMagnitude < 0.01f) return null;
-        GameObject go = Create((start + end) * 0.5f, color, delta.magnitude, thickness, lifetime, true, true);
-        go.transform.right = delta.normalized;
+        float length = delta.magnitude;
+        if (length < MinimumTelegraphLength) return null;
+        GameObject go = Create((start + end) * 0.5f, color, length, thickness, lifetime, true, true);
+        go.transform.right = delta / length;
         go.name = "Enemy attack warning";
         return go;
     }
