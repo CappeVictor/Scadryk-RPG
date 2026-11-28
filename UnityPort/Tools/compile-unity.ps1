@@ -17,6 +17,7 @@ if ([string]::IsNullOrWhiteSpace($UnityEditorPath) -or -not (Test-Path -LiteralP
 }
 
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+& (Join-Path $PSScriptRoot 'Validate-Resources.ps1')
 $logPath = Join-Path $env:TEMP ('Scadryk-Unity-Compile-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.log')
 
 $editorArguments = @(
