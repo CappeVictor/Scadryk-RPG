@@ -156,6 +156,15 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
 
     public float Health => health;
     public float Health01 => maxHealth <= 0 ? 0 : Mathf.Clamp01(health / maxHealth);
+    internal float CollisionRadius
+    {
+        get
+        {
+            if (bodyCollider == null) return 0f;
+            Vector3 scale = transform.lossyScale;
+            return bodyCollider.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y));
+        }
+    }
     public bool IsBoss { get; private set; }
     public bool IsFinalBoss => isFinalBoss;
     public bool IsStaggered => !dead && Time.time < staggerUntil;
@@ -963,10 +972,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
 
     internal static float PlayerCollisionRadius(ScadrykPlayerController target)
     {
-        CircleCollider2D collider = target != null ? target.GetComponent<CircleCollider2D>() : null;
-        if (collider == null) return 0.38f;
-        Vector3 scale = target.transform.lossyScale;
-        return collider.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y));
+        return target != null ? target.CollisionRadius : 0.38f;
     }
 
     internal static float RootLaneVisualWidth(float attackWidth, float playerRadius) => attackWidth + playerRadius * 2f;

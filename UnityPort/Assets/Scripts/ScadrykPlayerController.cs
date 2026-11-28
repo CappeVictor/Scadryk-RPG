@@ -21,6 +21,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     [SerializeField, Min(0.1f)] private float shockwaveCooldown = 5f;
 
     private Rigidbody2D body;
+    private CircleCollider2D bodyCollider;
 #if UNITY_6000_0_OR_NEWER
     private Vector2 BodyVelocity { get => body.linearVelocity; set => body.linearVelocity = value; }
 #else
@@ -91,6 +92,15 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     public float MaxHealth => maxHealth;
     public float ShockwaveRadius => shockwaveRadius;
     public float Health01 => maxHealth <= 0f ? 0f : Mathf.Clamp01(health / maxHealth);
+    internal float CollisionRadius
+    {
+        get
+        {
+            if (bodyCollider == null) return 0.38f;
+            Vector3 scale = transform.lossyScale;
+            return bodyCollider.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y));
+        }
+    }
     public float DashCooldownLeft => Mathf.Max(0f, nextDashAt - Time.time);
     public float ShockwaveCooldownLeft => Mathf.Max(0f, nextShockwaveAt - Time.time);
     public bool HasAbility(int index) => index >= 0 && index < learnedAbilities.Length && learnedAbilities[index];
@@ -120,6 +130,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     private void Awake()
     {
         body = GetComponent<Rigidbody2D>();
+        bodyCollider = GetComponent<CircleCollider2D>();
         body.gravityScale = 0f;
         body.freezeRotation = true;
         body.interpolation = RigidbodyInterpolation2D.Interpolate;
@@ -551,10 +562,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
 
     private static float EnemyCollisionRadius(ScadrykEnemyHealth enemy)
     {
-        CircleCollider2D collider = enemy != null ? enemy.GetComponent<CircleCollider2D>() : null;
-        if (collider == null) return 0f;
-        Vector3 scale = enemy.transform.lossyScale;
-        return collider.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y));
+        return enemy != null ? enemy.CollisionRadius : 0f;
     }
 
     internal static bool WithinVisualFootprint(Vector2 target, Vector2 origin, Vector2 direction, float forwardCenter, Vector2 size, float targetRadius = 0f)
