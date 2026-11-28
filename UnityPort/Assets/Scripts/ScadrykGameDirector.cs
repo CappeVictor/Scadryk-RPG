@@ -402,13 +402,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
                 optionsSelection = optionsTab;
             }
             else if (optionsTab == 0 && (left || right))
-            {
-                float step = right ? 0.05f : -0.05f;
-                if (optionsSelection == 3) ScadrykSettings.MusicVolume += step;
-                else if (optionsSelection == 4) ScadrykSettings.EffectsVolume += step;
-                else if (optionsSelection == 5) { ScadrykSettings.TextScale += step; titleStyle = null; }
-                else if (optionsSelection == 11) ScadrykSettings.FrameRateMode = ScadrykSettings.NextFrameRateMode(ScadrykSettings.FrameRateMode, right ? 1 : -1);
-            }
+                AdjustSoundOrDisplayOption(right ? 1 : -1);
             else if (optionsTab == 2 && optionsSelection == 12 && (left || right))
                 ScadrykSettings.GamepadDeadzone += right ? 0.02f : -0.02f;
             if (up || down)
@@ -499,13 +493,9 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
         }
         else if (showOptions && (optionsTab == 0 || optionsTab == 2) && Time.unscaledTime >= nextGamepadNavigationAt && Mathf.Abs(navigation.x) > 0.55f)
         {
-            float step = navigation.x > 0f ? 0.05f : -0.05f;
-            if (optionsSelection == 3) ScadrykSettings.MusicVolume += step;
-            else if (optionsSelection == 4) ScadrykSettings.EffectsVolume += step;
-            else if (optionsSelection == 5) { ScadrykSettings.TextScale += step; titleStyle = null; }
-            else if (optionsTab == 0 && optionsSelection == 11)
-                ScadrykSettings.FrameRateMode = ScadrykSettings.NextFrameRateMode(ScadrykSettings.FrameRateMode, navigation.x > 0f ? 1 : -1);
-            else if (optionsTab == 2 && optionsSelection == 12) ScadrykSettings.GamepadDeadzone += navigation.x > 0f ? 0.02f : -0.02f;
+            int direction = navigation.x > 0f ? 1 : -1;
+            if (optionsTab == 0) AdjustSoundOrDisplayOption(direction);
+            else if (optionsSelection == 12) ScadrykSettings.GamepadDeadzone += direction * 0.02f;
             nextGamepadNavigationAt = Time.unscaledTime + 0.16f;
         }
 
@@ -604,6 +594,16 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
             }
             else if (optionsSelection == 13) showOptions = false;
         }
+    }
+
+    private void AdjustSoundOrDisplayOption(int direction)
+    {
+        float step = direction * 0.05f;
+        if (optionsSelection == 3) ScadrykSettings.MusicVolume += step;
+        else if (optionsSelection == 4) ScadrykSettings.EffectsVolume += step;
+        else if (optionsSelection == 5) { ScadrykSettings.TextScale += step; titleStyle = null; }
+        else if (optionsSelection == 11) ScadrykSettings.FrameRateMode = ScadrykSettings.NextFrameRateMode(ScadrykSettings.FrameRateMode, direction);
+        else if (optionsSelection == WarningVolumeSelection) ScadrykSettings.WarningVolume += step;
     }
 
     private void StartNewGame()

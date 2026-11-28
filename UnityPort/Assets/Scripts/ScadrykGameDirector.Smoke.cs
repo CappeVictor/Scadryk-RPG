@@ -60,7 +60,7 @@ public sealed partial class ScadrykGameDirector
 
     private static bool SmokeSettingsPreferenceNormalization()
     {
-        string[] keys = { "Scadryk.Music", "Scadryk.Effects", "Scadryk.GamepadDeadzone", "Scadryk.TextScale" };
+        string[] keys = { "Scadryk.Music", "Scadryk.Effects", "Scadryk.GamepadDeadzone", "Scadryk.TextScale", ScadrykSettings.WarningVolumeKey };
         var existed = new bool[keys.Length];
         var values = new float[keys.Length];
         for (int i = 0; i < keys.Length; i++)
@@ -71,6 +71,15 @@ public sealed partial class ScadrykGameDirector
 
         try
         {
+            PlayerPrefs.DeleteKey(ScadrykSettings.WarningVolumeKey);
+            PlayerPrefs.SetFloat("Scadryk.Effects", 0f);
+            ScadrykSettings.InitializeWarningVolume();
+            PlayerPrefs.SetFloat("Scadryk.Effects", 0.4f);
+            ScadrykSettings.InitializeWarningVolume();
+            bool warningsKeepLegacyMute = ScadrykSettings.WarningVolume == 0f && ScadrykSettings.EffectsVolume == 0.4f;
+            ScadrykSettings.WarningVolume = 0.9f;
+            bool warningVolumeIndependent = ScadrykSettings.WarningVolume == 0.9f && ScadrykSettings.EffectsVolume == 0.4f;
+            ScadrykSettings.WarningVolume = float.NaN;
             PlayerPrefs.SetFloat(keys[0], float.NaN);
             PlayerPrefs.SetFloat(keys[1], float.PositiveInfinity);
             PlayerPrefs.SetFloat(keys[2], float.NegativeInfinity);
@@ -89,7 +98,8 @@ public sealed partial class ScadrykGameDirector
             ScadrykSettings.GamepadDeadzone = float.NegativeInfinity;
             ScadrykSettings.TextScale = 1.4f;
             ScadrykSettings.TextScale = float.NaN;
-            return invalidReadsUseSafeValues &&
+            return warningsKeepLegacyMute && warningVolumeIndependent && invalidReadsUseSafeValues &&
+                Mathf.Abs(PlayerPrefs.GetFloat(ScadrykSettings.WarningVolumeKey) - ScadrykSettings.DefaultEffectsVolume) < 0.001f &&
                 Mathf.Abs(PlayerPrefs.GetFloat(keys[0]) - ScadrykSettings.DefaultMusicVolume) < 0.001f &&
                 Mathf.Abs(PlayerPrefs.GetFloat(keys[1]) - ScadrykSettings.DefaultEffectsVolume) < 0.001f &&
                 Mathf.Abs(PlayerPrefs.GetFloat(keys[2]) - ScadrykSettings.DefaultGamepadDeadzone) < 0.001f &&
@@ -1599,9 +1609,14 @@ public sealed partial class ScadrykGameDirector
         Rect compactHoldAttack = CompactOptionsSelectionRect(0, 12);
         float holdAttackScroll = ScrollOptionItemIntoView(0f, shortOptionsViewport, compactHoldAttack.yMin,
             compactHoldAttack.height, CompactOptionsContentHeight(0));
-        if (OptionsBackSelection(0) != 13 || holdAttackScroll <= 0f ||
+        if (OptionsBackSelection(0) != 14 || holdAttackScroll <= 0f ||
             compactHoldAttack.yMax > holdAttackScroll + shortOptionsViewport + 0.001f)
         { SmokeFail("A opção de segurar ataque não ficou acessível antes de Voltar"); yield break; }
+        Rect compactWarningVolume = CompactOptionsSelectionRect(0, WarningVolumeSelection);
+        float warningVolumeScroll = ScrollOptionItemIntoView(0f, shortOptionsViewport, compactWarningVolume.yMin,
+            compactWarningVolume.height, CompactOptionsContentHeight(0));
+        if (warningVolumeScroll <= holdAttackScroll || compactWarningVolume.yMax > warningVolumeScroll + shortOptionsViewport + 0.001f)
+        { SmokeFail("O volume dos avisos sonoros ficou fora da área rolável"); yield break; }
         bool frameRateModesWork = ScadrykSettings.FrameRateTargetForMode(ScadrykSettings.FrameRateMonitor) == -1 &&
             ScadrykSettings.VSyncForFrameRateMode(ScadrykSettings.FrameRateMonitor) == 1 &&
             ScadrykSettings.FrameRateTargetForMode(ScadrykSettings.FrameRate30) == 30 &&

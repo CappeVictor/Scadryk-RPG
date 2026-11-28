@@ -2,7 +2,8 @@ using UnityEngine;
 
 public sealed partial class ScadrykGameDirector
 {
-    internal static int OptionsBackSelection(int tab) => tab == 1 ? 16 : 13;
+    private const int WarningVolumeSelection = 13;
+    internal static int OptionsBackSelection(int tab) => tab == 1 ? 16 : tab == 2 ? 13 : 14;
 
     private void DrawOptions()
     {
@@ -61,8 +62,8 @@ public sealed partial class ScadrykGameDirector
             if (optionsSelection == 12) DrawSelection(new Rect(x + 10f, y + 485f, width - 20f, 42f));
             ScadrykSettings.HoldToAttack = GUI.Toggle(new Rect(x + 15f, y + 489f, width - 30f, 34f),
                 ScadrykSettings.HoldToAttack, "Segurar para repetir o ataque básico");
-            GUI.Label(new Rect(x + 15f, y + 528f, width - 30f, 50f), "Avisos permanecem visíveis com os efeitos em silêncio. " +
-                InputBinding(ScadrykSettings.UnclearAttackAction) + " registra um ataque pouco claro durante testes.", memoryStyle);
+            if (optionsSelection == WarningVolumeSelection) DrawSelection(new Rect(x + 10f, y + 528f, width - 20f, 48f));
+            DrawWarningVolumeSlider(x + 15f, y + 534f, 170f, x + 195f, optionSliderWidth, sliderReadoutWidth);
         }
         else if (optionsTab == 1)
         {
@@ -196,6 +197,16 @@ public sealed partial class ScadrykGameDirector
         DrawCompactOptionSelection(12, 436f, 40f, width);
         ScadrykSettings.HoldToAttack = GUI.Toggle(new Rect(left, 439f, width - 24f, 34f),
             ScadrykSettings.HoldToAttack, "Segurar para atacar");
+        DrawCompactOptionSelection(WarningVolumeSelection, 480f, 48f, width);
+        DrawWarningVolumeSlider(left, 486f, labelWidth, sliderX, sliderWidth, valueWidth);
+    }
+
+    private void DrawWarningVolumeSlider(float labelX, float y, float labelWidth, float sliderX, float sliderWidth, float readoutWidth)
+    {
+        GUI.Label(new Rect(labelX, y, labelWidth, 28f), "Avisos sonoros", labelWidth < 160f ? smallStyle : bodyStyle);
+        ScadrykSettings.WarningVolume = GUI.HorizontalSlider(new Rect(sliderX, y + 4f, sliderWidth, 24f), ScadrykSettings.WarningVolume, 0f, 1f);
+        if (readoutWidth > 0f)
+            GUI.Label(new Rect(sliderX + sliderWidth + 8f, y, readoutWidth, 28f), Mathf.RoundToInt(ScadrykSettings.WarningVolume * 100f) + "%", smallStyle);
     }
 
     private void DrawCompactKeyboardOptions(float width)
@@ -271,7 +282,7 @@ public sealed partial class ScadrykGameDirector
         if (optionsSelection == selection) DrawSelection(new Rect(4f, top, width - 8f, height));
     }
 
-    internal static float CompactOptionsContentHeight(int tab) => tab == 1 ? 474f : 482f;
+    internal static float CompactOptionsContentHeight(int tab) => tab == 0 ? 534f : tab == 1 ? 474f : 482f;
 
     internal static Rect CompactOptionsSelectionRect(int tab, int selection)
     {
@@ -284,6 +295,7 @@ public sealed partial class ScadrykGameDirector
         if (tab == 0 && selection == 9) return new Rect(0f, 308f, 1f, 40f);
         if (tab == 0 && selection is 10 or 11) return new Rect(0f, 392f, 1f, 40f);
         if (tab == 0 && selection == 12) return new Rect(0f, 436f, 1f, 40f);
+        if (tab == 0 && selection == WarningVolumeSelection) return new Rect(0f, 480f, 1f, 48f);
         if (tab == 1)
         {
             if (selection == 15) return new Rect(0f, 3f, 1f, 34f);
@@ -348,19 +360,21 @@ public sealed partial class ScadrykGameDirector
             Rect reactionOption = CompactOptionsSelectionRect(0, 9);
             Rect frameRateOption = CompactOptionsSelectionRect(0, 11);
             Rect holdAttackOption = CompactOptionsSelectionRect(0, 12);
+            Rect warningVolumeOption = CompactOptionsSelectionRect(0, WarningVolumeSelection);
             return viewportHeight >= 76f && reactionOption.yMin >= 0f &&
                 reactionOption.yMax <= CompactOptionsContentHeight(0) && frameRateOption.yMax <= CompactOptionsContentHeight(0) &&
-                holdAttackOption.yMin >= frameRateOption.yMax && holdAttackOption.yMax <= CompactOptionsContentHeight(0) &&
+                holdAttackOption.yMin >= frameRateOption.yMax && warningVolumeOption.yMin >= holdAttackOption.yMax &&
+                warningVolumeOption.yMax <= CompactOptionsContentHeight(0) &&
                 compactBackTop + 42f <= compactFooterTop && compactFooterTop + 28f <= screenHeight;
         }
         float y = compact ? 8f : Mathf.Max(18f, (screenHeight - 690f) * 0.5f);
         float fullscreenToggleBottom = y + 447f + 36f;
         float frameRateButtonBottom = y + 447f + 36f;
-        float warningHelpBottom = y + 528f + 50f;
+        float warningVolumeBottom = y + 528f + 48f;
         float backTop = y + (compact ? 512f : 585f);
         float footerBottom = y + (compact ? 560f : 637f) + 28f;
-        return fullscreenToggleBottom <= warningHelpBottom && frameRateButtonBottom <= warningHelpBottom &&
-            warningHelpBottom <= backTop && footerBottom <= screenHeight;
+        return fullscreenToggleBottom <= warningVolumeBottom && frameRateButtonBottom <= warningVolumeBottom &&
+            warningVolumeBottom <= backTop && footerBottom <= screenHeight;
     }
 
     private bool OptionButton(Rect rect, string label, int selection)

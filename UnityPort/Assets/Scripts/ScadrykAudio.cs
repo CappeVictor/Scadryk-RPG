@@ -10,7 +10,7 @@ public sealed class ScadrykAudio : MonoBehaviour
     private const int SampleRate = 22050;
     private static ScadrykAudio instance;
     private AudioSource music, transitionMusic, combatMusic, effects;
-    private AudioSource warningLeft, warningRight;
+    private AudioSource warningLeft, warningCenter, warningRight;
     private Coroutine musicTransition;
     private float musicEnvelope = 1f, transitionEnvelope, combatEnvelope, combatTarget;
     private float warningMusicEnvelope = 1f, warningMusicDuckUntil;
@@ -32,6 +32,7 @@ public sealed class ScadrykAudio : MonoBehaviour
 
     private void Awake()
     {
+        ScadrykSettings.InitializeWarningVolume();
         instance = this;
         music = gameObject.AddComponent<AudioSource>();
         music.loop = true;
@@ -48,6 +49,7 @@ public sealed class ScadrykAudio : MonoBehaviour
         effects = gameObject.AddComponent<AudioSource>();
         effects.playOnAwake = false;
         warningLeft = CreateWarningSource(-WarningPan);
+        warningCenter = CreateWarningSource(0f);
         warningRight = CreateWarningSource(WarningPan);
         biomeLoops = new[] {
             MakeLoop("Roots remember", 110f, new[] { 0, 3, 5, 7 }),
@@ -81,7 +83,7 @@ public sealed class ScadrykAudio : MonoBehaviour
     {
         combatEnvelope = BlendCombatIntensity(combatEnvelope, combatTarget, Time.unscaledDeltaTime);
         warningMusicEnvelope = BlendWarningMusicEnvelope(warningMusicEnvelope,
-            Time.unscaledTime < warningMusicDuckUntil, Time.unscaledDeltaTime);
+            ScadrykSettings.WarningVolume > 0f && Time.unscaledTime < warningMusicDuckUntil, Time.unscaledDeltaTime);
         ApplyOutputVolumes();
         if (combatMusic != null)
         {
@@ -99,8 +101,10 @@ public sealed class ScadrykAudio : MonoBehaviour
         if (combatMusic != null) combatMusic.volume = OutputVolume(musicVolume, 0.11f, combatEnvelope * warningMusicEnvelope);
         float effectGain = OutputVolume(effectsVolume, 0.65f, 1f);
         if (effects != null) effects.volume = effectGain;
-        if (warningLeft != null) warningLeft.volume = effectGain;
-        if (warningRight != null) warningRight.volume = effectGain;
+        float warningGain = OutputVolume(ScadrykSettings.WarningVolume, 0.65f, 1f);
+        if (warningLeft != null) warningLeft.volume = warningGain;
+        if (warningCenter != null) warningCenter.volume = warningGain;
+        if (warningRight != null) warningRight.volume = warningGain;
     }
 
     private AudioSource CreateWarningSource(float pan)
@@ -234,6 +238,7 @@ public sealed class ScadrykAudio : MonoBehaviour
         float volumeScale = 1f;
         if (IsWarningCue(cue))
         {
+            if (ScadrykSettings.WarningVolume <= 0f) return;
             float now = Time.unscaledTime;
             for (int active = instance.activeWarningCueEndsAt.Count - 1; active >= 0; active--)
                 if (instance.activeWarningCueEndsAt[active] <= now) instance.activeWarningCueEndsAt.RemoveAt(active);
@@ -242,6 +247,7 @@ public sealed class ScadrykAudio : MonoBehaviour
             volumeScale = WarningCueVolumeScale(overlappingWarnings);
             if (warningPan < 0f) output = instance.warningLeft;
             else if (warningPan > 0f) output = instance.warningRight;
+            else output = instance.warningCenter;
             instance.activeWarningCueEndsAt.Add(now + instance.cueClips[index].length);
             instance.warningMusicDuckUntil = Mathf.Max(instance.warningMusicDuckUntil,
                 now + instance.cueClips[index].length + 0.12f);

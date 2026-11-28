@@ -12,6 +12,7 @@ public static class ScadrykSettings
     internal const float MaximumGamepadDeadzone = 0.4f;
     internal const float DefaultMusicVolume = 0.42f;
     internal const float DefaultEffectsVolume = 0.65f;
+    internal const string WarningVolumeKey = "Scadryk.WarningVolume";
     internal const int FrameRateMonitor = 0;
     internal const int FrameRate30 = 1;
     internal const int FrameRate60 = 2;
@@ -315,6 +316,20 @@ public static class ScadrykSettings
     {
         get => ClampFiniteSetting(PlayerPrefs.GetFloat("Scadryk.Effects", DefaultEffectsVolume), 0f, 1f, DefaultEffectsVolume);
         set { float clamped = ClampFiniteSetting(value, 0f, 1f, DefaultEffectsVolume); if (Mathf.Abs(EffectsVolume - clamped) < 0.001f) return; SetFloatDeferred("Scadryk.Effects", clamped); }
+    }
+    public static float WarningVolume
+    {
+        get => ClampFiniteSetting(PlayerPrefs.GetFloat(WarningVolumeKey, DefaultEffectsVolume), 0f, 1f, DefaultEffectsVolume);
+        set
+        {
+            float clamped = ClampFiniteSetting(value, 0f, 1f, DefaultEffectsVolume);
+            if (Mathf.Abs(WarningVolume - clamped) >= 0.001f) SetFloatDeferred(WarningVolumeKey, clamped);
+        }
+    }
+
+    internal static void InitializeWarningVolume()
+    {
+        if (!PlayerPrefs.HasKey(WarningVolumeKey)) SetFloatDeferred(WarningVolumeKey, EffectsVolume);
     }
     public static float GamepadDeadzone
     {
