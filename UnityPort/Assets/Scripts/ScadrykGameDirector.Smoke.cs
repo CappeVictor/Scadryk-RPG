@@ -400,14 +400,16 @@ public sealed partial class ScadrykGameDirector
             bool secretStartsHidden = !IsWorldSecretRevealed(checkpointTestPrefix, 1, 1) && CountWorldSecretsRevealed(checkpointTestPrefix) == 0;
             MarkWorldSecretRevealed(checkpointTestPrefix, 1, 1);
             bool secretSurvivesRoomRebuild = IsWorldSecretRevealed(checkpointTestPrefix, 1, 1) &&
-                !ShouldBuildWorldSecret(false, IsWorldSecretRevealed(checkpointTestPrefix, 1, 1)) &&
+                !ShouldBuildWorldSecret(false, IsWorldSecretRevealed(checkpointTestPrefix, 1, 1), false) &&
                 CountWorldSecretsRevealed(checkpointTestPrefix) == 1;
-            bool smokeCanRebuildSecret = ShouldBuildWorldSecret(true, IsWorldSecretRevealed(checkpointTestPrefix, 1, 1));
+            bool smokeIgnoresSavedSecret = ShouldBuildWorldSecret(true, IsWorldSecretRevealed(checkpointTestPrefix, 1, 1), false);
+            bool smokePreservesItsOwnSecret = !ShouldBuildWorldSecret(true, false, true);
             bool secretsAreRoomSpecific = !IsWorldSecretRevealed(checkpointTestPrefix, 2, 1);
             ClearWorldSecretProgress(checkpointTestPrefix);
             bool newJourneyClearsSecrets = !IsWorldSecretRevealed(checkpointTestPrefix, 1, 1);
-            bool freshJourneyRevealsUnfoundSecret = ShouldBuildWorldSecret(false, IsWorldSecretRevealed(checkpointTestPrefix, 1, 1));
-            worldSecretProgressRoundTrip = secretStartsHidden && secretSurvivesRoomRebuild && smokeCanRebuildSecret &&
+            bool freshJourneyRevealsUnfoundSecret = ShouldBuildWorldSecret(false, IsWorldSecretRevealed(checkpointTestPrefix, 1, 1), false);
+            worldSecretProgressRoundTrip = secretStartsHidden && secretSurvivesRoomRebuild &&
+                smokeIgnoresSavedSecret && smokePreservesItsOwnSecret &&
                 secretsAreRoomSpecific && newJourneyClearsSecrets && freshJourneyRevealsUnfoundSecret;
             MarkWorldSecretRevealed(checkpointTestPrefix, 1, 0);
             MarkWorldSecretRevealed(checkpointTestPrefix, 2, 0);
@@ -1916,6 +1918,8 @@ public sealed partial class ScadrykGameDirector
                 if (player.Health <= 0f || roomHitsTaken != 1 || finalBoss != null || resumeFinalGuardianInterlude || enemiesRemaining != 1 ||
                     memoryText != GuardianMemories[PhaseNames.Length - 1] || memoryUntil <= Time.time)
                 { SmokeFail("Morrer diante do Arauto não retomou a última lembrança com a arena reconstruída e o chefe aguardando"); yield break; }
+                if (worldSecret != null || !player.HasPowerEcho(2))
+                { SmokeFail("Morrer diante do Arauto restaurou o selo já liberado ou perdeu sua melhoria"); yield break; }
                 float resumedBossDeadline = Time.time + 8f;
                 while (finalBoss == null && Time.time < resumedBossDeadline) yield return null;
                 if (finalBoss == null || enemiesRemaining != 1 || phaseGuardian != null)
@@ -2067,11 +2071,13 @@ public sealed partial class ScadrykGameDirector
             {
                 if (phaseIndex < 2 && !statusMessage.Contains(PowerAcquisitionHint(phaseIndex, InputBinding(phaseIndex + 3))))
                 { SmokeFail("O aviso de aquisição não ensinou o efeito do poder da fase " + phaseIndex); yield break; }
-                Vector2 testDirection = player.Facing.sqrMagnitude > 0.01f ? player.Facing.normalized : Vector2.right;
                 float targetDistance = phaseIndex == 2 ? 5.5f : 2.75f;
+                Physics2D.SyncTransforms();
+                if (!TryPlaceSmokePowerTarget(player.transform.position, targetDistance, out Vector2 testDirection, out Vector2 targetPosition))
+                { SmokeFail("Não foi encontrado espaço livre para verificar o poder aprendido na fase " + phaseIndex); yield break; }
                 var testTarget = new GameObject("Smoke target for newly learned power");
                 testTarget.transform.SetParent(levelRoot.transform);
-                testTarget.transform.position = (Vector2)player.transform.position + testDirection * targetDistance;
+                testTarget.transform.position = targetPosition;
                 testTarget.AddComponent<CircleCollider2D>();
                 var testBody = testTarget.AddComponent<Rigidbody2D>();
                 testBody.gravityScale = 0f;
@@ -2079,8 +2085,12 @@ public sealed partial class ScadrykGameDirector
                 testHealth.Configure(1000f, 0f, false, phaseIndex, null, 0);
                 Physics2D.SyncTransforms();
                 var useAbility = typeof(ScadrykPlayerController).GetMethod("UseAbility", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-                if (useAbility == null) { SmokeFail("Ação de poder indisponível"); yield break; }
+                var facingField = typeof(ScadrykPlayerController).GetField("facing", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                if (useAbility == null || facingField == null) { SmokeFail("Ação de poder ou mira indisponível"); yield break; }
+                Vector2 previousFacing = player.Facing;
+                facingField.SetValue(player, testDirection);
                 useAbility.Invoke(player, new object[] { phaseIndex });
+                facingField.SetValue(player, previousFacing);
                 if (player.AbilityCooldownLeft(phaseIndex) <= 0f)
                 { SmokeFail("Poder recebido não pôde ser usado imediatamente na fase " + phaseIndex); yield break; }
                 yield return new WaitForSeconds(ScadrykPlayerController.AbilityWindupFor(phaseIndex) + 0.03f);
@@ -2219,6 +2229,23 @@ public sealed partial class ScadrykGameDirector
         { SmokeFail("Continuar pelo título reaproveitou métricas da sessão anterior ou mudou a sala"); yield break; }
         Debug.Log("SCADRYK_SMOKE: SUCCESS nove salas, três poderes, Arauto e vitória");
         Application.Quit(0);
+    }
+
+    private bool TryPlaceSmokePowerTarget(Vector2 origin, float distance, out Vector2 direction, out Vector2 target)
+    {
+        for (int step = 0; step < 8; step++)
+        {
+            float angle = step * Mathf.PI / 4f;
+            direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+            target = origin + direction * distance;
+            Vector2 roomOffset = target - roomCenter;
+            if (Mathf.Abs(roomOffset.x) >= 9f || Mathf.Abs(roomOffset.y) >= RoomHalfHeight - 0.5f ||
+                ScadrykCombatRules.WorldBlocks(origin, target)) continue;
+            if (!System.Array.Exists(Physics2D.OverlapCircleAll(target, 0.4f), collider => !collider.isTrigger))
+                return true;
+        }
+        direction = target = Vector2.zero;
+        return false;
     }
 
     private static bool HasAnimatedWaterAt(Transform room, Vector2 position)

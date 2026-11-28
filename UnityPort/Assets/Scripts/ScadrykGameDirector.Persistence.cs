@@ -296,8 +296,8 @@ public sealed partial class ScadrykGameDirector
         return true;
     }
 
-    internal static bool ShouldBuildWorldSecret(bool smokeMode, bool alreadyRevealed) =>
-        smokeMode || !alreadyRevealed;
+    internal static bool ShouldBuildWorldSecret(bool smokeMode, bool savedReveal, bool smokeSessionReveal) =>
+        !(smokeMode ? smokeSessionReveal : savedReveal);
 
     internal static void MarkWorldSecretRevealed(string keyPrefix, int phase, int room)
     {

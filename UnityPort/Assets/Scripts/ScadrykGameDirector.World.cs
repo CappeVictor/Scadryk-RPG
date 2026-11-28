@@ -456,7 +456,9 @@ public sealed partial class ScadrykGameDirector
         worldSideRouteHintShown = false;
         int requiredPower = RequiredWorldSecretPower();
         if (requiredPower < 0) return;
-        if (!ShouldBuildWorldSecret(smokeRun, IsWorldSecretRevealed("Scadryk.", phaseIndex, roomIndex))) return;
+        bool savedReveal = !smokeRun && IsWorldSecretRevealed("Scadryk.", phaseIndex, roomIndex);
+        bool smokeSessionReveal = smokeRun && player != null && player.HasPowerEcho(requiredPower);
+        if (!ShouldBuildWorldSecret(smokeRun, savedReveal, smokeSessionReveal)) return;
         Vector2 spot = WorldSecretPosition(roomCenter, phaseIndex, roomIndex, requiredPower);
         worldSecret = new GameObject("Hidden echo seal — power " + (requiredPower + 1));
         worldSecret.transform.SetParent(levelRoot.transform);
