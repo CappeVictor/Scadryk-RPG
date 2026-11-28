@@ -850,6 +850,10 @@ public sealed partial class ScadrykGameDirector
                 Vector2.up * (ScadrykPlayerController.GamepadAimActivationMagnitude * 1.1f), Vector2.right, true), Vector2.up) > 0.001f)
         { SmokeFail("A mira do controle não conserva direção nem prioriza o analógico direito"); yield break; }
         Debug.Log("SCADRYK_SMOKE: mira do controle conserva o twin-stick, ativa com 5% da faixa filtrada e usa fallback de movimento");
+        if (ScadrykPlayerController.ResolveGamepadFacing(Vector2.left, Vector2.zero, Vector2.down, true, followsMovement: true) != Vector2.down ||
+            ScadrykPlayerController.ResolveGamepadFacing(Vector2.left, Vector2.up, Vector2.down, true, followsMovement: true) != Vector2.up ||
+            ScadrykPlayerController.ResolveGamepadFacing(Vector2.left, Vector2.zero, Vector2.zero, true, followsMovement: true) != Vector2.left)
+        { SmokeFail("A mira por movimento não voltou ao analógico esquerdo ou tirou a prioridade do direito"); yield break; }
         Vector2 smallStickBelowThreshold = Vector2.right * (ScadrykPlayerController.GamepadAimActivationMagnitude * 0.9f);
         Vector2 smallStickAboveThreshold = Vector2.right * (ScadrykPlayerController.GamepadAimActivationMagnitude * 1.1f);
         if (GamepadStickActivity(smallStickBelowThreshold) ||
@@ -1624,8 +1628,13 @@ public sealed partial class ScadrykGameDirector
             MoveOptionsSelection(0, WarningVolumeSelection, 1) != OptionsBackSelection(0) ||
             MoveOptionsSelection(1, 1, 1) != 15 || MoveOptionsSelection(1, 15, 1) != 3 ||
             MoveOptionsSelection(2, 2, 1) != 11 || MoveOptionsSelection(2, 3, -1) != 11 ||
-            MoveOptionsSelection(2, 10, 1) != 12 || MoveOptionsSelection(2, 12, 1) != OptionsBackSelection(2))
+            MoveOptionsSelection(2, 10, 1) != 12 || MoveOptionsSelection(2, 12, 1) != GamepadAimModeSelection ||
+            MoveOptionsSelection(2, GamepadAimModeSelection, 1) != OptionsBackSelection(2))
         { SmokeFail("A ordem de navegação das opções divergiu da ordem visual de cada aba"); yield break; }
+        Rect aimOption = CompactOptionsSelectionRect(2, GamepadAimModeSelection);
+        float aimOptionScroll = ScrollOptionItemIntoView(0f, shortOptionsViewport, aimOption.y, aimOption.height, CompactOptionsContentHeight(2));
+        if (aimOption.yMin < compactPadDeadzone.yMax || aimOption.yMax > aimOptionScroll + shortOptionsViewport + 0.001f)
+        { SmokeFail("A opção de mirar com o movimento não ficou acessível na tela compacta"); yield break; }
         bool frameRateModesWork = ScadrykSettings.FrameRateTargetForMode(ScadrykSettings.FrameRateMonitor) == -1 &&
             ScadrykSettings.VSyncForFrameRateMode(ScadrykSettings.FrameRateMonitor) == 1 &&
             ScadrykSettings.FrameRateTargetForMode(ScadrykSettings.FrameRate30) == 30 &&

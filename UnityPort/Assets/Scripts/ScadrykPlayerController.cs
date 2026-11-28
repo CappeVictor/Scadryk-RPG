@@ -188,7 +188,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
             if (gamepadMovement || gamepadAction)
                 director.RecordInputMode("gamepad");
         }
-        AimAtPointer(keyboard.sqrMagnitude > 0.01f || keyboardAction, gamepadMovement || gamepadAction);
+        AimAtPointer(keyboard.sqrMagnitude > 0.01f || keyboardAction, gamepadMovement || gamepadAction, stick);
         if (keyboardDash || gamepadDash) dashBufferedUntil = Time.time + DashBufferWindow;
         TryStartBufferedDash();
         if (mouseAttack || keyboardAttack || gamepadAttack) attackBufferedUntil = Time.time + BasicAttackBufferWindow;
@@ -297,7 +297,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
 
     internal static bool CanMeasureActivePlay(bool isDying, bool isPaused) => !isDying && !isPaused;
 
-    private void AimAtPointer(bool keyboardMouseInput, bool gamepadInput)
+    private void AimAtPointer(bool keyboardMouseInput, bool gamepadInput, Vector2 moveStick)
     {
         if (!CanUpdateAim(Time.time, aimLockedUntil)) return;
         if (Input.mousePosition != lastMousePosition)
@@ -318,8 +318,8 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         if (gamepadInput) usingGamepadAim = true;
         if (usingGamepadAim)
         {
-            facing = ResolveGamepadFacing(facing, Vector2.zero,
-                ScadrykSettings.ReadGamepadStick("Scadryk Move X", "Scadryk Move Y"), hasIndependentGamepadAim);
+            facing = ResolveGamepadFacing(facing, Vector2.zero, moveStick,
+                hasIndependentGamepadAim, ScadrykSettings.GamepadAimFollowsMovement);
             return;
         }
         if (keyboardMouseInput && director != null) director.RecordInputMode("keyboard_mouse");
@@ -330,11 +330,12 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         if (aim.sqrMagnitude > 0.03f) facing = aim.normalized;
     }
 
-    internal static Vector2 ResolveGamepadFacing(Vector2 lastFacing, Vector2 aimStick, Vector2 moveStick, bool hasIndependentAim)
+    internal static Vector2 ResolveGamepadFacing(Vector2 lastFacing, Vector2 aimStick, Vector2 moveStick,
+        bool hasIndependentAim, bool followsMovement = false)
     {
         float aimThresholdSquared = GamepadAimActivationMagnitude * GamepadAimActivationMagnitude;
         if (aimStick.sqrMagnitude > aimThresholdSquared) return aimStick.normalized;
-        if (!hasIndependentAim && moveStick.sqrMagnitude > aimThresholdSquared) return moveStick.normalized;
+        if ((!hasIndependentAim || followsMovement) && moveStick.sqrMagnitude > aimThresholdSquared) return moveStick.normalized;
         return lastFacing.sqrMagnitude > 0.001f ? lastFacing.normalized : Vector2.right;
     }
 

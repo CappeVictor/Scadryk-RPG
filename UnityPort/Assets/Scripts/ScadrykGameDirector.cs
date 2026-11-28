@@ -594,6 +594,8 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
                 gamepadRebindAction = -1;
                 ShowStatus("Controle padrão restaurado.", 2f);
             }
+            else if (optionsSelection == GamepadAimModeSelection)
+                ScadrykSettings.GamepadAimFollowsMovement = !ScadrykSettings.GamepadAimFollowsMovement;
             else if (optionsSelection == OptionsBackSelection(2)) showOptions = false;
         }
     }

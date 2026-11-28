@@ -3,11 +3,12 @@ using UnityEngine;
 public sealed partial class ScadrykGameDirector
 {
     private const int WarningVolumeSelection = 13;
+    private const int GamepadAimModeSelection = 13;
     private static readonly int[][] OptionsFocusOrder =
     {
         new[] { 0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, WarningVolumeSelection, 14 },
         new[] { 1, 15, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16 },
-        new[] { 2, 11, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13 }
+        new[] { 2, 11, 3, 4, 5, 6, 7, 8, 9, 10, 12, GamepadAimModeSelection, 14 }
     };
 
     private static int[] FocusOrderForOptionsTab(int tab) =>
@@ -33,7 +34,7 @@ public sealed partial class ScadrykGameDirector
         float width = Mathf.Min(620f, Screen.width - 36f), x = (Screen.width - width) * 0.5f;
         float y = compact ? 8f : Mathf.Max(18f, (Screen.height - 690f) * 0.5f);
         float keyRowStart = compact ? 130f : 135f, keyRowStep = compact ? 32f : 38f, keyRowHeight = compact ? 30f : 32f;
-        float padRowStart = compact ? 130f : 135f, padRowStep = compact ? 40f : 45f, padRowHeight = compact ? 30f : 32f;
+        float padRowStart = 135f, padRowStep = 39f, padRowHeight = 32f;
         float backOffset = compact ? 512f : 585f, footerOffset = compact ? 560f : 637f;
         GUI.Label(new Rect(x, y, width, 42f), "OPÇÕES", centeredTitleStyle);
         float tabWidth = (width - 46f) / 3f;
@@ -132,11 +133,12 @@ public sealed partial class ScadrykGameDirector
                 string label = gamepadRebindAction == action ? "Pressione um botão…" : ScadrykSettings.PadButtonName(ScadrykSettings.PadButton(action));
                 if (OptionButton(new Rect(x + 240f, row, width - 255f, padRowHeight), label, i + 3)) { gamepadRebindAction = action; gamepadRebindAfterFrame = Time.frameCount; }
             }
-            GUI.Label(new Rect(x + 15f, y + 490f, 210f, 30f), "Zona morta: " + Mathf.RoundToInt(ScadrykSettings.GamepadDeadzone * 100f) + "%", bodyStyle);
-            ScadrykSettings.GamepadDeadzone = GUI.HorizontalSlider(new Rect(x + 240f, y + 495f, width - 255f, 24f),
+            if (optionsSelection == 12) DrawSelection(new Rect(x + 10f, y + 444f, width - 20f, 88f));
+            GUI.Label(new Rect(x + 15f, y + 450f, 210f, 30f), "Zona morta: " + Mathf.RoundToInt(ScadrykSettings.GamepadDeadzone * 100f) + "%", bodyStyle);
+            ScadrykSettings.GamepadDeadzone = GUI.HorizontalSlider(new Rect(x + 240f, y + 455f, width - 255f, 24f),
                 ScadrykSettings.GamepadDeadzone, ScadrykSettings.MinimumGamepadDeadzone, ScadrykSettings.MaximumGamepadDeadzone);
-            if (optionsSelection == 12) DrawSelection(new Rect(x + 10f, y + 484f, width - 20f, 88f));
-            GUI.Label(new Rect(x + 15f, y + 525f, width - 30f, 48f), GamepadAnalogReadout(false), smallStyle);
+            GUI.Label(new Rect(x + 15f, y + 485f, width - 30f, 48f), GamepadAnalogReadout(false), smallStyle);
+            DrawGamepadAimMode(new Rect(x + 15f, y + 537f, width - 30f, 34f));
         }
         if (OptionButton(new Rect(x + (width - 180f) * 0.5f, y + backOffset, 180f, 42f), "Voltar", OptionsBackSelection(optionsTab))) { showOptions = false; rebindingAction = gamepadRebindAction = -1; }
         GUI.Label(new Rect(x, y + footerOffset, width, 28f), OptionsFooterText(compact: false), smallStyle);
@@ -292,6 +294,14 @@ public sealed partial class ScadrykGameDirector
         ScadrykSettings.GamepadDeadzone = GUI.HorizontalSlider(new Rect(labelWidth + 20f, 384f, width - labelWidth - 32f, 24f),
             ScadrykSettings.GamepadDeadzone, ScadrykSettings.MinimumGamepadDeadzone, ScadrykSettings.MaximumGamepadDeadzone);
         GUI.Label(new Rect(12f, 418f, width - 24f, 62f), GamepadAnalogReadout(true), smallStyle);
+        DrawGamepadAimMode(new Rect(12f, 488f, width - 24f, 34f));
+    }
+
+    private void DrawGamepadAimMode(Rect rect)
+    {
+        if (optionsSelection == GamepadAimModeSelection) DrawSelection(rect);
+        ScadrykSettings.GamepadAimFollowsMovement = GUI.Toggle(rect,
+            ScadrykSettings.GamepadAimFollowsMovement, "Mirar com o movimento");
     }
 
     private static string GamepadAnalogReadout(bool compact)
@@ -311,7 +321,7 @@ public sealed partial class ScadrykGameDirector
         if (optionsSelection == selection) DrawSelection(new Rect(4f, top, width - 8f, height));
     }
 
-    internal static float CompactOptionsContentHeight(int tab) => tab == 0 ? 534f : tab == 1 ? 474f : 482f;
+    internal static float CompactOptionsContentHeight(int tab) => tab == 0 ? 534f : tab == 1 ? 474f : 528f;
 
     internal static Rect CompactOptionsSelectionRect(int tab, int selection)
     {
@@ -335,6 +345,7 @@ public sealed partial class ScadrykGameDirector
             if (selection == 11) return new Rect(0f, 3f, 1f, 34f);
             if (selection is >= 3 and <= 10) return new Rect(0f, 44f + (selection - 3) * 40f, 1f, 32f);
             if (selection == 12) return new Rect(0f, 374f, 1f, 108f);
+            if (selection == GamepadAimModeSelection) return new Rect(0f, 488f, 1f, 34f);
         }
         return new Rect(0f, 0f, 1f, 1f);
     }

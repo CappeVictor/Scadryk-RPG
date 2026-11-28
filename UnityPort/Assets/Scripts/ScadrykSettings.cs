@@ -341,6 +341,16 @@ public static class ScadrykSettings
             SetFloatDeferred("Scadryk.GamepadDeadzone", clamped);
         }
     }
+
+    public static bool GamepadAimFollowsMovement
+    {
+        get => PlayerPrefs.GetInt("Scadryk.GamepadAimFollowsMovement", 0) != 0;
+        set
+        {
+            if (GamepadAimFollowsMovement != value) SetIntDeferred("Scadryk.GamepadAimFollowsMovement", value ? 1 : 0);
+        }
+    }
+
     public static float TextScale
     {
         get => ClampFiniteSetting(PlayerPrefs.GetFloat("Scadryk.TextScale", 1f), 1f, 1.5f, 1f);
