@@ -115,7 +115,7 @@ public sealed partial class ScadrykGameDirector
             HasFinalBossDefeatProgress("Scadryk."));
         if (guardianAlreadyDefeated || finalBossAlreadyDefeated) enemiesRemaining = 0;
         else SpawnRoomEnemies();
-        GetComponent<ScadrykAudio>().SetContext(phaseIndex, false);
+        if (audio != null) audio.SetContext(phaseIndex, false);
         if (!preserveRoomSession) ResetRoomSessionMetrics();
         hintStage = 0;
         progressHintSeconds = 0f;
@@ -254,7 +254,7 @@ public sealed partial class ScadrykGameDirector
 
     private void SpawnFinalBoss()
     {
-        GetComponent<ScadrykAudio>().SetContext(phaseIndex, true);
+        if (audio != null) audio.SetContext(phaseIndex, true);
         enemiesRemaining = 1;
         var bossObject = new GameObject("O Arauto do Vazio — superchefe final");
         bossObject.transform.SetParent(levelRoot.transform);

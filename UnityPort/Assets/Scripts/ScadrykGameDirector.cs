@@ -7,6 +7,7 @@ using UnityEngine;
 public sealed partial class ScadrykGameDirector : MonoBehaviour
 {
     private const int RoomsPerPhase = 3;
+    private ScadrykAudio audio;
     internal const float FinalSealPreparationWindowSeconds = 12f;
     internal const float NimaDepartureDuration = 0.64f;
     private const float RoomSpacing = 23f;
@@ -172,7 +173,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
         nimaMemoryPortraitSprite = LoadSingleSprite("NimaMemoryPortrait", 420f);
         titleBackdropTexture = Resources.Load<Texture2D>("ScadrykArt/ScadrykTitleBackdrop");
         SetupCamera();
-        gameObject.AddComponent<ScadrykAudio>();
+        audio = gameObject.AddComponent<ScadrykAudio>();
         if (!smokeRun) MigrateLegacyWorldSecretProgress("Scadryk.");
         int savedPhase = 0, savedRoom = 0;
         if (!smokeRun) TryLoadCheckpoint("Scadryk.", out savedPhase, out savedRoom);
@@ -190,7 +191,6 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
     {
         ScadrykSettings.TickDeferredSave();
         ApplyPauseTimeScale();
-        ScadrykAudio audio = GetComponent<ScadrykAudio>();
         if (audio != null) audio.SetCombatIntensity(ScadrykAudio.CombatIntensityFor(activeEnemies.Count,
             phaseGuardian != null || finalBoss != null, IsPaused));
         if (!showTitle && !isPaused && !showOptions && !victory && !transitioning && !showOpeningStory && !showWorldMap)
