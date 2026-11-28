@@ -2053,7 +2053,7 @@ public sealed partial class ScadrykGameDirector
                 ClearSmokeAttackWarnings();
                 Debug.Log("SCADRYK_SMOKE: três projéteis da queda de estrelas anunciados na fase 3");
                 finalBoss.TakeDamage(99999f);
-                ScadrykPortalVisual endingPortal = gateObject != null ? gateObject.GetComponent<ScadrykPortalVisual>() : null;
+                ScadrykPortalVisual endingPortal = roomExit;
                 if (finalBoss != null || endingPortal == null ||
                     Mathf.Abs(endingPortal.Diameter - PortalDiameterFor(phaseIndex, roomIndex)) > 0.001f ||
                     !statusMessage.Contains("portal colossal") ||
@@ -2141,22 +2141,26 @@ public sealed partial class ScadrykGameDirector
                 else TryInteract(spot);
             }
             int expectedResonances = IsResonanceMetricsRoom(phaseIndex, roomIndex) ? anchorsRequired : 0;
-            if (enemiesRemaining != 0 || anchorsActivated != anchorsRequired || gateObject == null || resonanceActivations != expectedResonances)
+            if (enemiesRemaining != 0 || anchorsActivated != anchorsRequired || roomExit == null || resonanceActivations != expectedResonances)
             { SmokeFail("Objetivo não abriu portal na sala " + room); yield break; }
             if (!TryGetMiniMapTarget(out Vector2 portalTarget) || Vector2.Distance(portalTarget, exitPosition) > 0.001f)
             { SmokeFail("O minimapa não marcou o portal aberto na sala " + (room + 1)); yield break; }
-            ScadrykPortalVisual activePortal = gateObject.GetComponent<ScadrykPortalVisual>();
-            if (activePortal == null || !PortalCanBeEntered(false, true) || PortalCanBeEntered(true, false))
+            ScadrykPortalVisual activePortal = roomExit;
+            if (activePortal == null || PortalCanBeEntered(false, true) || PortalCanBeEntered(true, false) || !PortalCanBeEntered(true, true))
             { SmokeFail("A porta do portal aceitou um estado ausente ou ainda fechado"); yield break; }
             if (!activePortal.IsOpen)
             {
+                if (RoomExitIsReady || !ActiveObjectiveText(0).Contains("portal se abre"))
+                { SmokeFail("O HUD anunciou travessia enquanto o portal ainda se abria"); yield break; }
                 TryUseExit(exitPosition);
                 if (transitioning) { SmokeFail("Nara atravessou o portal antes da animação terminar"); yield break; }
                 float portalOpenDeadline = Time.time + 1.2f;
                 while (!activePortal.IsOpen && Time.time < portalOpenDeadline) yield return null;
-                if (!PortalCanBeEntered(gateObject != null && activePortal != null, activePortal != null && activePortal.IsOpen))
+                if (!PortalCanBeEntered(roomExit != null && activePortal != null, activePortal != null && activePortal.IsOpen))
                 { SmokeFail("O portal não concluiu a animação de abertura"); yield break; }
             }
+            if (!RoomExitIsReady || !ActiveObjectiveText(0).StartsWith("Atravessar o portal"))
+            { SmokeFail("O HUD não anunciou a travessia depois que o portal abriu"); yield break; }
             ScadrykEnemyProjectile.Launch(roomCenter + Vector2.up * 6f, Vector2.right, 0.1f, 0f, roomRoot: ActiveRoomRoot);
             ScadrykEnemyProjectile smokeProjectile = FindAnyObjectByType<ScadrykEnemyProjectile>();
             if (smokeProjectile == null || !smokeProjectile.transform.IsChildOf(levelRoot.transform))

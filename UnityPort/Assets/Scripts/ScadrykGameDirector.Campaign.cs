@@ -80,8 +80,7 @@ public sealed partial class ScadrykGameDirector
         if (levelRoot != null && !preserveRoomSession) RecordRoomSession();
         ClearRoomProjectiles();
         if (levelRoot != null) Destroy(levelRoot);
-        if (gateObject != null) Destroy(gateObject);
-        gateObject = null;
+        roomExit = null;
         if (newGame || phaseIndex != newPhase)
             System.Array.Clear(clearedRooms, 0, clearedRooms.Length);
         activeEnemies.Clear();
@@ -193,6 +192,7 @@ public sealed partial class ScadrykGameDirector
     }
 
     internal static bool PortalCanBeEntered(bool portalExists, bool portalIsOpen) => portalExists && portalIsOpen;
+    private bool RoomExitIsReady => PortalCanBeEntered(roomExit != null, roomExit != null && roomExit.IsOpen);
 
     internal static float PortalDiameterFor(int phase, int room)
     {
@@ -209,8 +209,9 @@ public sealed partial class ScadrykGameDirector
     {
         if (lesson != 0) return FirstRoomCombatInstruction(lesson, InputBinding(0), InputBinding(1));
         if (phaseGuardian != null && enemiesRemaining > 0) return GuardianCombatObjective(phaseIndex);
+        if (roomExit != null && !RoomExitIsReady) return "Aproxime-se enquanto o portal se abre.";
         return ObjectiveText(phaseIndex, roomIndex, enemiesRemaining, anchorsActivated, anchorsRequired,
-            anchorsNeedPulse, anchorsNeedSequence, gateObject != null, ActiveCombatObjectiveLabel(), InputBinding(6), InputBinding(2));
+            anchorsNeedPulse, anchorsNeedSequence, RoomExitIsReady, ActiveCombatObjectiveLabel(), InputBinding(6), InputBinding(2));
     }
 
     internal static string GuardianCombatObjective(int phase)
@@ -259,7 +260,7 @@ public sealed partial class ScadrykGameDirector
             finalBoss = null;
             enemiesRemaining = Mathf.Max(0, enemiesRemaining - 1);
             if (anchorsActivated >= anchorsRequired) UnlockExit();
-            statusMessage = "O Arauto do Vazio caiu! Um portal colossal se abriu.";
+            statusMessage = "O Arauto do Vazio caiu! Um portal colossal começa a se abrir.";
             statusUntil = Time.time + 9f;
             ShowMemory(EndingMemory, 10f);
             return;
@@ -377,19 +378,19 @@ public sealed partial class ScadrykGameDirector
 
     private void UnlockExit()
     {
-        if (gateObject != null || anchorsActivated < anchorsRequired) return;
+        if (roomExit != null || anchorsActivated < anchorsRequired) return;
         exitPosition = roomCenter + Vector2.right * 8.05f;
         bool finalPortal = phaseIndex == PhaseNames.Length - 1 && roomIndex == RoomsPerPhase - 1;
         bool phasePortal = roomIndex == RoomsPerPhase - 1;
         Color portalColor = finalPortal ? new Color(0.8f, 0.26f, 1f) : PhaseAccentColors[phaseIndex];
         float portalSize = PortalDiameterFor(phaseIndex, roomIndex);
-        gateObject = ScadrykPortalVisual.Spawn(levelRoot.transform, exitPosition, portalSprite, portalColor, portalSize);
+        roomExit = ScadrykPortalVisual.Spawn(levelRoot.transform, exitPosition, portalSprite, portalColor, portalSize);
         ScadrykAudio.Play(ScadrykCue.Portal);
         statusMessage = finalPortal
-            ? "O portal colossal do Vazio surgiu. Aproxime-se e interaja (" + InputBinding(6) + ") para concluir a jornada."
+            ? "O portal colossal do Vazio está se abrindo."
             : phasePortal
-                ? "O portal da próxima fase surgiu. Aproxime-se e interaja (" + InputBinding(6) + ") para atravessar."
-                : "Portal aberto. Aproxime-se e interaja (" + InputBinding(6) + ") para seguir à próxima sala.";
+                ? "O portal para o próximo bioma está se abrindo."
+                : "O portal surgiu. Aproxime-se enquanto ele se abre.";
         statusUntil = Time.time + 5f;
     }
 
@@ -404,8 +405,7 @@ public sealed partial class ScadrykGameDirector
             return;
         }
         if (Vector2.Distance(playerPosition, exitPosition) > 1.9f) { ShowStatus("Aproxime-se da passagem para avançar.", 1.5f); return; }
-        ScadrykPortalVisual portalVisual = gateObject != null ? gateObject.GetComponent<ScadrykPortalVisual>() : null;
-        if (!PortalCanBeEntered(portalVisual != null, portalVisual != null && portalVisual.IsOpen))
+        if (!RoomExitIsReady)
         { ShowStatus("A passagem ainda está se abrindo.", 1.5f); return; }
         ClearRoomProjectiles();
         clearedRooms[roomIndex] = true;
@@ -420,7 +420,7 @@ public sealed partial class ScadrykGameDirector
     private IEnumerator TransitionThroughPortal(int nextPhase, int nextRoom)
     {
         transitioning = true;
-        ScadrykPortalVisual exitPortal = gateObject != null ? gateObject.GetComponent<ScadrykPortalVisual>() : null;
+        ScadrykPortalVisual exitPortal = roomExit;
         Vector2 start = player.transform.position;
         Vector2 target = exitPosition;
         float elapsed = 0f;
@@ -441,8 +441,7 @@ public sealed partial class ScadrykGameDirector
         BuildPhase(nextPhase, nextRoom, false);
         SaveProgress(nextPhase, nextRoom);
         Vector2 arrivalPosition = player.transform.position;
-        var arrivalObject = ScadrykPortalVisual.Spawn(levelRoot.transform, arrivalPosition, portalSprite, PhaseAccentColors[phaseIndex], 3.3f);
-        ScadrykPortalVisual arrivalPortal = arrivalObject.GetComponent<ScadrykPortalVisual>();
+        ScadrykPortalVisual arrivalPortal = ScadrykPortalVisual.Spawn(levelRoot.transform, arrivalPosition, portalSprite, PhaseAccentColors[phaseIndex], 3.3f);
         player.SetPortalTransitPose(arrivalPosition, 0.025f);
         yield return new WaitForSeconds(0.12f);
 
@@ -478,7 +477,7 @@ public sealed partial class ScadrykGameDirector
         ClearRoomProjectiles();
         int revealedSecrets = smokeRun ? 0 : CountWorldSecretsRevealed("Scadryk.");
         transitioning = true;
-        ScadrykPortalVisual exitPortal = gateObject != null ? gateObject.GetComponent<ScadrykPortalVisual>() : null;
+        ScadrykPortalVisual exitPortal = roomExit;
         Vector2 start = player.transform.position;
         Vector2 target = exitPosition;
         Vector2 nimaStart = target + new Vector2(-1.55f, 1.05f);

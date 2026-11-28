@@ -79,6 +79,7 @@ public sealed partial class ScadrykGameDirector
     private bool cachedHudObjectiveNeedsPulse;
     private bool cachedHudObjectiveNeedsSequence;
     private bool cachedHudObjectiveHasGate;
+    private bool cachedHudObjectiveGateReady;
     private ScadrykEnemyHealth cachedHudObjectiveGuardian;
     private ScadrykEnemyHealth cachedHudObjectiveBoss;
     private string cachedHudObjectiveInputMode;
@@ -185,7 +186,8 @@ public sealed partial class ScadrykGameDirector
             cachedHudObjectiveLesson == lesson &&
             cachedHudObjectiveEnemies == enemiesRemaining && cachedHudObjectiveAnchors == anchorsActivated &&
             cachedHudObjectiveRequired == anchorsRequired && cachedHudObjectiveNeedsPulse == anchorsNeedPulse &&
-            cachedHudObjectiveNeedsSequence == anchorsNeedSequence && cachedHudObjectiveHasGate == (gateObject != null) &&
+            cachedHudObjectiveNeedsSequence == anchorsNeedSequence && cachedHudObjectiveHasGate == (roomExit != null) &&
+            cachedHudObjectiveGateReady == RoomExitIsReady &&
             cachedHudObjectiveGuardian == phaseGuardian && cachedHudObjectiveBoss == finalBoss &&
             cachedHudObjectiveInputMode == sessionInputMode && cachedHudObjectiveBindingRevision == bindingRevision) return;
 
@@ -197,7 +199,8 @@ public sealed partial class ScadrykGameDirector
         cachedHudObjectiveRequired = anchorsRequired;
         cachedHudObjectiveNeedsPulse = anchorsNeedPulse;
         cachedHudObjectiveNeedsSequence = anchorsNeedSequence;
-        cachedHudObjectiveHasGate = gateObject != null;
+        cachedHudObjectiveHasGate = roomExit != null;
+        cachedHudObjectiveGateReady = RoomExitIsReady;
         cachedHudObjectiveGuardian = phaseGuardian;
         cachedHudObjectiveBoss = finalBoss;
         cachedHudObjectiveInputMode = sessionInputMode;
@@ -867,10 +870,10 @@ public sealed partial class ScadrykGameDirector
             GUI.color = MiniMapRoomColor(i == roomIndex, clearedRooms[i]);
             GUI.Box(cell, GUIContent.none); GUI.color = new Color(0.75f, 0.74f, 0.67f);
             GUI.Label(new Rect(cell.x + 3, cell.y + 2, roomW - 6, 18), CachedMapRoomContent(phaseIndex, i), smallStyle);
-            if (i == roomIndex && gateObject != null)
+            if (i == roomIndex && roomExit != null)
             {
                 GUI.color = PhaseAccentColors[phaseIndex];
-                GUI.Label(MiniMapPortalLabelRect(cell, ScadrykSettings.TextScale), "PORTAL", centeredBodyStyle);
+                GUI.Label(MiniMapPortalLabelRect(cell, ScadrykSettings.TextScale), RoomExitIsReady ? "PORTAL" : "ABRINDO", centeredBodyStyle);
                 GUI.color = Color.white;
             }
             if (i < RoomsPerPhase - 1) GUI.Label(new Rect(cell.xMax, cell.y + 20, gap + 2, 20), "›", bodyStyle);
@@ -964,7 +967,7 @@ public sealed partial class ScadrykGameDirector
         if (nearestEnemy != null) { target = nearestEnemy.transform.position; return true; }
         for (int i = 0; i < anchorsRequired; i++)
             if (roomAnchors[i] != null) { target = roomAnchors[i].transform.position; return true; }
-        if (gateObject != null) { target = exitPosition; return true; }
+        if (roomExit != null) { target = exitPosition; return true; }
         target = Vector2.zero;
         return false;
     }

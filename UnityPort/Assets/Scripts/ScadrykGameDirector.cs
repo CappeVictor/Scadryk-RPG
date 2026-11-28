@@ -60,7 +60,8 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
     private Vector2 roomCenter, exitPosition;
     private ScadrykPlayerController player;
     private ScadrykCameraFollow follow;
-    private GameObject levelRoot, gateObject, witnessObject;
+    private GameObject levelRoot, witnessObject;
+    private ScadrykPortalVisual roomExit;
     private GameObject bossStagePulse;
     private int witnessLine;
 #if UNITY_EDITOR || SCADRYK_SMOKE
@@ -282,7 +283,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
             UpdateKeyboardMenus();
             UpdateGamepadMenus();
         }
-        if (!IsPaused && gateObject == null && enemiesRemaining == 0 && anchorsActivated >= anchorsRequired)
+        if (!IsPaused && roomExit == null && enemiesRemaining == 0 && anchorsActivated >= anchorsRequired)
             UnlockExit();
         if (ShouldShowProgressHint(IsPaused, enemiesRemaining, anchorsActivated, anchorsRequired, progressHintSeconds, hintStage, statusUntil, Time.time))
         {

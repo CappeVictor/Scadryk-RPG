@@ -16,14 +16,14 @@ public sealed class ScadrykPortalVisual : MonoBehaviour
     public bool IsClosed => closing && Time.time - startedAt >= CloseDuration;
     public float Diameter { get; private set; }
 
-    public static GameObject Spawn(Transform parent, Vector2 position, Sprite sprite, Color accent, float diameter)
+    public static ScadrykPortalVisual Spawn(Transform parent, Vector2 position, Sprite sprite, Color accent, float diameter)
     {
         var portal = new GameObject("Ancient phase portal");
         portal.transform.SetParent(parent, true);
         portal.transform.position = position;
         var visual = portal.AddComponent<ScadrykPortalVisual>();
         visual.Initialize(sprite, accent, diameter);
-        return portal;
+        return visual;
     }
 
     private void Initialize(Sprite sprite, Color accent, float diameter)
