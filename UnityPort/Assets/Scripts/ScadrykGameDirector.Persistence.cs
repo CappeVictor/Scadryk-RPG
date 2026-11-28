@@ -89,7 +89,7 @@ public sealed partial class ScadrykGameDirector
             coastalCurrentEntries + "," + Mathf.RoundToInt(Mathf.Max(0f, coastalCurrentSeconds)) + "," + sessionInputMode + "," + roomSecretsRevealed + "," +
             Mathf.RoundToInt(Mathf.Max(0f, shallowWaterSeconds)) + "," + resonanceActivations + "," +
             Mathf.RoundToInt(Mathf.Max(0f, saltCrosswindSeconds)) + "," + FormatAvailablePowerSeconds(roomPowerAvailableSeconds[0]) + "," +
-            FormatAvailablePowerSeconds(roomPowerAvailableSeconds[1]) + "," + FormatAvailablePowerSeconds(roomPowerAvailableSeconds[2]) + "\n";
+            FormatAvailablePowerSeconds(roomPowerAvailableSeconds[1]) + "," + FormatAvailablePowerSeconds(roomPowerAvailableSeconds[2]) + "," + roomHitsTaken + "\n";
     }
 
     private void RecordRoomSession()
@@ -98,7 +98,7 @@ public sealed partial class ScadrykGameDirector
         roomSessionRecorded = true;
         try
         {
-            string path = Path.Combine(Application.persistentDataPath, "scadryk-sessions-v10.csv");
+            string path = Path.Combine(Application.persistentDataPath, "scadryk-sessions-v11.csv");
             if (!File.Exists(path)) File.WriteAllText(path, SessionCsvHeader);
             bool completed = IsRoomMarkedComplete(clearedRooms, roomIndex);
             File.AppendAllText(path, FormatSessionCsvRow(completed));

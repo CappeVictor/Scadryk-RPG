@@ -53,6 +53,7 @@ if ($missingSessionColumns.Count -gt 0) {
     throw "CSV de sessões incompatível. Colunas ausentes: $($missingSessionColumns -join ', ')"
 }
 $hasSaltCrosswindMetric = 'salt_crosswind_seconds' -in $sessionColumns
+$hasPlayerHitsMetric = 'hits_taken' -in $sessionColumns
 $powerAvailabilityColumns = @('crescent_available_seconds', 'salt_available_seconds', 'tide_available_seconds')
 $powerAvailabilityColumnsPresent = @($powerAvailabilityColumns | Where-Object { $_ -in $sessionColumns }).Count
 if ($powerAvailabilityColumnsPresent -ne 0 -and $powerAvailabilityColumnsPresent -ne $powerAvailabilityColumns.Count) {
@@ -164,6 +165,7 @@ $details = foreach ($row in $sessions) {
         location = "$($phaseNames[$phase - 1]) $room"
         seconds = $activeSeconds
         deaths = [int]$row.deaths
+        hits_taken = if ($hasPlayerHitsMetric -and -not [string]::IsNullOrWhiteSpace($row.hits_taken)) { [int]$row.hits_taken } else { 0 }
         unclear_attacks = [int]$row.unclear_attacks
         attack_marks = $roomEvents.Count
         attack_patterns = $patterns -join ' ; '
@@ -196,6 +198,7 @@ $sessionSummary = foreach ($group in ($details | Group-Object session_id)) {
         rooms_completed = @($items | Where-Object { $_.completed }).Count
         active_minutes = [math]::Round((($items | Measure-Object seconds -Sum).Sum / 60.0), 1)
         deaths = ($items | Measure-Object deaths -Sum).Sum
+        hits_taken = ($items | Measure-Object hits_taken -Sum).Sum
         unclear_attacks = ($items | Measure-Object unclear_attacks -Sum).Sum
         attack_marks = ($items | Measure-Object attack_marks -Sum).Sum
         crescent = ($items | Measure-Object crescent -Sum).Sum

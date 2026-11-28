@@ -1089,6 +1089,7 @@ public sealed partial class ScadrykGameDirector
         Debug.Log("SCADRYK_SMOKE: nova jornada com save pode ser cancelada");
         roomActiveSeconds = 17f;
         roomDeaths = 0;
+        roomHitsTaken = 2;
         RecordPowerUse(0);
         RecordPowerUse(0);
         RecordPowerUse(1);
@@ -1181,7 +1182,7 @@ public sealed partial class ScadrykGameDirector
         RestartCurrentRoom();
         if (player == null || statusMessage != DeathRestartMessage(smokeDeathSource) || player.LastDamageSource != smokeDeathSource ||
             (player.Facing - Vector2.right).sqrMagnitude > 0.001f ||
-            roomActiveSeconds != 17f || roomDeaths != 1 || unclearAttackMarks != 1 ||
+            roomActiveSeconds != 17f || roomDeaths != 1 || roomHitsTaken != 2 || unclearAttackMarks != 1 ||
             roomPowerUses[0] != 2 || roomPowerUses[1] != 1 || roomPowerUses[2] != 1 || roomSecretsRevealed != 1 ||
             Mathf.Abs(roomPowerAvailableSeconds[0] - 10.25f) > 0.001f ||
             Mathf.Abs(roomPowerAvailableSeconds[1] - 5.5f) > 0.001f ||
@@ -1202,13 +1203,13 @@ public sealed partial class ScadrykGameDirector
             csvHeaderColumns[15] != "seals_revealed" || csvHeaderColumns[16] != "shallow_water_seconds" ||
             csvHeaderColumns[17] != "resonance_activations" || csvHeaderColumns[18] != "salt_crosswind_seconds" ||
             csvHeaderColumns[19] != "crescent_available_seconds" || csvHeaderColumns[20] != "salt_available_seconds" ||
-            csvHeaderColumns[21] != "tide_available_seconds" || csvRowColumns[14] != "gamepad" ||
+            csvHeaderColumns[21] != "tide_available_seconds" || csvHeaderColumns[22] != "hits_taken" || csvRowColumns[14] != "gamepad" ||
             csvRowColumns[15] != "1" || csvRowColumns[16] != "2" || csvRowColumns[17] != "2" || csvRowColumns[18] != "3" ||
-            csvRowColumns[19] != "10.25" || csvRowColumns[20] != "5.50" || csvRowColumns[21] != "1.75")
+            csvRowColumns[19] != "10.25" || csvRowColumns[20] != "5.50" || csvRowColumns[21] != "1.75" || csvRowColumns[22] != "2")
         { SmokeFail("A linha CSV da sessão não corresponde ao cabeçalho ou omite o dispositivo"); yield break; }
-        Debug.Log("SCADRYK_SMOKE: CSV v10 preserva métricas e disponibilidade de poderes após morte");
+        Debug.Log("SCADRYK_SMOKE: CSV v11 preserva métricas, disponibilidade de poderes e golpes recebidos após morte");
         ResetRoomSessionMetrics();
-        if (roomActiveSeconds != 0f || roomDeaths != 0 || unclearAttackMarks != 0 || sessionInputMode != "unknown" ||
+        if (roomActiveSeconds != 0f || roomDeaths != 0 || roomHitsTaken != 0 || unclearAttackMarks != 0 || sessionInputMode != "unknown" ||
             roomPowerUses[0] != 0 || roomPowerUses[1] != 0 || roomPowerUses[2] != 0 ||
             roomPowerAvailableSeconds[0] != 0f || roomPowerAvailableSeconds[1] != 0f || roomPowerAvailableSeconds[2] != 0f ||
             coastalCurrentEntries != 0 || coastalCurrentSeconds != 0f || roomSecretsRevealed != 0 ||
@@ -1871,7 +1872,7 @@ public sealed partial class ScadrykGameDirector
                 float deathRestartDeadline = Time.time + 3f;
                 while (player.Health <= 0f && Time.time < deathRestartDeadline) yield return null;
                 smokeRestoreFinalGuardianForRestart = false;
-                if (player.Health <= 0f || finalBoss != null || resumeFinalGuardianInterlude || enemiesRemaining != 1 ||
+                if (player.Health <= 0f || roomHitsTaken != 1 || finalBoss != null || resumeFinalGuardianInterlude || enemiesRemaining != 1 ||
                     memoryText != GuardianMemories[PhaseNames.Length - 1] || memoryUntil <= Time.time)
                 { SmokeFail("Morrer diante do Arauto não retomou a última lembrança com a arena reconstruída e o chefe aguardando"); yield break; }
                 float resumedBossDeadline = Time.time + 8f;

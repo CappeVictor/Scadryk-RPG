@@ -137,6 +137,7 @@ public sealed partial class ScadrykGameDirector
     {
         roomActiveSeconds = 0f;
         roomDeaths = 0;
+        roomHitsTaken = 0;
         unclearAttackMarks = 0;
         sessionInputMode = "unknown";
         roomSessionRecorded = false;
@@ -509,6 +510,8 @@ public sealed partial class ScadrykGameDirector
     internal static string DeathRestartMessage(string sourceLabel) => string.IsNullOrWhiteSpace(sourceLabel)
         ? "Você caiu. Vida restaurada; poderes e memórias preservados."
         : "Você caiu para " + sourceLabel.Trim() + ". Vida restaurada; poderes e memórias preservados.";
+
+    public void RecordPlayerHitTaken() => roomHitsTaken++;
 
     public void RecordPlayerDeath() => roomDeaths++;
 

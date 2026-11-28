@@ -588,6 +588,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         if (!ScadrykCombatRules.IsValidDamageAmount(amount) || isDying || Time.time < invulnerableUntil ||
             (director != null && director.IsPaused)) return false;
         lastDamageSource = NormalizeDamageSourceLabel(sourceLabel);
+        if (director != null) director.RecordPlayerHitTaken();
         health -= amount;
         ScadrykAudio.Play(ScadrykCue.Hurt);
         invulnerableUntil = Time.time + 0.62f;
