@@ -7,16 +7,16 @@ public sealed partial class ScadrykGameDirector
     private SpriteRenderer witnessReflectionRenderer;
     private Transform witnessVisualTransform;
 
-    private void BuildRoomAnchors()
+    private void BuildRoomAnchors(bool alreadyActivated)
     {
         roomAnchors[0] = roomAnchors[1] = null;
-        anchorsActivated = 0;
         int id = phaseIndex * RoomsPerPhase + roomIndex;
         Vector2[] offsets = RoomAnchorOffsets(phaseIndex, roomIndex);
         anchorsNeedSequence = id == 7;
         anchorsRequired = offsets.Length;
+        anchorsActivated = alreadyActivated ? anchorsRequired : 0;
         anchorsNeedPulse = id == 4 || id == 7;
-        if (anchorsRequired == 0) return;
+        if (alreadyActivated) return;
         for (int i = 0; i < anchorsRequired; i++)
         {
             Vector2 offset = offsets[i];

@@ -25,7 +25,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
     private sealed class StoryJournalData { public List<string> entries = new List<string>(); }
     private const string CheckpointKeySuffix = "Checkpoint.v1";
     [System.Serializable]
-    private sealed class CheckpointData { public int version; public int phase; public int room; }
+    private sealed class CheckpointData { public int version; public int phase; public int room; public bool exitUnlocked; }
     private static readonly Color[] PhaseColors = { new Color(0.11f, 0.22f, 0.20f), new Color(0.27f, 0.20f, 0.12f), new Color(0.09f, 0.17f, 0.25f) };
     private static readonly Color[] PhaseWallColors = { new Color(0.17f, 0.29f, 0.26f), new Color(0.35f, 0.27f, 0.16f), new Color(0.13f, 0.28f, 0.36f) };
     private static readonly Color[] PhaseAccentColors = { new Color(0.36f, 0.62f, 0.48f), new Color(0.78f, 0.59f, 0.30f), new Color(0.30f, 0.68f, 0.76f) };
@@ -178,8 +178,9 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
         audio = gameObject.AddComponent<ScadrykAudio>();
         if (!smokeRun) MigrateLegacyWorldSecretProgress("Scadryk.");
         int savedPhase = 0, savedRoom = 0;
-        if (!smokeRun) TryLoadCheckpoint("Scadryk.", out savedPhase, out savedRoom);
-        BuildPhase(savedPhase, savedRoom, true);
+        bool savedExitUnlocked = false;
+        if (!smokeRun) TryLoadCheckpoint("Scadryk.", out savedPhase, out savedRoom, out savedExitUnlocked);
+        BuildPhase(savedPhase, savedRoom, true, restoreOpenExit: savedExitUnlocked);
         for (int i = 0; i < PhaseNames.Length; i++)
             if (ShouldRestoreAbility(i, savedPhase, !smokeRun && HasGuardianDefeatProgress("Scadryk.", i))) player.UnlockAbility(i);
         if (!smokeRun) RestorePowerEchoes("Scadryk.", player);

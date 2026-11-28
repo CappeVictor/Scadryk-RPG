@@ -188,10 +188,10 @@ public sealed partial class ScadrykGameDirector
         bool hasVictory, bool titleVisible, bool openingStoryVisible, bool smokeMode) =>
         appPaused && ShouldSaveCheckpointOnQuit(hasPlayer, hasVictory, titleVisible, openingStoryVisible, smokeMode);
 
-    private static void SaveProgress(int phase, int room)
+    private void SaveProgress(int phase, int room)
     {
         if (smokeRun) return;
-        WriteCheckpoint("Scadryk.", phase, room);
+        WriteCheckpoint("Scadryk.", phase, room, roomExit != null && phase == phaseIndex && room == roomIndex);
     }
 
     internal static bool IsRoomMarkedComplete(bool[] cleared, int room) =>
@@ -246,12 +246,12 @@ public sealed partial class ScadrykGameDirector
     internal static void ClearFinalBossDefeatProgress(string keyPrefix) =>
         PlayerPrefs.DeleteKey(FinalBossDefeatProgressKey(keyPrefix));
 
-    internal static void WriteCheckpoint(string keyPrefix, int phase, int room)
+    internal static void WriteCheckpoint(string keyPrefix, int phase, int room, bool exitUnlocked = false)
     {
         int safePhase = Mathf.Clamp(phase, 0, PhaseNames.Length - 1);
         int safeRoom = Mathf.Clamp(room, 0, RoomsPerPhase - 1);
         PlayerPrefs.SetString(CheckpointProgressKey(keyPrefix), JsonUtility.ToJson(new CheckpointData
-        { version = 1, phase = safePhase, room = safeRoom }));
+        { version = 1, phase = safePhase, room = safeRoom, exitUnlocked = exitUnlocked && SupportsSavedRoomExit(phase, room) }));
         // Keep the old scalar pair as a recovery path for damaged or older checkpoint records.
         PlayerPrefs.SetInt(keyPrefix + "Phase", safePhase);
         PlayerPrefs.SetInt(keyPrefix + "Room", safeRoom);
@@ -410,8 +410,15 @@ public sealed partial class ScadrykGameDirector
             PlayerPrefs.DeleteKey(WitnessProgressKey(keyPrefix, phase));
     }
 
-    internal static bool TryLoadCheckpoint(string keyPrefix, out int phase, out int room)
+    internal static bool SupportsSavedRoomExit(int phase, int room) =>
+        phase >= 0 && phase < PhaseNames.Length && room >= 0 && room < RoomsPerPhase - 1;
+
+    internal static bool TryLoadCheckpoint(string keyPrefix, out int phase, out int room) =>
+        TryLoadCheckpoint(keyPrefix, out phase, out room, out _);
+
+    internal static bool TryLoadCheckpoint(string keyPrefix, out int phase, out int room, out bool exitUnlocked)
     {
+        exitUnlocked = false;
         string recordKey = CheckpointProgressKey(keyPrefix);
         if (PlayerPrefs.HasKey(recordKey))
         {
@@ -424,6 +431,7 @@ public sealed partial class ScadrykGameDirector
                 {
                     phase = Mathf.Clamp(record.phase, 0, PhaseNames.Length - 1);
                     room = Mathf.Clamp(record.room, 0, RoomsPerPhase - 1);
+                    exitUnlocked = record.exitUnlocked && SupportsSavedRoomExit(record.phase, record.room);
                     return true;
                 }
             }

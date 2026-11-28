@@ -386,8 +386,16 @@ public sealed partial class ScadrykGameDirector
             ClearCheckpoint(checkpointTestPrefix);
             PlayerPrefs.SetInt(checkpointTestPrefix + "Phase", 1);
             PlayerPrefs.SetInt(checkpointTestPrefix + "Room", 2);
-            bool restoresLegacyCheckpoint = TryLoadCheckpoint(checkpointTestPrefix, out int legacyPhase, out int legacyRoom) &&
-                legacyPhase == 1 && legacyRoom == 2;
+            bool restoresLegacyCheckpoint = TryLoadCheckpoint(checkpointTestPrefix, out int legacyPhase, out int legacyRoom, out bool legacyExit) &&
+                legacyPhase == 1 && legacyRoom == 2 && !legacyExit;
+            PlayerPrefs.SetString(CheckpointProgressKey(checkpointTestPrefix), "{\"version\":1,\"phase\":2,\"room\":1}");
+            bool oldRecordLeavesExitLocked = TryLoadCheckpoint(checkpointTestPrefix, out int oldPhase, out int oldRoom, out bool oldExit) &&
+                oldPhase == 2 && oldRoom == 1 && !oldExit;
+            WriteCheckpoint(checkpointTestPrefix, 2, 1, exitUnlocked: true);
+            bool restoresOpenExit = TryLoadCheckpoint(checkpointTestPrefix, out int clearPhase, out int clearRoom, out bool clearExit) &&
+                clearPhase == 2 && clearRoom == 1 && clearExit;
+            WriteCheckpoint(checkpointTestPrefix, 2, 2, exitUnlocked: true);
+            bool ignoresOpenExitForBoss = TryLoadCheckpoint(checkpointTestPrefix, out _, out _, out bool bossExit) && !bossExit;
             WriteCheckpoint(checkpointTestPrefix, 2, 2);
             bool restoresLastPortal = HasCheckpoint(checkpointTestPrefix) &&
                 TryLoadCheckpoint(checkpointTestPrefix, out int savedPhase, out int savedRoom) && savedPhase == 2 && savedRoom == 2 &&
@@ -485,7 +493,7 @@ public sealed partial class ScadrykGameDirector
             witnessProgressRoundTrip = witnessStartsAtFirstLine && restoresWitnessLine && clampsWitnessLine && clearsWitnessLines;
             checkpointRoundTrip = newGameDefaults && quitCheckpointStateIsValid && campaignProgressCleanupRoundTrip && ignoresOrphanedRoom &&
                 ignoresOrphanedPhase && restoresLegacyCheckpoint && restoresLastPortal && partialCheckpointUsesRecoveryPair &&
-                damagedCheckpointUsesRecoveryPair && clampsInvalidData;
+                damagedCheckpointUsesRecoveryPair && clampsInvalidData && oldRecordLeavesExitLocked && restoresOpenExit && ignoresOpenExitForBoss;
         }
         finally
         {
@@ -2321,6 +2329,13 @@ public sealed partial class ScadrykGameDirector
         if (newJourneyRoom == null || ActiveRoomRoot != newJourneyRoom || player.IsDying ||
             player.Health != player.MaxHealth || roomDeaths != 0)
         { SmokeFail("A derrota da jornada anterior afetou a primeira sala da nova jornada"); yield break; }
+        BuildPhase(2, 1, false, restoreOpenExit: true);
+        if (enemiesRemaining != 0 || activeEnemies.Count != 0 || anchorsRequired != 2 || anchorsActivated != 2 ||
+            roomAnchors[0] != null || roomAnchors[1] != null || roomExit == null)
+        { SmokeFail("Carregar a passagem aberta repetiu os Ecos ou a sequência de ressonância da Costa"); yield break; }
+        float restoredExitDeadline = Time.time + 5f;
+        while (!RoomExitIsReady && Time.time < restoredExitDeadline) yield return null;
+        if (!RoomExitIsReady) { SmokeFail("A passagem restaurada não terminou de abrir"); yield break; }
         Debug.Log("SCADRYK_SMOKE: SUCCESS nove salas, três poderes, Arauto e vitória");
         Application.Quit(0);
     }

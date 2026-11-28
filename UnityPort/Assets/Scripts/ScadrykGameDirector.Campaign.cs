@@ -65,8 +65,9 @@ public sealed partial class ScadrykGameDirector
         if (follow == null) follow = cam.gameObject.AddComponent<ScadrykCameraFollow>();
     }
 
-    private void BuildPhase(int newPhase, int newRoom, bool newGame, bool preserveRoomSession = false)
+    private void BuildPhase(int newPhase, int newRoom, bool newGame, bool preserveRoomSession = false, bool restoreOpenExit = false)
     {
+        restoreOpenExit &= SupportsSavedRoomExit(newPhase, newRoom);
         if (newGame) firstRoomLandedCut = firstRoomDodged = false;
         if (finalBossSpawnRoutine != null)
         {
@@ -91,7 +92,7 @@ public sealed partial class ScadrykGameDirector
         exitPosition = roomCenter + Vector2.right * 8.05f;
         levelRoot = new GameObject("Phase " + (phaseIndex + 1) + " map");
         DrawPhaseMap(levelRoot.transform);
-        BuildRoomAnchors();
+        BuildRoomAnchors(restoreOpenExit);
         BuildWitness();
         if (player == null)
         {
@@ -122,7 +123,7 @@ public sealed partial class ScadrykGameDirector
             : ShouldRestoreDefeatedGuardian(phaseIndex, roomIndex, HasGuardianDefeatProgress("Scadryk.", phaseIndex));
         bool finalBossAlreadyDefeated = !smokeRun && ShouldRestoreFinalBossDefeat(phaseIndex, roomIndex,
             HasFinalBossDefeatProgress("Scadryk."));
-        if (guardianAlreadyDefeated || finalBossAlreadyDefeated) enemiesRemaining = 0;
+        if (restoreOpenExit || guardianAlreadyDefeated || finalBossAlreadyDefeated) enemiesRemaining = 0;
         else SpawnRoomEnemies();
         if (audio != null) audio.SetContext(phaseIndex, false);
         if (!preserveRoomSession) ResetRoomSessionMetrics();
@@ -132,7 +133,8 @@ public sealed partial class ScadrykGameDirector
         statusMessage = roomIndex == RoomsPerPhase - 1 ? GuardianIntroductions[phaseIndex] : RoomStories[phaseIndex * RoomsPerPhase + roomIndex];
         statusUntil = Time.time + (openingCoversFirstRoom ? 0f : roomIndex == RoomsPerPhase - 1 ? 8f : 6f);
         RecordCurrentRoomStory();
-        if (finalBossAlreadyDefeated) UnlockExit();
+        if (restoreOpenExit) UnlockExit(restoringCheckpoint: true);
+        else if (finalBossAlreadyDefeated) UnlockExit();
         else if (ShouldResumeFinalGuardianInterlude(phaseIndex, roomIndex, guardianAlreadyDefeated, finalBossAlreadyDefeated))
         {
             resumeFinalGuardianInterlude = true;
@@ -376,7 +378,7 @@ public sealed partial class ScadrykGameDirector
         QueueFinalBossSpawnAfterMemory();
     }
 
-    private void UnlockExit()
+    private void UnlockExit(bool restoringCheckpoint = false)
     {
         if (roomExit != null || anchorsActivated < anchorsRequired) return;
         exitPosition = roomCenter + Vector2.right * 8.05f;
@@ -385,6 +387,7 @@ public sealed partial class ScadrykGameDirector
         Color portalColor = finalPortal ? new Color(0.8f, 0.26f, 1f) : PhaseAccentColors[phaseIndex];
         float portalSize = PortalDiameterFor(phaseIndex, roomIndex);
         roomExit = ScadrykPortalVisual.Spawn(levelRoot.transform, exitPosition, portalSprite, portalColor, portalSize);
+        if (!restoringCheckpoint && SupportsSavedRoomExit(phaseIndex, roomIndex)) SaveProgress(phaseIndex, roomIndex);
         ScadrykAudio.Play(ScadrykCue.Portal);
         statusMessage = finalPortal
             ? "O portal colossal do Vazio está se abrindo."
