@@ -2649,13 +2649,15 @@ public sealed partial class ScadrykGameDirector
         if (requiredPower < 0 || requiredPower >= powerNames.Length || !WorldSecretHint(requiredPower).Contains(powerNames[requiredPower])) return false;
         Vector2 originalPosition = player.transform.position;
         bool originalHintState = worldSecretHintShown;
-        player.transform.position = worldSecret.transform.position + Vector3.down * 2f;
+        player.transform.position = worldSecret.transform.position + Vector3.down * 1.5f;
         worldSecretHintShown = false;
         bool hintShown = TryShowWorldSecretHint() && statusMessage.Contains(powerNames[requiredPower]) &&
             statusMessage.Contains("(" + InputBinding(requiredPower + 3) + ")");
+        ShowStatus("Pista ocultada para verificar a interação.", 1f);
+        TryInteract(player.transform.position);
+        bool hintRepeated = statusMessage.Contains(powerNames[requiredPower]);
         player.transform.position = originalPosition;
-        worldSecretHintShown = originalHintState;
-        if (!hintShown) return false;
+        if (!hintShown || !hintRepeated) return false;
         var playerHealthField = typeof(ScadrykPlayerController).GetField("health", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
         var playerFacingField = typeof(ScadrykPlayerController).GetField("facing", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
         if (playerHealthField == null || playerFacingField == null) return false;
@@ -2672,8 +2674,25 @@ public sealed partial class ScadrykGameDirector
         playerFacingField.SetValue(player, direction);
         TryRevealSecret((requiredPower + 1) % 3, validSource, direction);
         TryRevealSecret(requiredPower, invalidSource, direction);
-        if (requiredPower != 1) TryRevealSecret(requiredPower, validSource, -direction);
+        bool missExplained;
+        if (requiredPower == 1) missExplained = statusMessage.Contains("Chegue mais perto");
+        else
+        {
+            Vector2 closeSource = sealPosition - direction * 2f;
+            TryRevealSecret(requiredPower, closeSource, -direction);
+            missExplained = statusMessage.Contains("mire diretamente");
+            var sealCover = new GameObject("Smoke seal cover");
+            sealCover.transform.position = sealPosition - direction;
+            sealCover.AddComponent<BoxCollider2D>().size = Vector2.one * 0.45f;
+            Physics2D.SyncTransforms();
+            TryRevealSecret(requiredPower, closeSource, direction);
+            missExplained &= statusMessage.Contains("cenário bloqueou");
+            sealCover.SetActive(false);
+            Destroy(sealCover);
+            Physics2D.SyncTransforms();
+        }
         bool rejectedInvalidUses = worldSecret != null && Mathf.Abs(player.Health - (player.MaxHealth - 35f)) <= 0.01f;
+        worldSecretHintShown = originalHintState;
         playerFacingField.SetValue(player, -direction);
         if (rejectedInvalidUses) TryRevealSecret(requiredPower, validSource, direction);
         bool grantedReward = worldSecret == null && Mathf.Abs(player.Health - player.MaxHealth) <= 0.01f &&
@@ -2682,7 +2701,7 @@ public sealed partial class ScadrykGameDirector
         bool echoStoryShown = memoryText == WorldSecretMemory(requiredPower);
         playerHealthField.SetValue(player, originalHealth);
         playerFacingField.SetValue(player, originalFacing);
-        if (!rejectedInvalidUses || !grantedReward || !echoVisualShown || !echoStoryShown) return false;
+        if (!missExplained || !rejectedInvalidUses || !grantedReward || !echoVisualShown || !echoStoryShown) return false;
         Debug.Log("SCADRYK_SMOKE: selo exige o poder certo, restaura vida e concede melhoria tática salva (poder " + (requiredPower + 1) + ")");
         return true;
     }

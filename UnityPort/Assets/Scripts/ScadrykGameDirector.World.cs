@@ -7,6 +7,7 @@ public sealed partial class ScadrykGameDirector
     private SpriteRenderer witnessReflectionRenderer;
     private Transform witnessVisualTransform;
     private int activatedAnchorMask;
+    private const float WorldSecretHintRadius = 3.2f;
 
     private void BuildRoomAnchors(bool alreadyActivated, int restoredMask)
     {
@@ -158,6 +159,11 @@ public sealed partial class ScadrykGameDirector
                 return;
             }
             ActivateAnchor(i);
+            return;
+        }
+        if (worldSecret != null && Vector2.Distance(position, worldSecret.transform.position) <= 1.8f)
+        {
+            TryShowWorldSecretHint(repeat: true);
             return;
         }
         TryUseExit(position);
@@ -498,7 +504,7 @@ public sealed partial class ScadrykGameDirector
 
     internal static string PowerEchoRewardText(int power) => power switch
     {
-        0 => "Crescente: recarga 20% mais rápido.",
+        0 => "Crescente com recarga 20% menor.",
         1 => "Estouro: a vulnerabilidade dura mais.",
         2 => "Rompante: Ecos comuns são arremessados com mais força.",
         _ => string.Empty
@@ -529,17 +535,21 @@ public sealed partial class ScadrykGameDirector
 
     private string WorldSecretHint(int power)
     {
-        string[] names = { "Crescente Verdejante", "Estouro de Sal", "Rompante da Maré" };
         if (player == null || !player.HasAbility(power))
             return "Selo de Eco: esta lembrança só poderá ser libertada após derrotar o guardião deste lugar.";
         string binding = InputBinding(power + 3);
-        return "Selo de Eco: use " + names[power] + " (" + binding + ") perto dele para libertar uma memória.";
+        return power switch
+        {
+            0 => "Selo de Eco: mire no selo e corte com Crescente Verdejante (" + binding + ").",
+            1 => "Selo de Eco: aproxime-se e use Estouro de Sal (" + binding + ") para envolver o selo.",
+            _ => "Selo de Eco: alinhe-se com o selo e lance Rompante da Maré (" + binding + ") por um caminho livre."
+        };
     }
 
-    private bool TryShowWorldSecretHint()
+    private bool TryShowWorldSecretHint(bool repeat = false)
     {
-        if (worldSecretHintShown || worldSecret == null || player == null ||
-            Vector2.Distance(player.transform.position, worldSecret.transform.position) > 3.2f) return false;
+        if ((!repeat && worldSecretHintShown) || worldSecret == null || player == null ||
+            Vector2.Distance(player.transform.position, worldSecret.transform.position) > WorldSecretHintRadius) return false;
         int power = RequiredWorldSecretPower();
         if (power < 0) return false;
         ShowStatus(WorldSecretHint(power), 6f);
@@ -573,10 +583,19 @@ public sealed partial class ScadrykGameDirector
     {
         if (worldSecret == null) return;
         int requiredPower = RequiredWorldSecretPower();
+        if (power != requiredPower || player == null || !player.HasAbility(power)) return;
         Vector2 spot = worldSecret.transform.position;
-        if (power != requiredPower || player == null ||
-            !ScadrykPlayerController.AbilityFootprintContainsPoint(requiredPower, spot, source, direction) ||
-            ScadrykPlayerController.AbilityPathIsBlocked(requiredPower, source, spot)) return;
+        bool inFootprint = ScadrykPlayerController.AbilityFootprintContainsPoint(power, spot, source, direction);
+        bool blocked = inFootprint && ScadrykPlayerController.AbilityPathIsBlocked(power, source, spot);
+        if (!inFootprint || blocked)
+        {
+            float feedbackRange = worldSecretHintShown ? 5.2f : WorldSecretHintRadius;
+            if (Vector2.Distance(source, spot) <= feedbackRange)
+                ShowStatus(blocked ? "O cenário bloqueou o golpe. Encontre uma linha livre até o selo." :
+                    power == 1 ? "O Estouro não alcançou o selo. Chegue mais perto." :
+                    "O golpe não alcançou o selo. Aproxime-se e mire diretamente nele.", 4f);
+            return;
+        }
         if (!smokeRun) ScadrykAudio.Play(ScadrykCue.EchoReleased);
         ScadrykEffects.Burst(spot, PhaseAccentColors[phaseIndex], 1.5f);
         ScadrykEffects.ReleaseEcho(witnessSprite != null ? witnessSprite : CircleSprite, spot, PhaseAccentColors[phaseIndex]);
@@ -587,13 +606,17 @@ public sealed partial class ScadrykGameDirector
             RefreshMapRoomContent(mapRoomContents[mapRoomIndex], ref mapRoomSecretFlags[mapRoomIndex],
                 ref mapRoomContentInitialized[mapRoomIndex], phaseIndex, roomIndex, true);
         }
-        if (player != null) player.UnlockPowerEcho(requiredPower);
+        player.UnlockPowerEcho(requiredPower);
         Destroy(worldSecret);
         worldSecret = null;
         roomSecretsRevealed = SecretRevealCountAfterSuccess(roomSecretsRevealed, smokeRun);
-        if (player != null) player.RestoreHealth(35f);
+        float previousHealth = player.Health;
+        player.RestoreHealth(35f);
+        int healed = Mathf.RoundToInt(player.Health - previousHealth);
         ShowMemory(WorldSecretMemory(requiredPower), 7f, false);
-        ShowStatus("Eco sintonizado — " + PowerEchoRewardText(requiredPower) + " Nara recuperou 35 pontos de vida.", 6f);
+        string reward = "Eco sintonizado — " + PowerEchoRewardText(requiredPower);
+        if (healed > 0) reward += " Vida recuperada: " + healed + ".";
+        ShowStatus(reward, 6f);
     }
 
     private void PlacePhaseGround(Transform parent, float x, int room)
