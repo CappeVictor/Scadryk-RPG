@@ -53,6 +53,7 @@ public sealed class ScadrykAmbientProp : MonoBehaviour
         revealFocus = focus;
         revealRadius = Mathf.Max(0.01f, radius);
         hiddenOpacity = Mathf.Clamp01(distantOpacity);
+        if (motion == ScadrykAmbientMotion.Glow) ApplyGlow(Mathf.Sin(Time.time * 1.1f + phase));
     }
 
     internal bool RevealsFor(Transform focus) => focus != null && revealFocus == focus;
@@ -66,11 +67,7 @@ public sealed class ScadrykAmbientProp : MonoBehaviour
                 transform.localRotation = baseRotation * Quaternion.Euler(0f, 0f, wave * 2.2f * strength);
                 break;
             case ScadrykAmbientMotion.Glow:
-                if (sprite != null)
-                {
-                    float visibility = revealFocus == null ? 1f : RevealAlpha(Vector2.Distance(transform.position, revealFocus.position), revealRadius, hiddenOpacity);
-                    sprite.color = baseColor * visibility * (0.9f + (wave + 1f) * 0.08f * strength);
-                }
+                ApplyGlow(wave);
                 break;
             case ScadrykAmbientMotion.Water:
                 float ripple = 1f + wave * 0.035f * strength;
@@ -89,6 +86,13 @@ public sealed class ScadrykAmbientProp : MonoBehaviour
                 transform.localPosition = basePosition + Vector3.right * FlowMarkerOffset(Time.time, normalizedPhase, 0.55f, 0.34f * Mathf.Clamp01(strength));
                 break;
         }
+    }
+
+    private void ApplyGlow(float wave)
+    {
+        if (sprite == null) return;
+        float visibility = revealFocus == null ? 1f : RevealAlpha(Vector2.Distance(transform.position, revealFocus.position), revealRadius, hiddenOpacity);
+        sprite.color = baseColor * visibility * (0.9f + (wave + 1f) * 0.08f * strength);
     }
 
     internal static float FlowMarkerOffset(float time, float normalizedPhase, float cyclesPerSecond, float travelDistance) =>

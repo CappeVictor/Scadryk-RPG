@@ -2712,6 +2712,13 @@ public sealed partial class ScadrykGameDirector
         if (worldSecret == null || player == null || !player.HasAbility(requiredPower)) return false;
         string[] powerNames = { "Crescente Verdejante", "Estouro de Sal", "Rompante da Maré" };
         if (requiredPower < 0 || requiredPower >= powerNames.Length || !WorldSecretHint(requiredPower).Contains(powerNames[requiredPower])) return false;
+        string[] glyphTextures = { "AbilityVerdantCrescent", "AbilitySaltburst", "AbilityTidebreaker" };
+        Transform glyph = worldSecret.transform.Find("Seal glyph");
+        if (glyph == null || !glyph.TryGetComponent(out SpriteRenderer glyphRenderer) ||
+            glyphRenderer.sprite == null || glyphRenderer.sprite.texture.name != glyphTextures[requiredPower] ||
+            !glyph.TryGetComponent(out ScadrykAmbientProp glyphReveal) || !glyphReveal.RevealsFor(player.transform) ||
+            glyphRenderer.sortingOrder <= worldSecret.GetComponent<SpriteRenderer>().sortingOrder)
+            return false;
         Vector2 originalPosition = player.transform.position;
         bool originalHintState = worldSecretHintShown;
         player.transform.position = worldSecret.transform.position + Vector3.down * 1.5f;

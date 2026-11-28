@@ -8,6 +8,7 @@ public sealed partial class ScadrykGameDirector
     private Transform witnessVisualTransform;
     private int activatedAnchorMask;
     private const float WorldSecretHintRadius = 3.2f;
+    private const float WorldSecretRevealRadius = 4.2f;
 
     private void BuildRoomAnchors(bool alreadyActivated, int restoredMask)
     {
@@ -486,8 +487,26 @@ public sealed partial class ScadrykGameDirector
         worldSecret.transform.localScale = Vector3.one * 0.75f;
         var sealGlow = worldSecret.AddComponent<ScadrykAmbientProp>();
         sealGlow.Configure(ScadrykAmbientMotion.Glow, 1.2f);
-        if (player != null) sealGlow.ConfigureRevealNear(player.transform, 4.2f, 0.16f);
-        MakeDecoration(worldSecret.transform, "Seal center", spot, new Vector2(0.2f, 0.2f), new Color(1f, 1f, 1f, 0.22f), true, 3);
+        if (player != null) sealGlow.ConfigureRevealNear(player.transform, WorldSecretRevealRadius, 0.16f);
+
+        Sprite glyphSprite = requiredPower switch
+        {
+            0 => ScadrykEffects.VerdantCrescentSprite,
+            1 => ScadrykEffects.SaltburstSprite,
+            _ => ScadrykEffects.TidebreakerSprite
+        };
+        if (glyphSprite == null) return;
+        var glyph = new GameObject("Seal glyph");
+        glyph.transform.SetParent(worldSecret.transform, false);
+        Vector2 bounds = glyphSprite.bounds.size;
+        glyph.transform.localScale = Vector3.one * (1.75f / Mathf.Max(bounds.x, bounds.y));
+        var glyphRenderer = glyph.AddComponent<SpriteRenderer>();
+        glyphRenderer.sprite = glyphSprite;
+        glyphRenderer.color = new Color(1f, 1f, 1f, 0.95f);
+        glyphRenderer.sortingOrder = 3;
+        var glyphGlow = glyph.AddComponent<ScadrykAmbientProp>();
+        glyphGlow.Configure(ScadrykAmbientMotion.Glow, 0.65f);
+        if (player != null) glyphGlow.ConfigureRevealNear(player.transform, WorldSecretRevealRadius, 0f);
     }
 
     private int RequiredWorldSecretPower() => PowerGrantedBySecretAt(phaseIndex, roomIndex);
