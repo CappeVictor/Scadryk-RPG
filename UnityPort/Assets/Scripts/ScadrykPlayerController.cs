@@ -38,6 +38,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     private float aimLockedUntil;
     private Coroutine offensiveWindup;
     private float offensiveRecoveryUntil;
+    private bool keyboardAttackArmed, gamepadAttackArmed;
     private int lastBasicAttackStep = -1;
     private float basicAttackComboUntil;
     private bool isDying;
@@ -156,6 +157,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         {
             moveInput = Vector2.zero;
             dashBufferedUntil = attackBufferedUntil = pulseBufferedUntil = 0f;
+            keyboardAttackArmed = gamepadAttackArmed = false;
             System.Array.Clear(abilityBufferedUntil, 0, abilityBufferedUntil.Length);
             return;
         }
@@ -186,7 +188,12 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         if (keyboardDash || gamepadDash) dashBufferedUntil = Time.time + DashBufferWindow;
         TryStartBufferedDash();
         if (mouseAttack || keyboardAttack || gamepadAttack) attackBufferedUntil = Time.time + BasicAttackBufferWindow;
-        TryStartBufferedAttack();
+        bool holdToAttack = ScadrykSettings.HoldToAttack;
+        keyboardAttackArmed = AttackHoldArmed(holdToAttack,
+            holdToAttack && (Input.GetMouseButton(0) || ScadrykSettings.Held(0)), mouseAttack || keyboardAttack, keyboardAttackArmed);
+        gamepadAttackArmed = AttackHoldArmed(holdToAttack,
+            holdToAttack && ScadrykSettings.PadHeld(0), gamepadAttack, gamepadAttackArmed);
+        TryStartBufferedAttack(keyboardAttackArmed || gamepadAttackArmed);
         if (keyboardPulse || mousePulse || gamepadPulse) pulseBufferedUntil = Time.time + ShockwaveBufferWindow;
         TryStartBufferedShockwave();
         if (keyboardCrescent || gamepadCrescent) UseAbility(0);
@@ -399,9 +406,13 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         Dash();
     }
 
-    private void TryStartBufferedAttack()
+    internal static bool AttackHoldArmed(bool enabled, bool held, bool pressed, bool wasArmed) =>
+        enabled && held && (pressed || wasArmed);
+
+    private void TryStartBufferedAttack(bool holdingAttack)
     {
-        if (!CanStartOffense(attackBufferedUntil, nextAttackAt))
+        float attackInputDeadline = holdingAttack ? float.PositiveInfinity : attackBufferedUntil;
+        if (!CanStartOffense(attackInputDeadline, nextAttackAt))
         {
             if (Time.time >= attackBufferedUntil) attackBufferedUntil = 0f;
             return;
@@ -712,6 +723,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         if (offensiveWindup != null) StopCoroutine(offensiveWindup);
         offensiveWindup = null;
         offensiveRecoveryUntil = dashEndsAt = 0f;
+        keyboardAttackArmed = gamepadAttackArmed = false;
         health = maxHealth;
         rootedUntil = 0f;
         saltCrustUntil = impactKnockbackUntil = 0f;

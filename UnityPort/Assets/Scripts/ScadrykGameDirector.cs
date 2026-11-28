@@ -410,7 +410,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
                 ScadrykSettings.GamepadDeadzone += right ? 0.02f : -0.02f;
             if (up || down)
             {
-                int max = optionsTab == 0 ? 12 : optionsTab == 1 ? 16 : 13;
+                int max = OptionsBackSelection(optionsTab);
                 optionsSelection = Mathf.Clamp(optionsSelection + (down ? 1 : -1), 0, max);
             }
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space))
@@ -469,7 +469,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
         {
             if (showOptions)
             {
-                int max = optionsTab == 0 ? 12 : optionsTab == 1 ? 16 : 13;
+                int max = OptionsBackSelection(optionsTab);
                 optionsSelection = Mathf.Clamp(optionsSelection - (navigation.y > 0f ? 1 : -1), 0, max);
             }
             else if (!showTitle && !victory && !confirmNewJourney)
@@ -568,7 +568,8 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
             else if (optionsSelection == 9) ScadrykSettings.ExtendedAttackWarnings = !ScadrykSettings.ExtendedAttackWarnings;
             else if (optionsSelection == 10) ScadrykSettings.Fullscreen = !ScadrykSettings.Fullscreen;
             else if (optionsSelection == 11) ScadrykSettings.FrameRateMode = ScadrykSettings.NextFrameRateMode(ScadrykSettings.FrameRateMode, 1);
-            else if (optionsSelection == 12) showOptions = false;
+            else if (optionsSelection == 12) ScadrykSettings.HoldToAttack = !ScadrykSettings.HoldToAttack;
+            else if (optionsSelection == OptionsBackSelection(0)) showOptions = false;
         }
         else if (optionsTab == 1)
         {

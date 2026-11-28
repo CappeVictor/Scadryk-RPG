@@ -938,6 +938,12 @@ public sealed partial class ScadrykGameDirector
             ScadrykPlayerController.ResolveDashDirection(Vector2.zero, Vector2.zero) != Vector2.right)
         { SmokeFail("Buffers, proteção de invulnerabilidade do dash ou combo perderam suas janelas válidas"); yield break; }
         Debug.Log("SCADRYK_SMOKE: combo, buffers de ataque/esquiva/poder e invulnerabilidade preservam as janelas previstas");
+        if (ScadrykPlayerController.AttackHoldArmed(false, true, true, true) ||
+            ScadrykPlayerController.AttackHoldArmed(true, true, false, false) ||
+            ScadrykPlayerController.AttackHoldArmed(true, false, false, true) ||
+            !ScadrykPlayerController.AttackHoldArmed(true, true, true, false) ||
+            !ScadrykPlayerController.AttackHoldArmed(true, true, false, true))
+        { SmokeFail("O ataque contínuo começou sem novo comando ou persistiu depois de soltar o botão"); yield break; }
         if (ScadrykPlayerController.OffensiveBufferCanStart(2f, 2.2f, 1f, true, 0f, 0f) ||
             ScadrykPlayerController.OffensiveBufferCanStart(2f, 2.2f, 1f, false, 2.1f, 0f) ||
             ScadrykPlayerController.OffensiveBufferCanStart(2f, 2.2f, 1f, false, 0f, 2.1f) ||
@@ -1560,6 +1566,12 @@ public sealed partial class ScadrykGameDirector
         Debug.Log("SCADRYK_SMOKE: opções roláveis preservam remapeamento, reação, FPS, tela cheia e zona morta em 400x360");
         if (!SoundOptionsLayoutFits(600f) || !SoundOptionsLayoutFits(650f) || !SoundOptionsLayoutFits(720f))
         { SmokeFail("As opções de reação, alto contraste ou instruções de perigo saem do menu em janela baixa ou padrão"); yield break; }
+        Rect compactHoldAttack = CompactOptionsSelectionRect(0, 12);
+        float holdAttackScroll = ScrollOptionItemIntoView(0f, shortOptionsViewport, compactHoldAttack.yMin,
+            compactHoldAttack.height, CompactOptionsContentHeight(0));
+        if (OptionsBackSelection(0) != 13 || holdAttackScroll <= 0f ||
+            compactHoldAttack.yMax > holdAttackScroll + shortOptionsViewport + 0.001f)
+        { SmokeFail("A opção de segurar ataque não ficou acessível antes de Voltar"); yield break; }
         bool frameRateModesWork = ScadrykSettings.FrameRateTargetForMode(ScadrykSettings.FrameRateMonitor) == -1 &&
             ScadrykSettings.VSyncForFrameRateMode(ScadrykSettings.FrameRateMonitor) == 1 &&
             ScadrykSettings.FrameRateTargetForMode(ScadrykSettings.FrameRate30) == 30 &&

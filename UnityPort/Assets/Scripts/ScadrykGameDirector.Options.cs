@@ -2,6 +2,8 @@ using UnityEngine;
 
 public sealed partial class ScadrykGameDirector
 {
+    internal static int OptionsBackSelection(int tab) => tab == 1 ? 16 : 13;
+
     private void DrawOptions()
     {
         GUI.color = new Color(0.01f, 0.02f, 0.025f, 0.97f); GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture); GUI.color = Color.white;
@@ -56,7 +58,10 @@ public sealed partial class ScadrykGameDirector
             ScadrykSettings.Fullscreen = GUI.Toggle(fullscreenRect, ScadrykSettings.Fullscreen, "Tela cheia");
             if (OptionButton(frameRateRect, ScadrykSettings.FrameRateModeLabel(ScadrykSettings.FrameRateMode), 11))
                 ScadrykSettings.FrameRateMode = ScadrykSettings.NextFrameRateMode(ScadrykSettings.FrameRateMode, 1);
-            GUI.Label(new Rect(x + 15f, y + 489f, width - 30f, 60f), "Avisos permanecem visíveis com os efeitos em silêncio. " +
+            if (optionsSelection == 12) DrawSelection(new Rect(x + 10f, y + 485f, width - 20f, 42f));
+            ScadrykSettings.HoldToAttack = GUI.Toggle(new Rect(x + 15f, y + 489f, width - 30f, 34f),
+                ScadrykSettings.HoldToAttack, "Segurar para repetir o ataque básico");
+            GUI.Label(new Rect(x + 15f, y + 528f, width - 30f, 50f), "Avisos permanecem visíveis com os efeitos em silêncio. " +
                 InputBinding(ScadrykSettings.UnclearAttackAction) + " registra um ataque pouco claro durante testes.", memoryStyle);
         }
         else if (optionsTab == 1)
@@ -111,7 +116,7 @@ public sealed partial class ScadrykGameDirector
             if (optionsSelection == 12) DrawSelection(new Rect(x + 10f, y + 484f, width - 20f, 88f));
             GUI.Label(new Rect(x + 15f, y + 525f, width - 30f, 48f), GamepadAnalogReadout(false), smallStyle);
         }
-        if (OptionButton(new Rect(x + (width - 180f) * 0.5f, y + backOffset, 180f, 42f), "Voltar", optionsTab == 0 ? 12 : optionsTab == 1 ? 16 : 13)) { showOptions = false; rebindingAction = gamepadRebindAction = -1; }
+        if (OptionButton(new Rect(x + (width - 180f) * 0.5f, y + backOffset, 180f, 42f), "Voltar", OptionsBackSelection(optionsTab))) { showOptions = false; rebindingAction = gamepadRebindAction = -1; }
         GUI.Label(new Rect(x, y + footerOffset, width, 28f), "Controle: analógico navega · A confirma · B volta · Start pausa · L3 mapa.", smallStyle);
     }
 
@@ -144,7 +149,7 @@ public sealed partial class ScadrykGameDirector
 
         float backWidth = Mathf.Min(180f, width - 24f);
         Rect back = new Rect(x + (width - backWidth) * 0.5f, backY, backWidth, backHeight);
-        int backSelection = optionsTab == 0 ? 12 : optionsTab == 1 ? 16 : 13;
+        int backSelection = OptionsBackSelection(optionsTab);
         if (OptionButton(back, "Voltar", backSelection)) { showOptions = false; rebindingAction = gamepadRebindAction = -1; }
         GUI.Label(new Rect(x + 4f, Screen.height - footerHeight - 2f, width - 8f, footerHeight),
             "Analógico: navegar · A: confirmar · B: voltar", smallStyle);
@@ -188,6 +193,9 @@ public sealed partial class ScadrykGameDirector
         Rect frameRateRect = new Rect(left + toggleWidth + 8f, 395f, Mathf.Max(72f, width - toggleWidth - left - 20f), 34f);
         if (OptionButton(frameRateRect, ScadrykSettings.FrameRateModeLabel(ScadrykSettings.FrameRateMode), 11))
             ScadrykSettings.FrameRateMode = ScadrykSettings.NextFrameRateMode(ScadrykSettings.FrameRateMode, 1);
+        DrawCompactOptionSelection(12, 436f, 40f, width);
+        ScadrykSettings.HoldToAttack = GUI.Toggle(new Rect(left, 439f, width - 24f, 34f),
+            ScadrykSettings.HoldToAttack, "Segurar para atacar");
     }
 
     private void DrawCompactKeyboardOptions(float width)
@@ -263,7 +271,7 @@ public sealed partial class ScadrykGameDirector
         if (optionsSelection == selection) DrawSelection(new Rect(4f, top, width - 8f, height));
     }
 
-    internal static float CompactOptionsContentHeight(int tab) => tab == 0 ? 438f : tab == 1 ? 474f : 482f;
+    internal static float CompactOptionsContentHeight(int tab) => tab == 1 ? 474f : 482f;
 
     internal static Rect CompactOptionsSelectionRect(int tab, int selection)
     {
@@ -275,6 +283,7 @@ public sealed partial class ScadrykGameDirector
         }
         if (tab == 0 && selection == 9) return new Rect(0f, 308f, 1f, 40f);
         if (tab == 0 && selection is 10 or 11) return new Rect(0f, 392f, 1f, 40f);
+        if (tab == 0 && selection == 12) return new Rect(0f, 436f, 1f, 40f);
         if (tab == 1)
         {
             if (selection == 15) return new Rect(0f, 3f, 1f, 34f);
@@ -338,14 +347,16 @@ public sealed partial class ScadrykGameDirector
             float compactFooterTop = screenHeight - 30f;
             Rect reactionOption = CompactOptionsSelectionRect(0, 9);
             Rect frameRateOption = CompactOptionsSelectionRect(0, 11);
+            Rect holdAttackOption = CompactOptionsSelectionRect(0, 12);
             return viewportHeight >= 76f && reactionOption.yMin >= 0f &&
                 reactionOption.yMax <= CompactOptionsContentHeight(0) && frameRateOption.yMax <= CompactOptionsContentHeight(0) &&
+                holdAttackOption.yMin >= frameRateOption.yMax && holdAttackOption.yMax <= CompactOptionsContentHeight(0) &&
                 compactBackTop + 42f <= compactFooterTop && compactFooterTop + 28f <= screenHeight;
         }
         float y = compact ? 8f : Mathf.Max(18f, (screenHeight - 690f) * 0.5f);
         float fullscreenToggleBottom = y + 447f + 36f;
         float frameRateButtonBottom = y + 447f + 36f;
-        float warningHelpBottom = y + 489f + 60f;
+        float warningHelpBottom = y + 528f + 50f;
         float backTop = y + (compact ? 512f : 585f);
         float footerBottom = y + (compact ? 560f : 637f) + 28f;
         return fullscreenToggleBottom <= warningHelpBottom && frameRateButtonBottom <= warningHelpBottom &&

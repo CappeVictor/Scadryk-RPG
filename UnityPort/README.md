@@ -201,6 +201,8 @@ Há trilhas sintetizadas próprias para os três biomas e para o confronto final
 
 ## Controles
 
+Em **Opções → Tela e som**, ative **Segurar para repetir o ataque básico** se preferir manter o botão pressionado. Funciona com o clique esquerdo e com o comando de ataque configurado no teclado ou controle. A sequência respeita a recuperação e para ao soltar. Depois de uma pausa ou troca de sala, pressione de novo para iniciar. O padrão continua sendo um toque por golpe.
+
 A tabela mostra os comandos padrão; ataque, esquiva, Pulso, poderes, interação e direções podem ser remapeados nas opções.
 
 | Tecla ou ação | Função |

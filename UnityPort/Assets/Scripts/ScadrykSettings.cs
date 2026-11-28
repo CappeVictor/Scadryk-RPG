@@ -143,6 +143,12 @@ public static class ScadrykSettings
     public static bool PadDown(int action) => action >= 0 && action < PadDefaults.Length
         ? PadButtonDown(PadButton(action))
         : action == UnclearAttackAction && PadButtonDown(UnclearAttackPadButton);
+    public static bool PadHeld(int action)
+    {
+        if (action < 0 || action >= PadDefaults.Length) return false;
+        int button = PadButton(action);
+        return button >= 0 && button < PadButtons.Length && Input.GetKey(PadButtons[button]);
+    }
     internal static int PadOptionAction(int row) => row >= 0 && row < PadOptionActions.Length ? PadOptionActions[row] : -1;
     public static int UnclearAttackPadButton => PadButton(UnclearAttackAction);
     public static bool PadButtonDown(int button) => button >= 0 && button < PadButtons.Length && Input.GetKeyDown(PadButtons[button]);
@@ -346,6 +352,12 @@ public static class ScadrykSettings
     {
         get => PlayerPrefs.GetInt("Scadryk.ExtendedAttackWarnings", 0) != 0;
         set { if (ExtendedAttackWarnings == value) return; PlayerPrefs.SetInt("Scadryk.ExtendedAttackWarnings", value ? 1 : 0); PlayerPrefs.Save(); }
+    }
+
+    public static bool HoldToAttack
+    {
+        get => PlayerPrefs.GetInt("Scadryk.HoldToAttack", 0) != 0;
+        set { if (HoldToAttack == value) return; PlayerPrefs.SetInt("Scadryk.HoldToAttack", value ? 1 : 0); PlayerPrefs.Save(); }
     }
 
     public static bool Fullscreen
