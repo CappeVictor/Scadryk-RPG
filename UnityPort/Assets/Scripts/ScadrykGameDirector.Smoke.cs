@@ -2085,8 +2085,7 @@ public sealed partial class ScadrykGameDirector
                 testHealth.Configure(1000f, 0f, false, phaseIndex, null, 0);
                 Physics2D.SyncTransforms();
                 var useAbility = typeof(ScadrykPlayerController).GetMethod("UseAbility", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-                var facingField = typeof(ScadrykPlayerController).GetField("facing", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-                if (useAbility == null || facingField == null) { SmokeFail("Ação de poder ou mira indisponível"); yield break; }
+                if (useAbility == null) { SmokeFail("Ação de poder indisponível"); yield break; }
                 Vector2 previousFacing = player.Facing;
                 facingField.SetValue(player, testDirection);
                 useAbility.Invoke(player, new object[] { phaseIndex });
