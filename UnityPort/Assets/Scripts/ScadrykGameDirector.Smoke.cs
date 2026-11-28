@@ -993,14 +993,11 @@ public sealed partial class ScadrykGameDirector
             ScadrykPlayerController.AbilityRecoveryFor(1) <= ScadrykPlayerController.AbilityWindupFor(1) ||
             ScadrykPlayerController.AbilityRecoveryFor(2) <= ScadrykPlayerController.AbilityWindupFor(2) ||
             ScadrykActorAnimator.AttackImpactStrength(0f, 0.26f) > 0.001f ||
-            ScadrykActorAnimator.AttackImpactStrength(ScadrykPlayerController.BasicAttackWindupForStep(0), 0.26f) < 0.95f ||
-            ScadrykActorAnimator.AttackImpactStrength(ScadrykPlayerController.BasicAttackWindupForStep(1), 0.26f) < 0.95f ||
-            ScadrykActorAnimator.AttackImpactStrength(ScadrykPlayerController.BasicAttackWindupForStep(2), 0.38f) < 0.95f ||
             ScadrykActorAnimator.AttackImpactStrength(0.26f, 0.26f) > 0.001f ||
             ScadrykActorAnimator.AttackImpactStrength(0.38f, 0.38f) > 0.001f ||
-            Mathf.Abs(ScadrykActorAnimator.AbilityImpactStrength(0f, 0.3f) - 1f) > 0.001f ||
-            Mathf.Abs(ScadrykActorAnimator.AbilityImpactStrength(0.15f, 0.3f) - Mathf.Sqrt(0.5f)) > 0.001f ||
-            ScadrykActorAnimator.AbilityImpactStrength(0.3f, 0.3f) > 0.001f ||
+            Mathf.Abs(ScadrykActorAnimator.ActionImpactStrength(0f, 0.3f) - 1f) > 0.001f ||
+            Mathf.Abs(ScadrykActorAnimator.ActionImpactStrength(0.15f, 0.3f) - Mathf.Sqrt(0.5f)) > 0.001f ||
+            ScadrykActorAnimator.ActionImpactStrength(0.3f, 0.3f) > 0.001f ||
             !ScadrykPlayerController.AbilityFootprintContainsPoint(0, new Vector2(3f, 0f), Vector2.zero, Vector2.right) ||
             ScadrykPlayerController.AbilityFootprintContainsPoint(0, new Vector2(3f, 0f), Vector2.zero, Vector2.up))
         { SmokeFail("Os poderes não anunciam início, mantêm recuperação ou atingem segundo a mira fixada no começo da ação"); yield break; }
@@ -2385,6 +2382,21 @@ public sealed partial class ScadrykGameDirector
         float restoredExitDeadline = Time.time + 5f;
         while (!RoomExitIsReady && Time.time < restoredExitDeadline) yield return null;
         if (!RoomExitIsReady) { SmokeFail("A passagem restaurada não terminou de abrir"); yield break; }
+        var startBasicCut = typeof(ScadrykPlayerController).GetMethod("TryStartBufferedAttack",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        player.ResetCombatCooldowns();
+        startBasicCut?.Invoke(player, new object[] { true });
+        if (player.CurrentOffensiveState != ScadrykPlayerController.OffensiveState.Windup)
+        { SmokeFail("O corte básico não exibiu preparação antes do impacto"); yield break; }
+        float cutDeadline = Time.time + 2f;
+        while (player.CurrentOffensiveState == ScadrykPlayerController.OffensiveState.Windup && Time.time < cutDeadline)
+            yield return null;
+        if (player.CurrentOffensiveState != ScadrykPlayerController.OffensiveState.Recovery)
+        { SmokeFail("O corte básico não começou a recuperação no impacto"); yield break; }
+        while (player.CurrentOffensiveState == ScadrykPlayerController.OffensiveState.Recovery && Time.time < cutDeadline)
+            yield return null;
+        if (player.CurrentOffensiveState != ScadrykPlayerController.OffensiveState.Ready)
+        { SmokeFail("A recuperação do corte básico não devolveu o comando"); yield break; }
         Debug.Log("SCADRYK_SMOKE: SUCCESS nove salas, três poderes, Arauto e vitória");
         Application.Quit(0);
     }

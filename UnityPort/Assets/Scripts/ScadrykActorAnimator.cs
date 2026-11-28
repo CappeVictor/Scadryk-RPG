@@ -14,13 +14,14 @@ public sealed class ScadrykActorAnimator : MonoBehaviour
     private float attackStartedAt = -10f;
     private float attackDuration = 0.28f;
     private float attackStrength = 1f;
-    private float abilityImpactStartedAt = -10f;
-    private float abilityRecoveryDuration;
+    private float actionImpactStartedAt = -10f;
+    private float actionRecoveryDuration;
     private float windupStartedAt = -10f, windupDuration;
     private float portalScale = 1f;
     private float dashUntil, nextTrailAt, hitUntil, deathStartedAt = -1f;
     private float stridePhase;
     private Vector2 dashDirection;
+    private Vector2 hitDirection;
 
     private void Awake()
     {
@@ -43,19 +44,19 @@ public sealed class ScadrykActorAnimator : MonoBehaviour
     public void PlayAttack(Vector2 direction, bool heavy)
     {
         if (direction.sqrMagnitude > 0.01f) attackDirection = direction.normalized;
-        abilityImpactStartedAt = -10f;
+        actionImpactStartedAt = -10f;
         windupStartedAt = -10f;
         attackStartedAt = Time.time;
         attackDuration = heavy ? 0.38f : 0.26f;
         attackStrength = heavy ? 1.35f : 1f;
     }
 
-    public void PlayAbilityImpact(Vector2 direction, float recoveryDuration)
+    public void PlayActionImpact(Vector2 direction, float recoveryDuration, bool heavy = true)
     {
-        PlayAttack(direction, true);
+        PlayAttack(direction, heavy);
         attackStartedAt = -10f;
-        abilityImpactStartedAt = Time.time;
-        abilityRecoveryDuration = Mathf.Max(0.05f, recoveryDuration);
+        actionImpactStartedAt = Time.time;
+        actionRecoveryDuration = Mathf.Max(0.05f, recoveryDuration);
     }
 
     internal static float AttackImpactStrength(float elapsed, float duration, float strength = 1f)
@@ -64,7 +65,7 @@ public sealed class ScadrykActorAnimator : MonoBehaviour
         return Mathf.Sin(Mathf.Clamp01(elapsed / duration) * Mathf.PI) * Mathf.Max(0f, strength);
     }
 
-    internal static float AbilityImpactStrength(float elapsed, float recoveryDuration)
+    internal static float ActionImpactStrength(float elapsed, float recoveryDuration)
     {
         float duration = Mathf.Max(0.05f, recoveryDuration);
         float progress = Mathf.Clamp01(0.5f + Mathf.Max(0f, elapsed) / (2f * duration));
@@ -77,7 +78,7 @@ public sealed class ScadrykActorAnimator : MonoBehaviour
     public void PlayWindup(Vector2 direction, float duration)
     {
         if (direction.sqrMagnitude > 0.01f) attackDirection = direction.normalized;
-        abilityImpactStartedAt = -10f;
+        actionImpactStartedAt = -10f;
         windupStartedAt = Time.time;
         windupDuration = Mathf.Max(0.05f, duration);
         attackStartedAt = -10f;
@@ -106,7 +107,7 @@ public sealed class ScadrykActorAnimator : MonoBehaviour
 
     public void PlayHit(Vector2 direction)
     {
-        attackDirection = direction.sqrMagnitude > 0.01f ? direction.normalized : Vector2.up;
+        hitDirection = direction.sqrMagnitude > 0.01f ? direction.normalized : Vector2.up;
         hitUntil = Time.time + 0.24f;
     }
 
@@ -121,7 +122,7 @@ public sealed class ScadrykActorAnimator : MonoBehaviour
     {
         deathStartedAt = -1f;
         hitUntil = dashUntil = 0f;
-        attackStartedAt = abilityImpactStartedAt = -10f;
+        attackStartedAt = actionImpactStartedAt = -10f;
         windupStartedAt = -10f;
         if (visualRenderer != null) visualRenderer.color = Color.white;
     }
@@ -138,9 +139,9 @@ public sealed class ScadrykActorAnimator : MonoBehaviour
         float speed = body != null ? BodyVelocity.magnitude : 0f;
         float stride = speed > 0.15f ? StrideWave(Time.time, 9f + speed * 0.7f, stridePhase) : 0f;
         float attack = 0f;
-        float abilityImpactElapsed = Time.time - abilityImpactStartedAt;
-        if (abilityImpactStartedAt >= 0f && abilityImpactElapsed < abilityRecoveryDuration)
-            attack = AbilityImpactStrength(abilityImpactElapsed, abilityRecoveryDuration) * attackStrength;
+        float actionImpactElapsed = Time.time - actionImpactStartedAt;
+        if (actionImpactStartedAt >= 0f && actionImpactElapsed < actionRecoveryDuration)
+            attack = ActionImpactStrength(actionImpactElapsed, actionRecoveryDuration) * attackStrength;
         else if (Time.time - attackStartedAt < attackDuration)
             attack = AttackImpactStrength(Time.time - attackStartedAt, attackDuration, attackStrength);
         float windup = Time.time < windupStartedAt + windupDuration
@@ -157,7 +158,7 @@ public sealed class ScadrykActorAnimator : MonoBehaviour
         }
         visual.localPosition = basePosition + Vector3.up * (Mathf.Abs(stride) * 0.085f - death * 0.22f) +
             (Vector3)dashOffset +
-            (Vector3)(attackDirection * (attack * 0.18f - windup * 0.12f - hit * 0.13f));
+            (Vector3)(attackDirection * (attack * 0.18f - windup * 0.12f) - hitDirection * (hit * 0.13f));
         visual.localRotation = Quaternion.Euler(0f, 0f, stride * 2.2f + attack * -8f + windup * 4f + dash * -13f * dashDirection.x + death * 82f);
         visual.localScale = new Vector3(
             baseScale.x * (1f + stride * 0.035f + attack * 0.17f + windup * 0.07f + dash * 0.22f - hit * 0.12f) * portalScale * (1f - death * 0.38f),

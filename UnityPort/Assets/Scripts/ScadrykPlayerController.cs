@@ -427,11 +427,9 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         float attackRangeForStep = attackRange * BasicAttackRangeScale(comboStep);
         float attackDamageForStep = attackDamage * BasicAttackDamageScale(comboStep);
         float windupForStep = BasicAttackWindupForStep(comboStep);
-        nextAttackAt = Time.time + attackCooldown * BasicAttackCooldownScale(comboStep);
         Vector2 direction = facing;
         aimLockedUntil = Time.time + windupForStep + 0.04f;
-        ScadrykAudio.Play(ScadrykCue.Sword);
-        if (animator != null) animator.PlayAttack(direction, comboStep == BasicAttackComboLength - 1);
+        if (animator != null) animator.PlayWindup(direction, windupForStep);
         offensiveWindup = StartCoroutine(ResolveBasicAttack(direction, comboStep, attackDamageForStep, attackRangeForStep, windupForStep));
     }
 
@@ -461,8 +459,12 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         yield return new WaitForSeconds(windup);
         offensiveWindup = null;
         if (isDying || (director != null && director.IsPaused)) yield break;
-        offensiveRecoveryUntil = nextAttackAt;
-        ScadrykEffects.Slash(transform.position, direction, range, comboStep == BasicAttackComboLength - 1);
+        bool finisher = comboStep == BasicAttackComboLength - 1;
+        float recovery = Mathf.Max(0.05f, attackCooldown * BasicAttackCooldownScale(comboStep) - windup);
+        offensiveRecoveryUntil = nextAttackAt = Time.time + recovery;
+        ScadrykAudio.Play(ScadrykCue.Sword);
+        if (animator != null) animator.PlayActionImpact(direction, recovery, finisher);
+        ScadrykEffects.Slash(transform.position, direction, range, finisher);
         Vector2 footprint = ScadrykEffects.PlayerSlashFootprint(range);
         int hitCount = CollectAttackHits(transform.position, footprint.x + footprint.y);
         bool hitEnemy = false;
@@ -470,17 +472,19 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         {
             Collider2D hit = attackHits[i];
             if (hit == null) continue;
-            if (!hit.TryGetComponent<ScadrykEnemyHealth>(out var enemy)) continue;
+            if (!hit.TryGetComponent<ScadrykEnemyHealth>(out var enemy) || enemy.Health <= 0f) continue;
             if (!WithinVisualFootprint(enemy.transform.position, transform.position, direction, ScadrykEffects.PlayerSlashForwardOffset, footprint, EnemyCollisionRadius(enemy))) continue;
             if (ScadrykCombatRules.WorldBlocks(transform.position, enemy.transform.position)) continue;
             enemy.TakeDamage(damage);
-            if (comboStep == BasicAttackComboLength - 1) enemy.ApplyBasicFinisherStagger(transform.position, direction);
+            if (finisher) enemy.ApplyBasicFinisherStagger(transform.position, direction);
+            if (!hitEnemy)
+                ScadrykEffects.Burst(enemy.transform.position, new Color(1f, 0.84f, 0.46f, 0.68f), finisher ? 0.85f : 0.56f);
             hitEnemy = true;
         }
         if (hitEnemy)
         {
             if (director != null) director.RecordFirstRoomCut();
-            ScadrykAudio.Play(comboStep == BasicAttackComboLength - 1 ? ScadrykCue.PlayerFinisher : ScadrykCue.PlayerStrike);
+            ScadrykAudio.Play(finisher ? ScadrykCue.PlayerFinisher : ScadrykCue.PlayerStrike);
         }
     }
 
@@ -520,7 +524,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         offensiveRecoveryUntil = Time.time + ShockwaveRecovery;
         if (director != null) director.TryPulseAnchor(transform.position);
         ScadrykAudio.Play(ScadrykCue.Pulse);
-        if (animator != null) animator.PlayAbilityImpact(direction, ShockwaveRecovery);
+        if (animator != null) animator.PlayActionImpact(direction, ShockwaveRecovery);
         ScadrykEffects.PlayerPulse(transform.position, shockwaveRadius);
         ShakeCamera(0.055f);
         int hitCount = CollectAttackHits(transform.position, shockwaveRadius);
@@ -589,7 +593,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         else if (index == 1) ScadrykEffects.AbilitySaltburst(origin, ScadrykEffects.AbilitySaltburstVisualDiameter(radius));
         else ScadrykEffects.AbilityTidebreaker(origin, direction);
         ScadrykAudio.Play(ScadrykAudio.AbilityImpactCue(index));
-        if (animator != null) animator.PlayAbilityImpact(direction, AbilityRecoveryFor(index));
+        if (animator != null) animator.PlayActionImpact(direction, AbilityRecoveryFor(index));
         ShakeCamera(index == 2 ? 0.12f : 0.075f);
         int hitCount = CollectAttackHits(origin, radius);
         for (int i = 0; i < hitCount; i++)
