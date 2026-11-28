@@ -552,6 +552,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     private void TrackAttackWarning(GameObject warning)
     {
         if (warning == null) return;
+        warning.transform.SetParent(transform.parent, worldPositionStays: true);
         ScadrykTimedVisual timedWarning = warning.GetComponent<ScadrykTimedVisual>();
         if (timedWarning != null) timedWarning.MarkDangerWarning();
         if (attackWarningCount < attackWarnings.Length) attackWarnings[attackWarningCount++] = warning;
@@ -586,13 +587,13 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
             nextAttackAt = Time.time + 0.4f;
             return;
         }
-        ClearAttackWarnings();
         attackTarget = player.transform.position;
         if (isFinalBoss)
         {
             BeginFinalBossAttack();
             return;
         }
+        ClearAttackWarnings();
         ScadrykAudio.PlayWarningFrom(WarningCueFor(biomeIndex, IsBoss, false, combatRole), transform.position.x, attackTarget.x);
         lastAttackStartedAt = Time.time;
         lastAttackReadabilityLabel = AttackReadabilityLabel(biomeIndex, IsBoss, false, combatRole, queuedFinalPattern, queuedFinalStage);
@@ -634,6 +635,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
 
     private void BeginFinalBossAttack()
     {
+        ClearAttackWarnings();
         queuedFinalStage = FinalStage;
         int stage = queuedFinalStage;
         queuedFinalPattern = SelectFinalBossPattern(stage, finalAttackIndex, previousFinalPattern);

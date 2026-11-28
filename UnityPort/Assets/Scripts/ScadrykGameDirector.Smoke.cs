@@ -2383,7 +2383,21 @@ public sealed partial class ScadrykGameDirector
         if (newJourneyRoom == null || ActiveRoomRoot != newJourneyRoom || player.IsDying ||
             player.Health != player.MaxHealth || roomDeaths != 0)
         { SmokeFail("A derrota da jornada anterior afetou a primeira sala da nova jornada"); yield break; }
+        var trackWarning = typeof(ScadrykEnemyHealth).GetMethod("TrackAttackWarning",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Collider2D previousRoomCollider = newJourneyRoom.GetComponentInChildren<Collider2D>();
+        if (trackWarning == null || activeEnemies.Count == 0 || previousRoomCollider == null)
+        { SmokeFail("A sala não ofereceu inimigo e colisor para verificar a limpeza"); yield break; }
+        Vector2 previousWarningOrigin = roomCenter + Vector2.up * 2f;
+        GameObject previousWarning = ScadrykEffects.Ring(previousWarningOrigin, 2f, Color.red, 5f, true);
+        trackWarning.Invoke(activeEnemies[0], new object[] { previousWarning });
+        if (previousWarning.transform.parent != newJourneyRoom ||
+            Vector2.Distance(previousWarning.transform.position, previousWarningOrigin) > 0.001f)
+        { SmokeFail("O aviso não pertence à sala ou se deslocou ao ser registrado"); yield break; }
         BuildPhase(1, 1, false, restoreAnchorMask: 2);
+        if ((previousRoomCollider != null && previousRoomCollider.isActiveAndEnabled) ||
+            (previousWarning != null && previousWarning.activeInHierarchy))
+        { SmokeFail("A sala anterior manteve colisores ou avisos ativos ao reconstruir o mapa"); yield break; }
         if (anchorsActivated != 1 || roomAnchors[0] == null || roomAnchors[1] != null || roomExit != null)
         { SmokeFail("O checkpoint confundiu os dois cristais de sal acionáveis em qualquer ordem"); yield break; }
         BuildPhase(2, 1, false, restoreAnchorMask: 2);

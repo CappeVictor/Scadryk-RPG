@@ -81,7 +81,11 @@ public sealed partial class ScadrykGameDirector
         nextEnemyAttackSlotAt = 0f;
         if (levelRoot != null && !preserveRoomSession) RecordRoomSession();
         ClearRoomProjectiles();
-        if (levelRoot != null) Destroy(levelRoot);
+        if (levelRoot != null)
+        {
+            levelRoot.SetActive(false);
+            Destroy(levelRoot);
+        }
         roomExit = null;
         if (newGame || phaseIndex != newPhase)
             System.Array.Clear(clearedRooms, 0, clearedRooms.Length);
