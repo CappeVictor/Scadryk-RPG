@@ -164,6 +164,7 @@ public sealed partial class ScadrykGameDirector
     private void OnApplicationPause(bool paused)
     {
         if (paused) ScadrykSettings.FlushPendingSave();
+        if (paused && !smokeRun) QueuePauseAfterPortal();
         if (ShouldSaveCheckpointOnApplicationPause(paused, player != null, victory, showTitle, showOpeningStory, smokeRun))
             SaveProgress(phaseIndex, roomIndex);
     }

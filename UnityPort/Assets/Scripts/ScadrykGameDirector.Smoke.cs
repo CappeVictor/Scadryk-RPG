@@ -2163,16 +2163,25 @@ public sealed partial class ScadrykGameDirector
             { SmokeFail("Projétil de inimigo não foi associado à sala " + room); yield break; }
             int oldRoom = room;
             TryUseExit(exitPosition);
+            if ((room == 0 || room == 8) && (!QueuePauseAfterPortal() || isPaused))
+            { SmokeFail("Perder o foco durante a travessia não adiou a pausa até a chegada"); yield break; }
             float timeout = Time.time + 8f;
             while (transitioning && Time.time < timeout) yield return null;
             yield return null;
             if (transitioning || (room < 8 && phaseIndex * RoomsPerPhase + roomIndex == oldRoom))
             { SmokeFail("Transição falhou após sala " + room); yield break; }
+            if (room == 0)
+            {
+                if (!isPaused || pauseAfterPortal || Time.timeScale != 0f || overlaySelection != 0)
+                { SmokeFail("A primeira travessia não mostrou a pausa ao chegar"); yield break; }
+                isPaused = false;
+                ApplyPauseTimeScale();
+            }
             if (FindAnyObjectByType<ScadrykEnemyProjectile>() != null)
             { SmokeFail("Projétil de inimigo sobreviveu à transição da sala " + (room + 1)); yield break; }
             Debug.Log("SCADRYK_SMOKE: sala " + (room + 1) + "/9 concluída");
         }
-        if (!victory) { SmokeFail("Portal final não encerrou a campanha"); yield break; }
+        if (!victory || pauseAfterPortal || isPaused) { SmokeFail("Portal final não encerrou a campanha sem a pausa pendente"); yield break; }
         if (!nimaFarewellCompleted) { SmokeFail("Nima não atravessou visualmente o portal final antes de Nara"); yield break; }
         if (statusMessage != VictoryEndingText) { SmokeFail("O encerramento não confirmou o retorno das vozes e dos sinos"); yield break; }
         if (overlaySelection != 0) { SmokeFail("A tela final não selecionou a primeira opção ao abrir"); yield break; }

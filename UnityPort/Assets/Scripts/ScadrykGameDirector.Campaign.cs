@@ -464,6 +464,13 @@ public sealed partial class ScadrykGameDirector
         transitioning = false;
         if (roomIndex == RoomsPerPhase - 1) ShowStatus(GuardianIntroductions[phaseIndex], 8f);
         else ShowStatus("Você chegou a: " + PhaseNames[phaseIndex] + ".", 3f);
+        if (pauseAfterPortal)
+        {
+            pauseAfterPortal = false;
+            isPaused = true;
+            overlaySelection = 0;
+            ApplyPauseTimeScale();
+        }
     }
 
     private IEnumerator TransitionToVictory()
@@ -508,6 +515,7 @@ public sealed partial class ScadrykGameDirector
         yield return FadeScreen(1f, 0.45f);
         RecordRoomSession();
         transitioning = false;
+        pauseAfterPortal = false;
         transitionFade = 0f;
         victory = true;
         victoryOptionalSealCount = revealedSecrets;

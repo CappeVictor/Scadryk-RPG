@@ -48,6 +48,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
     private int phaseIndex, roomIndex, enemiesRemaining;
     private static bool smokeRun;
     private bool isPaused, victory, transitioning, showTitle = true, showOptions, confirmNewJourney, showOpeningStory, showWorldMap, showMemoryJournal;
+    private bool pauseAfterPortal;
     private string sessionId;
     private int rebindingAction = -1;
     private int gamepadRebindAction = -1;
@@ -316,12 +317,20 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
     private void OnApplicationFocus(bool hasFocus)
     {
         if (!hasFocus) ScadrykSettings.FlushPendingSave();
+        if (!hasFocus && !smokeRun && QueuePauseAfterPortal()) return;
         if (ShouldSaveCheckpointOnFocusLoss(hasFocus, player != null, victory, showTitle, isPaused, showOptions,
             showOpeningStory, transitioning, smokeRun))
             SaveProgress(phaseIndex, roomIndex);
         if (smokeRun || showOpeningStory || showWorldMap || memoryModal || !FocusLossRequiresPause(hasFocus, showTitle, isPaused, showOptions, victory, transitioning)) return;
         isPaused = true;
         ApplyPauseTimeScale();
+    }
+
+    private bool QueuePauseAfterPortal()
+    {
+        if (!transitioning || player == null) return false;
+        pauseAfterPortal = true;
+        return true;
     }
 
     internal static bool FocusLossRequiresPause(bool hasFocus, bool title, bool paused, bool options, bool won, bool portalTransition) =>
