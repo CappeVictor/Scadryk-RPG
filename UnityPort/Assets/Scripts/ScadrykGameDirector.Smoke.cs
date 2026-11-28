@@ -1026,6 +1026,18 @@ public sealed partial class ScadrykGameDirector
         ScadrykSettings.ReduceShake = previousReduceShake;
         if (!shakeStopped) { SmokeFail("Reduzir tremor não interrompeu a sacudida já ativa"); yield break; }
         Debug.Log("SCADRYK_SMOKE: redução de tremor interrompe sacudida ativa");
+        var snapTarget = new GameObject("Smoke camera destination");
+        snapTarget.transform.position = new Vector3(137f, -29f, 0f);
+        ScadrykSettings.ReduceShake = false;
+        follow.Shake(0.1f, 5f);
+        follow.transform.position = Vector3.zero;
+        follow.SetTarget(snapTarget.transform);
+        bool cameraSnapped = Vector3.Distance(follow.transform.position, new Vector3(137f, -29f, -10f)) < 0.001f && !follow.IsShaking;
+        follow.SetTarget(player.transform);
+        Destroy(snapTarget);
+        ScadrykSettings.ReduceShake = previousReduceShake;
+        if (!cameraSnapped) { SmokeFail("A câmera não recentralizou nem limpou o tremor ao trocar de sala/mapa"); yield break; }
+        Debug.Log("SCADRYK_SMOKE: troca de mapa recentraliza a câmera e zera a velocidade residual");
         if (titleBackdropTexture == null) { SmokeFail("A arte de abertura ScadrykTitleBackdrop não foi carregada"); yield break; }
         Debug.Log("SCADRYK_SMOKE: arte original da tela inicial carregada");
         bool worldArtLoaded = HasAllSprites(environmentSprites, 16) && nimaMemoryPortraitSprite != null && HasAllSprites(phaseGroundSprites, 3) &&

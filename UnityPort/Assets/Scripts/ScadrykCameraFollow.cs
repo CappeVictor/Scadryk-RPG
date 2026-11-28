@@ -7,7 +7,17 @@ public sealed class ScadrykCameraFollow : MonoBehaviour
     private Vector3 velocity;
     private float shakeUntil, shakeStrength;
     internal bool IsShaking => shakeStrength > 0f && Time.time < shakeUntil;
-    public void SetTarget(Transform value) => target = value;
+    public void SetTarget(Transform value)
+    {
+        target = value;
+        velocity = Vector3.zero;
+        shakeUntil = 0f;
+        shakeStrength = 0f;
+        if (target == null) return;
+        Vector3 position = target.position;
+        position.z = -10f;
+        transform.position = position;
+    }
     public void Shake(float strength, float duration)
     {
         if (ScadrykSettings.ReduceShake) return;
