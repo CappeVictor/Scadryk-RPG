@@ -31,7 +31,7 @@ O painel do mapa agora desenha o desvio norte/sul como um ramal na sala central,
 
 Os sinais que abrem passagens agora usam marcos do próprio lugar: a pedra rúnica do Vau, a poça de salmoura da chegada à Bacia, os cristais de ressonância e o santuário do sino na chegada à Costa. Na Fileira das Bóias, o farol tem forma de boia e o segundo alvo usa a arte do sino do recife, mostrando visualmente a ordem da sequência. Essa revisão foi compilada e empacotada; a identificação visual ainda precisa ser observada jogando.
 
-O Pulso circular usa um buffer de entrada de 0,18 s, permitindo que um toque feito pouco antes do fim da recarga seja executado quando ela termina. A entrada pendente é descartada ao pausar ou sair da sala, para não disparar uma ação antiga depois.
+O Pulso circular usa um buffer de entrada de 0,18 s, permitindo que um toque feito pouco antes do fim da recarga seja executado quando ela termina. Corte, Pulso e poderes compartilham a janela de preparação e recuperação: um novo ataque só começa após o anterior. Comandos perto do fim da recuperação aguardam dentro do buffer normal. A esquiva continua disponível durante um ataque, e um novo ataque aguarda o fim do impulso. Pausar ou sair da sala descarta comandos pendentes.
 
 O encerramento reconhece as memórias opcionais que Nara libertou: o texto varia se ela terminou sem selos, com um ou dois, ou com os três. A contagem é lida dos marcos persistidos antes da limpeza do save de campanha, então selos encontrados antes de fechar o jogo também contam. O texto retoma a intenção do Arauto de proteger os vivos e a consequência de prender os mortos.
 

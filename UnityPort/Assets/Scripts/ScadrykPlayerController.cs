@@ -34,6 +34,8 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     private float health = 120f;
     private float maxHealth = 120f;
     private float aimLockedUntil;
+    private Coroutine offensiveWindup;
+    private float offensiveRecoveryUntil;
     private int lastBasicAttackStep = -1;
     private float basicAttackComboUntil;
     private bool isDying;
@@ -352,6 +354,15 @@ public sealed class ScadrykPlayerController : MonoBehaviour
 
     internal static bool InputBufferCanStart(float now, float bufferedUntil, float cooldownEndsAt) =>
         bufferedUntil > now && now >= cooldownEndsAt;
+    internal static bool OffensiveBufferCanStart(float now, float bufferedUntil, float cooldownEndsAt,
+        bool windingUp, float recoveryEndsAt, float dashEndsAt) =>
+        !windingUp && now >= recoveryEndsAt && now >= dashEndsAt &&
+        InputBufferCanStart(now, bufferedUntil, cooldownEndsAt);
+
+    private bool CanStartOffense(float bufferedUntil, float cooldownEndsAt) =>
+        OffensiveBufferCanStart(Time.time, bufferedUntil, cooldownEndsAt, offensiveWindup != null,
+            offensiveRecoveryUntil, dashEndsAt);
+
     internal static bool CanUpdateAim(float now, float lockUntil) => now >= lockUntil;
     internal static bool DashBufferCanStart(float now, float bufferedUntil, float cooldownEndsAt) =>
         InputBufferCanStart(now, bufferedUntil, cooldownEndsAt);
@@ -378,7 +389,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
 
     private void TryStartBufferedAttack()
     {
-        if (!InputBufferCanStart(Time.time, attackBufferedUntil, nextAttackAt))
+        if (!CanStartOffense(attackBufferedUntil, nextAttackAt))
         {
             if (Time.time >= attackBufferedUntil) attackBufferedUntil = 0f;
             return;
@@ -395,7 +406,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         aimLockedUntil = Time.time + windupForStep + 0.04f;
         ScadrykAudio.Play(ScadrykCue.Sword);
         if (animator != null) animator.PlayAttack(direction, comboStep == BasicAttackComboLength - 1);
-        StartCoroutine(ResolveBasicAttack(direction, comboStep, attackDamageForStep, attackRangeForStep, windupForStep));
+        offensiveWindup = StartCoroutine(ResolveBasicAttack(direction, comboStep, attackDamageForStep, attackRangeForStep, windupForStep));
     }
 
     internal static int NextBasicAttackStep(int previousStep, bool comboActive)
@@ -422,7 +433,9 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     private IEnumerator ResolveBasicAttack(Vector2 direction, int comboStep, float damage, float range, float windup)
     {
         yield return new WaitForSeconds(windup);
+        offensiveWindup = null;
         if (isDying || (director != null && director.IsPaused)) yield break;
+        offensiveRecoveryUntil = nextAttackAt;
         ScadrykEffects.Slash(transform.position, direction, range, comboStep == BasicAttackComboLength - 1);
         Vector2 footprint = ScadrykEffects.PlayerSlashFootprint(range);
         int hitCount = CollectAttackHits(transform.position, footprint.x + footprint.y);
@@ -455,7 +468,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
 
     private void TryStartBufferedShockwave()
     {
-        if (!InputBufferCanStart(Time.time, pulseBufferedUntil, nextShockwaveAt))
+        if (!CanStartOffense(pulseBufferedUntil, nextShockwaveAt))
         {
             if (Time.time >= pulseBufferedUntil) pulseBufferedUntil = 0f;
             return;
@@ -465,13 +478,15 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         Vector2 direction = facing;
         aimLockedUntil = Time.time + ShockwaveWindup + 0.04f;
         if (animator != null) animator.PlayWindup(direction, ShockwaveWindup);
-        StartCoroutine(ResolveShockwave(direction));
+        offensiveWindup = StartCoroutine(ResolveShockwave(direction));
     }
 
     private IEnumerator ResolveShockwave(Vector2 direction)
     {
         yield return new WaitForSeconds(ShockwaveWindup);
+        offensiveWindup = null;
         if (isDying || (director != null && director.IsPaused)) yield break;
+        offensiveRecoveryUntil = Time.time + ShockwaveRecovery;
         if (director != null) director.TryPulseAnchor(transform.position);
         ScadrykAudio.Play(ScadrykCue.Pulse);
         if (animator != null) animator.PlayAbilityImpact(direction, ShockwaveRecovery);
@@ -499,7 +514,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     private void TryStartBufferedAbility(int index)
     {
         if (index < 0 || index >= abilityBufferedUntil.Length) return;
-        if (!InputBufferCanStart(Time.time, abilityBufferedUntil[index], abilityReadyAt[index]))
+        if (!CanStartOffense(abilityBufferedUntil[index], abilityReadyAt[index]))
         {
             if (Time.time >= abilityBufferedUntil[index]) abilityBufferedUntil[index] = 0f;
             return;
@@ -529,13 +544,15 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         Vector2 direction = facing;
         aimLockedUntil = Time.time + AbilityWindupFor(index) + 0.04f;
         if (animator != null) animator.PlayWindup(direction, AbilityWindupFor(index));
-        StartCoroutine(ResolveAbility(index, direction, radius, damage));
+        offensiveWindup = StartCoroutine(ResolveAbility(index, direction, radius, damage));
     }
 
     private IEnumerator ResolveAbility(int index, Vector2 direction, float radius, float damage)
     {
         yield return new WaitForSeconds(AbilityWindupFor(index));
+        offensiveWindup = null;
         if (isDying || (director != null && director.IsPaused)) yield break;
+        offensiveRecoveryUntil = Time.time + AbilityRecoveryFor(index);
         Vector2 origin = transform.position;
         if (director != null) director.TryRevealSecret(index, origin, direction);
         if (index == 0) ScadrykEffects.AbilityCrescent(origin, direction);
@@ -675,6 +692,9 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     }
     public void ResetForRoom(Vector2 position)
     {
+        if (offensiveWindup != null) StopCoroutine(offensiveWindup);
+        offensiveWindup = null;
+        offensiveRecoveryUntil = dashEndsAt = 0f;
         health = maxHealth;
         rootedUntil = 0f;
         saltCrustUntil = impactKnockbackUntil = 0f;
