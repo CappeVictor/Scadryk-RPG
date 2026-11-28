@@ -141,6 +141,7 @@ public sealed partial class ScadrykGameDirector
         sessionInputMode = "unknown";
         roomSessionRecorded = false;
         System.Array.Clear(roomPowerUses, 0, roomPowerUses.Length);
+        System.Array.Clear(roomPowerAvailableSeconds, 0, roomPowerAvailableSeconds.Length);
         coastalCurrentEntries = 0;
         coastalCurrentSeconds = 0f;
         roomSecretsRevealed = 0;

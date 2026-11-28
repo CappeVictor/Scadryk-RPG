@@ -1093,6 +1093,9 @@ public sealed partial class ScadrykGameDirector
         RecordPowerUse(0);
         RecordPowerUse(1);
         RecordPowerUse(2);
+        roomPowerAvailableSeconds[0] = 10.25f;
+        roomPowerAvailableSeconds[1] = 5.5f;
+        roomPowerAvailableSeconds[2] = 1.75f;
         RecordPowerUse(-1);
         RecordPowerUse(roomPowerUses.Length);
         int recordedUnclearAttackMarks = RecordUnclearAttackMark();
@@ -1118,7 +1121,10 @@ public sealed partial class ScadrykGameDirector
         coastalCurrentEntries = AddCoastalCurrentEntry(AddCoastalCurrentEntry(0, 2, 1), 2, 1);
         coastalCurrentSeconds = AddCoastalCurrentExposure(AddCoastalCurrentExposure(0f, 2, 1, 2.1f), 2, 1, 2.5f);
         if (coastalCurrentEntries != 2 || Mathf.Abs(coastalCurrentSeconds - 4.6f) > 0.001f ||
-            recordedUnclearAttackMarks != 1 || roomPowerUses[0] != 2 || roomPowerUses[1] != 1 || roomPowerUses[2] != 1)
+            recordedUnclearAttackMarks != 1 || roomPowerUses[0] != 2 || roomPowerUses[1] != 1 || roomPowerUses[2] != 1 ||
+            Mathf.Abs(roomPowerAvailableSeconds[0] - 10.25f) > 0.001f ||
+            Mathf.Abs(roomPowerAvailableSeconds[1] - 5.5f) > 0.001f ||
+            Mathf.Abs(roomPowerAvailableSeconds[2] - 1.75f) > 0.001f)
         { SmokeFail("A telemetria não somou uso de poderes, marcas de ataque difícil ou entradas/segundos da corrente"); yield break; }
         if (SecretRevealCountAfterSuccess(0, false) != 1 || SecretRevealCountAfterSuccess(3, false) != 4 ||
             SecretRevealCountAfterSuccess(3, true) != 3)
@@ -1177,6 +1183,9 @@ public sealed partial class ScadrykGameDirector
             (player.Facing - Vector2.right).sqrMagnitude > 0.001f ||
             roomActiveSeconds != 17f || roomDeaths != 1 || unclearAttackMarks != 1 ||
             roomPowerUses[0] != 2 || roomPowerUses[1] != 1 || roomPowerUses[2] != 1 || roomSecretsRevealed != 1 ||
+            Mathf.Abs(roomPowerAvailableSeconds[0] - 10.25f) > 0.001f ||
+            Mathf.Abs(roomPowerAvailableSeconds[1] - 5.5f) > 0.001f ||
+            Mathf.Abs(roomPowerAvailableSeconds[2] - 1.75f) > 0.001f ||
             coastalCurrentEntries != 2 || Mathf.Abs(coastalCurrentSeconds - 4.6f) > 0.001f ||
             Mathf.Abs(shallowWaterSeconds - 2.2f) > 0.001f || Mathf.Abs(saltCrosswindSeconds - 2.8f) > 0.001f ||
             resonanceActivations != 2 || sessionInputMode != "gamepad")
@@ -1191,13 +1200,17 @@ public sealed partial class ScadrykGameDirector
             csvHeaderColumns[12] != "current_entries" ||
             csvHeaderColumns[13] != "current_seconds" || csvHeaderColumns[14] != "input_mode" ||
             csvHeaderColumns[15] != "seals_revealed" || csvHeaderColumns[16] != "shallow_water_seconds" ||
-            csvHeaderColumns[17] != "resonance_activations" || csvHeaderColumns[18] != "salt_crosswind_seconds" || csvRowColumns[14] != "gamepad" ||
-            csvRowColumns[15] != "1" || csvRowColumns[16] != "2" || csvRowColumns[17] != "2" || csvRowColumns[18] != "3")
+            csvHeaderColumns[17] != "resonance_activations" || csvHeaderColumns[18] != "salt_crosswind_seconds" ||
+            csvHeaderColumns[19] != "crescent_available_seconds" || csvHeaderColumns[20] != "salt_available_seconds" ||
+            csvHeaderColumns[21] != "tide_available_seconds" || csvRowColumns[14] != "gamepad" ||
+            csvRowColumns[15] != "1" || csvRowColumns[16] != "2" || csvRowColumns[17] != "2" || csvRowColumns[18] != "3" ||
+            csvRowColumns[19] != "10.25" || csvRowColumns[20] != "5.50" || csvRowColumns[21] != "1.75")
         { SmokeFail("A linha CSV da sessão não corresponde ao cabeçalho ou omite o dispositivo"); yield break; }
-        Debug.Log("SCADRYK_SMOKE: CSV v9 preserva correntes, água, ressonâncias e selos após morte e serializa cabeçalho/valores");
+        Debug.Log("SCADRYK_SMOKE: CSV v10 preserva métricas e disponibilidade de poderes após morte");
         ResetRoomSessionMetrics();
         if (roomActiveSeconds != 0f || roomDeaths != 0 || unclearAttackMarks != 0 || sessionInputMode != "unknown" ||
             roomPowerUses[0] != 0 || roomPowerUses[1] != 0 || roomPowerUses[2] != 0 ||
+            roomPowerAvailableSeconds[0] != 0f || roomPowerAvailableSeconds[1] != 0f || roomPowerAvailableSeconds[2] != 0f ||
             coastalCurrentEntries != 0 || coastalCurrentSeconds != 0f || roomSecretsRevealed != 0 ||
             shallowWaterSeconds != 0f || saltCrosswindSeconds != 0f || resonanceActivations != 0)
         { SmokeFail("O início de uma nova sala manteve métricas da sala anterior"); yield break; }

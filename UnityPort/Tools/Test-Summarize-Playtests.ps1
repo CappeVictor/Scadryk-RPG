@@ -24,18 +24,18 @@ function Invoke-Summary([string]$RatingsFile, [string]$SessionId, [string]$Sessi
 }
 
 try {
-    $sessionHeader = 'session_id,phase,room,seconds,deaths,unclear_attacks,crescent,salt,tide,enemies_left,completed,current_entries,current_seconds,input_mode,seals_revealed,shallow_water_seconds,resonance_activations,salt_crosswind_seconds'
+    $sessionHeader = 'session_id,phase,room,seconds,deaths,unclear_attacks,crescent,salt,tide,enemies_left,completed,current_entries,current_seconds,input_mode,seals_revealed,shallow_water_seconds,resonance_activations,salt_crosswind_seconds,crescent_available_seconds,salt_available_seconds,tide_available_seconds'
     $sessionRows = @(
-        'beginner,1,1,60,0,0,0,0,0,0,true,0,0,keyboard,0,0,0,7',
-        'beginner,2,1,60,0,0,2,0,0,0,true,0,0,keyboard,0,0,0,0',
-        'beginner,3,1,60,0,0,1,2,0,0,true,0,0,keyboard,0,0,0,0',
-        'beginner,3,3,60,0,0,1,2,3,0,true,0,0,keyboard,0,0,0,0',
-        'intermediate1,1,1,60,0,0,0,0,0,0,true,0,0,keyboard,0,0,0,0',
-        'intermediate2,1,2,60,0,0,0,0,0,0,true,0,0,keyboard,0,0,0,4'
+        'beginner,1,1,60,0,0,0,0,0,0,true,0,0,keyboard,0,0,0,7,0,0,0',
+        'beginner,2,1,60,0,0,2,0,0,0,true,0,0,keyboard,0,0,0,0,60,0,0',
+        'beginner,3,1,60,0,0,1,2,0,0,true,0,0,keyboard,0,0,0,0,60,60,0',
+        'beginner,3,3,60,0,0,1,2,3,0,true,0,0,keyboard,0,0,0,0,60,60,30',
+        'intermediate1,1,1,60,0,0,0,0,0,0,true,0,0,keyboard,0,0,0,0,0,0,0',
+        'intermediate2,1,2,60,0,0,0,0,0,0,true,0,0,keyboard,0,0,0,4,0,0,0'
     )
     [IO.File]::WriteAllText((Join-Path $fixtureRoot 'sessions.csv'), ($sessionHeader + "`n" + ($sessionRows -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
     $emptySessionIdPath = Join-Path $fixtureRoot 'empty-session-id.csv'
-    [IO.File]::WriteAllText($emptySessionIdPath, ($sessionHeader + "`n" + ',1,1,60,0,0,0,0,0,0,true,0,0,keyboard,0,0,0,7' + "`n"), [Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText($emptySessionIdPath, ($sessionHeader + "`n" + ',1,1,60,0,0,0,0,0,0,true,0,0,keyboard,0,0,0,7,0,0,0' + "`n"), [Text.UTF8Encoding]::new($false))
 
     $ratingHeader = 'session_id,experience,objectives,optional_secret,attack_readability,controls,power_use,combo_readability,environmental_mechanics,audio_mix,memory_readability,memory_audio,secret_audio,portal_readability,death_fairness,accessibility_options,reduced_flashes,reduced_shake,high_contrast_warnings,text_scaling,visual_warnings_without_audio'
     $ratingRows = @(
@@ -71,12 +71,12 @@ try {
         (($filteredOrphanWarnings -match 'não corresponde a nenhuma sessão').Count -eq 1) -and
         -not $filteredOrphanWarnings.Contains('intermediate1') -and -not $filteredOrphanWarnings.Contains('intermediate2') -and
         $filteredOrphan.Output.Contains('beginner') -and -not $filteredOrphan.Output.Contains('intermediate1')) 'O filtro de sessão não distinguiu fichas órfãs de fichas pertencentes a outras sessões carregadas.'
-    $v9SummaryPath = Join-Path $fixtureRoot 'v9-summary.csv'
-    & $summaryScript -SessionsPath (Join-Path $fixtureRoot 'sessions.csv') -OutputPath $v9SummaryPath | Out-Null
-    $v9Rows = @(Import-Csv -LiteralPath $v9SummaryPath)
-    $beginnerOpeningRow = $v9Rows | Where-Object { $_.session_id -eq 'beginner' -and $_.phase -eq '1' -and $_.room -eq '1' }
-    Assert-Condition ($beginnerOpeningRow.salt_crosswind_seconds -eq '7') 'O resumo v9 perdeu a exposição à corrente de sal.'
-    $beginnerPowerRows = @($v9Rows | Where-Object session_id -eq 'beginner')
+    $v10SummaryPath = Join-Path $fixtureRoot 'v10-summary.csv'
+    & $summaryScript -SessionsPath (Join-Path $fixtureRoot 'sessions.csv') -OutputPath $v10SummaryPath | Out-Null
+    $v10Rows = @(Import-Csv -LiteralPath $v10SummaryPath)
+    $beginnerOpeningRow = $v10Rows | Where-Object { $_.session_id -eq 'beginner' -and $_.phase -eq '1' -and $_.room -eq '1' }
+    Assert-Condition ($beginnerOpeningRow.salt_crosswind_seconds -eq '7') 'O resumo v10 perdeu a exposição à corrente de sal.'
+    $beginnerPowerRows = @($v10Rows | Where-Object session_id -eq 'beginner')
     $lockedCrescentRoom = $beginnerPowerRows | Where-Object { $_.phase -eq '1' -and $_.room -eq '1' }
     $crescentRoom = $beginnerPowerRows | Where-Object { $_.phase -eq '2' -and $_.room -eq '1' }
     $saltRoom = $beginnerPowerRows | Where-Object { $_.phase -eq '3' -and $_.room -eq '1' }
@@ -84,12 +84,22 @@ try {
     Assert-Condition ([string]::IsNullOrWhiteSpace($lockedCrescentRoom.crescent_uses_per_active_minute) -and
         [double]$crescentRoom.crescent_uses_per_active_minute -eq 2 -and
         [double]$saltRoom.salt_uses_per_active_minute -eq 2 -and
-        [double]$tideRoom.tide_uses_per_active_minute -eq 3) 'A frequência por sala incluiu poder bloqueado ou calculou uso/minuto incorretamente.'
+        [double]$tideRoom.tide_uses_per_active_minute -eq 6 -and
+        [double]$tideRoom.tide_available_seconds -eq 30) 'A frequência por sala incluiu poder bloqueado ou usou o tempo anterior ao desbloqueio.'
     $rateSummary = & $summaryScript -SessionsPath (Join-Path $fixtureRoot 'sessions.csv') 2>&1 | Out-String
-    Assert-Condition ($rateSummary.Contains('beginner: Crescente 1.33/min; Estouro 2/min; Rompante 3/min')) 'O resumo por sessão omitiu frequência normalizada pelos minutos disponíveis de cada poder.'
+    Assert-Condition ($rateSummary.Contains('beginner: Crescente 1.33/min; Estouro 2/min; Rompante 6/min')) 'O resumo por sessão omitiu frequência normalizada pelos segundos reais de disponibilidade de cada poder.'
 
-    $legacyHeader = ($sessionHeader -split ',') | Where-Object { $_ -ne 'salt_crosswind_seconds' }
-    $legacyRows = @($sessionRows | ForEach-Object { $_.Substring(0, $_.LastIndexOf(',')) })
+    $v9Header = ($sessionHeader -split ',') | Where-Object { $_ -notin @('crescent_available_seconds', 'salt_available_seconds', 'tide_available_seconds') }
+    $v9Rows = @($sessionRows | ForEach-Object { (($_ -split ',') | Select-Object -First 18) -join ',' })
+    [IO.File]::WriteAllText((Join-Path $fixtureRoot 'v9.csv'), (($v9Header -join ',') + "`n" + ($v9Rows -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
+    $v9SummaryPath = Join-Path $fixtureRoot 'v9-summary.csv'
+    & $summaryScript -SessionsPath (Join-Path $fixtureRoot 'v9.csv') -OutputPath $v9SummaryPath | Out-Null
+    $v9RowsOut = @(Import-Csv -LiteralPath $v9SummaryPath)
+    $v9TideRoom = $v9RowsOut | Where-Object { $_.session_id -eq 'beginner' -and $_.phase -eq '3' -and $_.room -eq '3' }
+    Assert-Condition ([double]$v9TideRoom.tide_uses_per_active_minute -eq 3) 'CSV v9 não preservou a estimativa histórica de disponibilidade por sala.'
+
+    $legacyHeader = $v9Header | Where-Object { $_ -ne 'salt_crosswind_seconds' }
+    $legacyRows = @($v9Rows | ForEach-Object { (($_ -split ',') | Select-Object -First 17) -join ',' })
     [IO.File]::WriteAllText((Join-Path $fixtureRoot 'legacy-v8.csv'), (($legacyHeader -join ',') + "`n" + ($legacyRows -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
     $legacySummaryPath = Join-Path $fixtureRoot 'legacy-summary.csv'
     & $summaryScript -SessionsPath (Join-Path $fixtureRoot 'legacy-v8.csv') -OutputPath $legacySummaryPath | Out-Null
@@ -113,10 +123,10 @@ try {
     catch { $invalidRatingRejected = $_.Exception.Message -match 'precisa ser de 1 a 5' }
     Assert-Condition $invalidRatingRejected 'A nota fora da escala de 1 a 5 não foi rejeitada.'
 
-    Write-Output 'PASS: amostra parcial/vazia, session_id ausente/órfão, filtro por sessão, duplicata e nota inválida.'
+    Write-Output 'PASS: métricas v10 de disponibilidade exata, compatibilidade v9/v8, amostra parcial/vazia, session_id ausente/órfão, filtro por sessão, duplicata e nota inválida.'
 }
 finally {
-    foreach ($name in @('sessions.csv', 'empty-session-id.csv', 'ratings.csv', 'empty-ratings.csv', 'orphan-ratings.csv', 'v9-summary.csv', 'legacy-v8.csv', 'legacy-summary.csv')) {
+    foreach ($name in @('sessions.csv', 'empty-session-id.csv', 'ratings.csv', 'empty-ratings.csv', 'orphan-ratings.csv', 'v10-summary.csv', 'v9.csv', 'v9-summary.csv', 'legacy-v8.csv', 'legacy-summary.csv')) {
         $path = Join-Path $fixtureRoot $name
         if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path }
     }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using UnityEngine;
 
@@ -76,6 +77,10 @@ public sealed partial class ScadrykGameDirector
     internal static string ResolveInputMode(string current, string candidate) =>
         candidate == "keyboard_mouse" || candidate == "gamepad" ? candidate : current;
 
+    internal static string FormatAvailablePowerSeconds(float seconds) =>
+        Mathf.Max(0f, float.IsNaN(seconds) || float.IsInfinity(seconds) ? 0f : seconds)
+            .ToString("0.00", CultureInfo.InvariantCulture);
+
     private string FormatSessionCsvRow(bool completed)
     {
         return sessionId + "," + System.DateTime.UtcNow.ToString("o") + "," + (phaseIndex + 1) + "," + (roomIndex + 1) + "," +
@@ -83,7 +88,8 @@ public sealed partial class ScadrykGameDirector
             roomPowerUses[1] + "," + roomPowerUses[2] + "," + enemiesRemaining + "," + completed.ToString().ToLowerInvariant() + "," +
             coastalCurrentEntries + "," + Mathf.RoundToInt(Mathf.Max(0f, coastalCurrentSeconds)) + "," + sessionInputMode + "," + roomSecretsRevealed + "," +
             Mathf.RoundToInt(Mathf.Max(0f, shallowWaterSeconds)) + "," + resonanceActivations + "," +
-            Mathf.RoundToInt(Mathf.Max(0f, saltCrosswindSeconds)) + "\n";
+            Mathf.RoundToInt(Mathf.Max(0f, saltCrosswindSeconds)) + "," + FormatAvailablePowerSeconds(roomPowerAvailableSeconds[0]) + "," +
+            FormatAvailablePowerSeconds(roomPowerAvailableSeconds[1]) + "," + FormatAvailablePowerSeconds(roomPowerAvailableSeconds[2]) + "\n";
     }
 
     private void RecordRoomSession()
@@ -92,7 +98,7 @@ public sealed partial class ScadrykGameDirector
         roomSessionRecorded = true;
         try
         {
-            string path = Path.Combine(Application.persistentDataPath, "scadryk-sessions-v9.csv");
+            string path = Path.Combine(Application.persistentDataPath, "scadryk-sessions-v10.csv");
             if (!File.Exists(path)) File.WriteAllText(path, SessionCsvHeader);
             bool completed = IsRoomMarkedComplete(clearedRooms, roomIndex);
             File.AppendAllText(path, FormatSessionCsvRow(completed));

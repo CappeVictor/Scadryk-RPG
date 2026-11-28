@@ -14,14 +14,14 @@ $phaseNames = @('Bosque alagado', 'Bacia de sal', 'Costa das badaladas')
 $allowedExperience = @('iniciante', 'intermediária', 'experiente')
 $minimumRatingsPerExperience = 2
 
-function Get-UsesPerActiveMinute([int]$Uses, [int]$Seconds, [bool]$Available = $true) {
+function Get-UsesPerActiveMinute([double]$Uses, [double]$Seconds, [bool]$Available = $true) {
     if (-not $Available) { return $null }
     if ($Seconds -le 0) { return 0 }
     return [math]::Round($Uses * 60.0 / $Seconds, 2)
 }
 
-function Get-UsesPerEligibleMinute($Rows, [string]$UseColumn) {
-    $seconds = ($Rows | Measure-Object seconds -Sum).Sum
+function Get-UsesPerAvailableMinute($Rows, [string]$UseColumn, [string]$SecondsColumn) {
+    $seconds = ($Rows | Measure-Object $SecondsColumn -Sum).Sum
     $uses = ($Rows | Measure-Object $UseColumn -Sum).Sum
     if ($null -eq $seconds -or $seconds -le 0) { return 0 }
     return [math]::Round($uses * 60.0 / $seconds, 2)
@@ -53,6 +53,12 @@ if ($missingSessionColumns.Count -gt 0) {
     throw "CSV de sessões incompatível. Colunas ausentes: $($missingSessionColumns -join ', ')"
 }
 $hasSaltCrosswindMetric = 'salt_crosswind_seconds' -in $sessionColumns
+$powerAvailabilityColumns = @('crescent_available_seconds', 'salt_available_seconds', 'tide_available_seconds')
+$powerAvailabilityColumnsPresent = @($powerAvailabilityColumns | Where-Object { $_ -in $sessionColumns }).Count
+if ($powerAvailabilityColumnsPresent -ne 0 -and $powerAvailabilityColumnsPresent -ne $powerAvailabilityColumns.Count) {
+    throw 'CSV de sessões contém apenas parte das métricas de disponibilidade dos poderes.'
+}
+$hasPowerAvailabilityMetrics = $powerAvailabilityColumnsPresent -eq $powerAvailabilityColumns.Count
 
 if (-not [string]::IsNullOrWhiteSpace($SessionId)) {
     $sessions = @($sessions | Where-Object { $_.session_id -eq $SessionId })
@@ -145,6 +151,12 @@ $details = foreach ($row in $sessions) {
     $crescentUses = [int]$row.crescent
     $saltUses = [int]$row.salt
     $tideUses = [int]$row.tide
+    $crescentAvailable = $phase -ge 2
+    $saltAvailable = $phase -ge 3
+    $tideAvailable = $phase -eq 3 -and $room -eq 3
+    $crescentAvailableSeconds = if ($hasPowerAvailabilityMetrics) { [double]::Parse($row.crescent_available_seconds, [cultureinfo]::InvariantCulture) } elseif ($crescentAvailable) { $activeSeconds } else { 0 }
+    $saltAvailableSeconds = if ($hasPowerAvailabilityMetrics) { [double]::Parse($row.salt_available_seconds, [cultureinfo]::InvariantCulture) } elseif ($saltAvailable) { $activeSeconds } else { 0 }
+    $tideAvailableSeconds = if ($hasPowerAvailabilityMetrics) { [double]::Parse($row.tide_available_seconds, [cultureinfo]::InvariantCulture) } elseif ($tideAvailable) { $activeSeconds } else { 0 }
     [pscustomobject]@{
         session_id = $row.session_id
         phase = $phase
@@ -156,11 +168,14 @@ $details = foreach ($row in $sessions) {
         attack_marks = $roomEvents.Count
         attack_patterns = $patterns -join ' ; '
         crescent = $crescentUses
-        crescent_uses_per_active_minute = Get-UsesPerActiveMinute $crescentUses $activeSeconds ($phase -ge 2)
+        crescent_uses_per_active_minute = Get-UsesPerActiveMinute $crescentUses $crescentAvailableSeconds $crescentAvailable
+        crescent_available_seconds = $crescentAvailableSeconds
         salt = $saltUses
-        salt_uses_per_active_minute = Get-UsesPerActiveMinute $saltUses $activeSeconds ($phase -ge 3)
+        salt_uses_per_active_minute = Get-UsesPerActiveMinute $saltUses $saltAvailableSeconds $saltAvailable
+        salt_available_seconds = $saltAvailableSeconds
         tide = $tideUses
-        tide_uses_per_active_minute = Get-UsesPerActiveMinute $tideUses $activeSeconds ($phase -eq 3 -and $room -eq 3)
+        tide_uses_per_active_minute = Get-UsesPerActiveMinute $tideUses $tideAvailableSeconds $tideAvailable
+        tide_available_seconds = $tideAvailableSeconds
         input_mode = $row.input_mode
         completed = [System.Convert]::ToBoolean($row.completed)
         enemies_left = [int]$row.enemies_left
@@ -175,9 +190,6 @@ $details = foreach ($row in $sessions) {
 
 $sessionSummary = foreach ($group in ($details | Group-Object session_id)) {
     $items = @($group.Group)
-    $crescentEligibleRooms = @($items | Where-Object { $_.phase -ge 2 })
-    $saltEligibleRooms = @($items | Where-Object { $_.phase -ge 3 })
-    $tideEligibleRooms = @($items | Where-Object { $_.phase -eq 3 -and $_.room -eq 3 })
     [pscustomobject]@{
         session_id = $group.Name
         rooms_recorded = $items.Count
@@ -187,11 +199,11 @@ $sessionSummary = foreach ($group in ($details | Group-Object session_id)) {
         unclear_attacks = ($items | Measure-Object unclear_attacks -Sum).Sum
         attack_marks = ($items | Measure-Object attack_marks -Sum).Sum
         crescent = ($items | Measure-Object crescent -Sum).Sum
-        crescent_uses_per_available_minute = Get-UsesPerEligibleMinute $crescentEligibleRooms 'crescent'
+        crescent_uses_per_available_minute = Get-UsesPerAvailableMinute $items 'crescent' 'crescent_available_seconds'
         salt = ($items | Measure-Object salt -Sum).Sum
-        salt_uses_per_available_minute = Get-UsesPerEligibleMinute $saltEligibleRooms 'salt'
+        salt_uses_per_available_minute = Get-UsesPerAvailableMinute $items 'salt' 'salt_available_seconds'
         tide = ($items | Measure-Object tide -Sum).Sum
-        tide_uses_per_available_minute = Get-UsesPerEligibleMinute $tideEligibleRooms 'tide'
+        tide_uses_per_available_minute = Get-UsesPerAvailableMinute $items 'tide' 'tide_available_seconds'
         salt_crosswind_seconds = ($items | Measure-Object salt_crosswind_seconds -Sum).Sum
         input_modes = (@($items.input_mode | Where-Object { $_ } | Select-Object -Unique) -join ', ')
     }

@@ -16,7 +16,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
     private static readonly GUIContent OpeningTitleContent = new GUIContent("OS TRÊS SINOS EMUDECERAM");
     private static readonly GUIContent OpeningMemoryContent = new GUIContent(OpeningMemory);
     private static readonly GUIContent WorldMapTitleContent = new GUIContent("MAPA DA JORNADA");
-    private const string SessionCsvHeader = "session_id,utc,phase,room,seconds,deaths,unclear_attacks,crescent,salt,tide,enemies_left,completed,current_entries,current_seconds,input_mode,seals_revealed,shallow_water_seconds,resonance_activations,salt_crosswind_seconds\n";
+    private const string SessionCsvHeader = "session_id,utc,phase,room,seconds,deaths,unclear_attacks,crescent,salt,tide,enemies_left,completed,current_entries,current_seconds,input_mode,seals_revealed,shallow_water_seconds,resonance_activations,salt_crosswind_seconds,crescent_available_seconds,salt_available_seconds,tide_available_seconds\n";
     private const string AttackClarityCsvHeader = "session_id,utc,phase,room,attack_patterns\n";
     private static readonly char[] CsvSpecialCharacters = { ',', '"', '\r', '\n' };
     private const string StoryJournalKeySuffix = "StoryJournal.v1";
@@ -101,6 +101,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
     private string sessionInputMode = "unknown";
     private bool roomSessionRecorded;
     private readonly int[] roomPowerUses = new int[3];
+    private readonly float[] roomPowerAvailableSeconds = new float[3];
     private int coastalCurrentEntries;
     private int roomSecretsRevealed;
     private int victoryOptionalSealCount;
@@ -193,7 +194,12 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
         if (audio != null) audio.SetCombatIntensity(ScadrykAudio.CombatIntensityFor(activeEnemies.Count,
             phaseGuardian != null || finalBoss != null, IsPaused));
         if (!showTitle && !isPaused && !showOptions && !victory && !transitioning && !showOpeningStory && !showWorldMap)
+        {
             roomActiveSeconds += Time.deltaTime;
+            if (player != null)
+                for (int power = 0; power < roomPowerAvailableSeconds.Length; power++)
+                    if (player.HasAbility(power)) roomPowerAvailableSeconds[power] += Time.deltaTime;
+        }
         if (ShouldAccumulateProgressHint(IsPaused, enemiesRemaining, anchorsActivated, anchorsRequired, statusUntil, Time.time))
             progressHintSeconds += Time.deltaTime;
         else if (enemiesRemaining > 0 || anchorsActivated >= anchorsRequired) progressHintSeconds = 0f;
