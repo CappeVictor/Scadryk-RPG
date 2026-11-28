@@ -64,6 +64,8 @@ Para validar o leitor sem usar dados de participantes, rode `.\UnityPort\Tools\T
 
 ## Perguntas após a sessão
 
+- Algum corte, Pulso ou poder pareceu não responder após outro golpe ou após uma esquiva? Registre qual sequência a pessoa tentou, se ela viu a recuperação e se houve dano recebido nesse intervalo.
+
 Respostas de 1 (discordo) a 5 (concordo), com observações:
 
 - Eu sabia para onde ir na maior parte do tempo: `1  2  3  4  5` — nota: `____________________`
