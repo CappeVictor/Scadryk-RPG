@@ -147,8 +147,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
         ScadrykSettings.ClearReservedBindings();
         ScadrykSettings.ApplyFullscreenPreference();
         ScadrykSettings.ApplyFrameRatePreference();
-        sessionId = System.Guid.NewGuid().ToString("N");
-        Debug.Log("SCADRYK_SESSION: " + sessionId);
+        if (smokeRun) BeginPlaytestSession();
         EnsureSprites();
         environmentSprites = LoadSheetRow("ScadrykEnvironment", 0, true);
         phaseGroundSprites = new[] { LoadSingleSprite("ForestClearing", 80f), LoadSingleSprite("SaltBasin", 80f), LoadSingleSprite("BellCoast", 80f) };
@@ -613,6 +612,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
         if (player != null) player.ResetAbilities();
         if (player != null) player.ResetCombatCooldowns();
         BuildPhase(0, 0, true);
+        BeginPlaytestSession();
         showTitle = false;
         victory = false;
         ApplyPauseTimeScale();
@@ -641,13 +641,19 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
             StartNewGame();
             return;
         }
+        ResumeJourney();
+    }
+
+    private void ResumeJourney()
+    {
         confirmNewJourney = false;
         overlaySelection = 0;
         showTitle = false;
         isPaused = false;
+        ResetRoomSessionMetrics();
+        BeginPlaytestSession();
         RecordCurrentRoomStory();
         StartFinalGuardianInterlude();
-        StartRoomTimer();
         ApplyPauseTimeScale();
     }
 

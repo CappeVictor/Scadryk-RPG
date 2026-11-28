@@ -92,9 +92,15 @@ public sealed partial class ScadrykGameDirector
             FormatAvailablePowerSeconds(roomPowerAvailableSeconds[1]) + "," + FormatAvailablePowerSeconds(roomPowerAvailableSeconds[2]) + "," + roomHitsTaken + "\n";
     }
 
+    private void BeginPlaytestSession()
+    {
+        sessionId = System.Guid.NewGuid().ToString("N");
+        Debug.Log("SCADRYK_SESSION: " + sessionId);
+    }
+
     private void RecordRoomSession()
     {
-        if (smokeRun || showTitle || roomSessionRecorded) return;
+        if (smokeRun || showTitle || roomSessionRecorded || string.IsNullOrEmpty(sessionId)) return;
         roomSessionRecorded = true;
         try
         {

@@ -2154,14 +2154,27 @@ public sealed partial class ScadrykGameDirector
         if (completedColumn < 0 || enemiesColumn < 0 || completedColumn >= victoryColumns.Length || enemiesColumn >= victoryColumns.Length ||
             victoryColumns[completedColumn] != "true" || victoryColumns[enemiesColumn] != "0")
         { SmokeFail("A sessão da vitória não registrou a última sala concluída e o Arauto derrotado"); yield break; }
+        string finishedSessionId = sessionId;
         ReturnToTitle();
         if (!showTitle || victory || showOpeningStory)
         { SmokeFail("Voltar ao título manteve o estado de vitória ou abriu uma cena de história fora de ordem"); yield break; }
         BeginJourney();
         if (showTitle || !showOpeningStory || victory || phaseIndex != 0 || roomIndex != 0 ||
             player.HasAbility(0) || player.HasAbility(1) || player.HasAbility(2) ||
-            player.HasPowerEcho(0) || player.HasPowerEcho(1) || player.HasPowerEcho(2))
-        { SmokeFail("Uma nova jornada após a vitória reteve a sala final, poderes ou melhorias"); yield break; }
+            player.HasPowerEcho(0) || player.HasPowerEcho(1) || player.HasPowerEcho(2) ||
+            sessionId == finishedSessionId || !System.Guid.TryParseExact(sessionId, "N", out _))
+        { SmokeFail("Uma nova jornada após a vitória reteve a sala final, poderes, melhorias ou o ID da sessão"); yield break; }
+        DismissOpeningStory();
+        string previousSessionId = sessionId;
+        roomActiveSeconds = 12f;
+        roomHitsTaken = 3;
+        roomDeaths = 1;
+        roomPowerUses[0] = 2;
+        ReturnToTitle();
+        ResumeJourney();
+        if (sessionId == previousSessionId || roomActiveSeconds != 0f || roomHitsTaken != 0 || roomDeaths != 0 ||
+            roomPowerUses[0] != 0 || roomSessionRecorded || phaseIndex != 0 || roomIndex != 0)
+        { SmokeFail("Continuar pelo título reaproveitou métricas da sessão anterior ou mudou a sala"); yield break; }
         Debug.Log("SCADRYK_SMOKE: SUCCESS nove salas, três poderes, Arauto e vitória");
         Application.Quit(0);
     }
