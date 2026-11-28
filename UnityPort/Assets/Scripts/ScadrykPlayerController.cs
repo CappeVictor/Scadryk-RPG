@@ -6,6 +6,8 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody2D))]
 public sealed class ScadrykPlayerController : MonoBehaviour
 {
+    internal enum OffensiveState { Ready, Windup, Recovery, Dodging }
+
     [Header("Movement")]
     [SerializeField, Min(1f)] private float moveSpeed = 6.2f;
     [SerializeField, Min(1f)] private float acceleration = 42f;
@@ -104,6 +106,8 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         }
     }
     public float DashCooldownLeft => Mathf.Max(0f, nextDashAt - Time.time);
+    internal OffensiveState CurrentOffensiveState =>
+        OffensiveStateAt(Time.time, offensiveWindup != null, offensiveRecoveryUntil, dashEndsAt);
     public float ShockwaveCooldownLeft => Mathf.Max(0f, nextShockwaveAt - Time.time);
     public bool HasAbility(int index) => index >= 0 && index < learnedAbilities.Length && learnedAbilities[index];
     public float AbilityCooldownLeft(int index) => index < 0 || index >= abilityReadyAt.Length ? 0f : Mathf.Max(0f, abilityReadyAt[index] - Time.time);
@@ -356,8 +360,16 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         bufferedUntil > now && now >= cooldownEndsAt;
     internal static bool OffensiveBufferCanStart(float now, float bufferedUntil, float cooldownEndsAt,
         bool windingUp, float recoveryEndsAt, float dashEndsAt) =>
-        !windingUp && now >= recoveryEndsAt && now >= dashEndsAt &&
+        OffensiveStateAt(now, windingUp, recoveryEndsAt, dashEndsAt) == OffensiveState.Ready &&
         InputBufferCanStart(now, bufferedUntil, cooldownEndsAt);
+
+    internal static OffensiveState OffensiveStateAt(float now, bool windingUp, float recoveryEndsAt, float dashEndsAt)
+    {
+        if (windingUp) return OffensiveState.Windup;
+        if (now < dashEndsAt) return OffensiveState.Dodging;
+        if (now < recoveryEndsAt) return OffensiveState.Recovery;
+        return OffensiveState.Ready;
+    }
 
     private bool CanStartOffense(float bufferedUntil, float cooldownEndsAt) =>
         OffensiveBufferCanStart(Time.time, bufferedUntil, cooldownEndsAt, offensiveWindup != null,

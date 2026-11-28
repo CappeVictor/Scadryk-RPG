@@ -1449,6 +1449,12 @@ public sealed partial class ScadrykGameDirector
         bool changedBossStageRefresh = RefreshFinalBossStageContent(cachedBossStageContent, ref cachedBossStage, 2);
         string singleExposureCaption = ExposureCaption(1);
         string groupExposureCaption = ExposureCaption(3);
+        if (HudOffensiveLabel(ScadrykPlayerController.OffensiveStateAt(2f, true, 0f, 0f)) != "Ataque: preparando" ||
+            HudOffensiveLabel(ScadrykPlayerController.OffensiveStateAt(2f, false, 2.1f, 0f)) != "Ataque: recuperando" ||
+            HudOffensiveLabel(ScadrykPlayerController.OffensiveStateAt(2f, false, 2.1f, 2.05f)) != "Ataque: após a esquiva" ||
+            HudOffensiveLabel(ScadrykPlayerController.OffensiveStateAt(2.1f, false, 2.1f, 2.05f)) != "Ataque: pronto" ||
+            compactThreatCaption.yMin < HudObjectiveTop(1.5f))
+        { SmokeFail("O HUD de ataque divergiu do estado de combate ou ficou sob o aviso de ameaça"); yield break; }
         if (HudHealthLabel(68.2f, 100f) != "VIDA 69/100" ||
             HudHealthLabel(0f, 100f) != "VIDA 0/100" ||
             HudHealthLabel(140f, 100f) != "VIDA 100/100" ||

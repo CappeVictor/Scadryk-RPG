@@ -459,8 +459,7 @@ public sealed partial class ScadrykGameDirector
         // On very short windows, preserve an always-visible warning by using
         // the objective block only for the brief windup; never cover health,
         // ability cooldowns, the minimap, or the bottom control hint.
-        float extra = scale - 1f;
-        float objectiveY = 164f + extra * 64f;
+        float objectiveY = HudObjectiveTop(scale);
         float objectiveBottom = hud.yMax - 10f;
         float objectiveHeight = Mathf.Max(0f, objectiveBottom - objectiveY);
         float objectiveX = Mathf.Min(28f, hud.xMax);
@@ -748,6 +747,10 @@ public sealed partial class ScadrykGameDirector
             cachedHudEnemyPulse = pulseCooldown;
         }
         GUI.Label(new Rect(28, 98f + extra * 23f, textWidth, 19f + extra * 10f), hudEnemyContent, smallStyle);
+        var offense = player != null ? player.CurrentOffensiveState : ScadrykPlayerController.OffensiveState.Ready;
+        float offenseRowHeight = HudOffenseRowHeight(ScadrykSettings.TextScale);
+        GUI.color = offense == ScadrykPlayerController.OffensiveState.Ready ? Color.white : new Color(1f, 0.88f, 0.60f);
+        GUI.Label(new Rect(28f, 117f + extra * 37f, textWidth, offenseRowHeight), HudOffensiveLabel(offense), smallStyle);
         for (int i = 0; i < 3; i++)
         {
             bool learned = player != null && player.HasAbility(i);
@@ -767,13 +770,21 @@ public sealed partial class ScadrykGameDirector
                 hudAbilityContentsNeedRefresh[i] = false;
             }
             GUI.color = learned ? new Color(0.72f, 0.9f, 0.79f) : new Color(0.48f, 0.53f, 0.51f);
-            GUI.Label(new Rect(28, 116f + extra * 37f + i * (15f + extra * 9f), textWidth, 16f + extra * 9f), hudAbilityContents[i], smallStyle);
+            GUI.Label(new Rect(28, 116f + extra * 37f + offenseRowHeight + i * (15f + extra * 9f), textWidth, 16f + extra * 9f), hudAbilityContents[i], smallStyle);
         }
         GUI.color = Color.white;
-        float objectiveY = 164f + extra * 64f;
+        float objectiveY = HudObjectiveTop(ScadrykSettings.TextScale);
         float objectiveHeight = Mathf.Max(0f, panel.yMax - objectiveY - 10f);
         GUI.Label(new Rect(28, objectiveY, textWidth, objectiveHeight), hudObjectiveContent, hudObjectiveStyle);
     }
+
+    internal static string HudOffensiveLabel(ScadrykPlayerController.OffensiveState offense) => offense switch
+    {
+        ScadrykPlayerController.OffensiveState.Windup => "Ataque: preparando",
+        ScadrykPlayerController.OffensiveState.Recovery => "Ataque: recuperando",
+        ScadrykPlayerController.OffensiveState.Dodging => "Ataque: após a esquiva",
+        _ => "Ataque: pronto"
+    };
 
     private void DrawWitnessPrompt()
     {
@@ -1021,8 +1032,12 @@ public sealed partial class ScadrykGameDirector
         float extra = Mathf.Clamp(textScale, 1f, 1.5f) - 1f;
         float preferredWidth = 325f + extra * 130f;
         float width = Mathf.Min(preferredWidth, Mathf.Max(0f, screenWidth - 28f));
-        return new Rect(14f, 14f, width, 190f + extra * 86f);
+        return new Rect(14f, 14f, width, 190f + extra * 86f + HudOffenseRowHeight(textScale));
     }
+
+    private static float HudOffenseRowHeight(float scale) => 17f * Mathf.Clamp(scale, 1f, 1.5f);
+    private static float HudObjectiveTop(float scale) =>
+        164f + (Mathf.Clamp(scale, 1f, 1.5f) - 1f) * 64f + HudOffenseRowHeight(scale);
 
     private static bool MiniMapPanelFits(Rect panel, Rect hud, float screenWidth, float screenHeight) =>
         panel.width > 0f && panel.height > 0f && panel.xMin >= 8f && panel.yMin >= 8f &&
