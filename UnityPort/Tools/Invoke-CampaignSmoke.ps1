@@ -2,7 +2,9 @@ param(
     [Parameter(Mandatory)]
     [string]$BuildDirectory,
     [Parameter(Mandatory)]
-    [string]$LogPath
+    [string]$LogPath,
+    [ValidatePattern('^[a-f0-9]{12}$')]
+    [string]$ExpectedCommit
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,6 +18,9 @@ foreach ($file in @($player, $manifest)) {
 $buildInfo = Get-Content -LiteralPath $manifest
 if (-not ($buildInfo -match '^Commit: [0-9a-f]{12}$')) {
     throw "A build de teste não identifica um commit: $manifest"
+}
+if ($ExpectedCommit -and $buildInfo -cnotcontains "Commit: $ExpectedCommit") {
+    throw "A build de teste não corresponde ao commit esperado: $ExpectedCommit"
 }
 $buildInfo | Write-Host
 
