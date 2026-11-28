@@ -162,6 +162,8 @@ Em janelas estreitas, uma faixa compacta explica movimento, mira, ataque, esquiv
 
 ### Tela, áudio e acessibilidade
 
+Em estéreo, o aviso de ataque pende para o lado do inimigo em relação a Nara, mesmo se ele estiver fora da tela. Inimigos alinhados com Nara soam no centro. O aviso mantém o mesmo motivo nos dois canais, e o texto de ameaça com seta continua disponível sem áudio.
+
 - **FPS:** **Auto FPS** sincroniza com a atualização do monitor; **30 FPS** e **60 FPS** aplicam limites fixos imediatamente e ficam salvos. Esses limites desligam VSync e podem causar tearing. Limitar FPS pode reduzir trabalho da GPU/CPU em alguns computadores, mas não garante maior duração da bateria; consumo e fluidez ainda precisam de medição em equipamentos diferentes.
 - **Tela:** alterne entre tela cheia e janela. A janela é dimensionada para até 90% do monitor, com limite de 1280×720 e proporção mantida.
 - **Acessibilidade:** escala do texto de 100% a 150%, redução de flashes e tremor, alto contraste e a opção **Avisos: +0,25 s para reagir**, que estende a preparação de todos os ataques inimigos e espaça proporcionalmente os primeiros golpes. Reduzir tremor interrompe também a sacudida que já estiver ocorrendo. Sinais de dano iminente continuam visíveis sem áudio.

@@ -64,6 +64,8 @@ Para validar o leitor sem usar dados de participantes, rode `.\UnityPort\Tools\T
 
 ## Perguntas após a sessão
 
+- Com fones ou caixas estéreo, a pessoa reconheceu de que lado veio um aviso sem olhar para o inimigo? Registre o bioma e o golpe. Repita com o volume de efeitos zerado em uma pausa segura e observe se a seta e o aviso visual dão informação suficiente.
+
 - Algum corte, Pulso ou poder pareceu não responder após outro golpe ou após uma esquiva? Registre qual sequência a pessoa tentou, se ela viu a recuperação e se houve dano recebido nesse intervalo.
 
 Respostas de 1 (discordo) a 5 (concordo), com observações:

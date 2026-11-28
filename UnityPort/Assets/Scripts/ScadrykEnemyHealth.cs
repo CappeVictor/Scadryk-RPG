@@ -554,7 +554,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
             BeginFinalBossAttack();
             return;
         }
-        ScadrykAudio.Play(WarningCueFor(biomeIndex, IsBoss, false, combatRole));
+        ScadrykAudio.PlayWarningFrom(WarningCueFor(biomeIndex, IsBoss, false, combatRole), transform.position.x, attackTarget.x);
         lastAttackStartedAt = Time.time;
         lastAttackReadabilityLabel = AttackReadabilityLabel(biomeIndex, IsBoss, false, combatRole, queuedFinalPattern, queuedFinalStage);
         float windup = AttackWindupDuration(IsBoss, biomeIndex, combatRole);
@@ -607,7 +607,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         queuedFinalPattern = SelectFinalBossPattern(stage, finalAttackIndex, previousFinalPattern);
         previousFinalPattern = queuedFinalPattern;
         lastAttackReadabilityLabel = AttackReadabilityLabel(biomeIndex, IsBoss, true, combatRole, queuedFinalPattern, queuedFinalStage);
-        ScadrykAudio.Play(FinalBossPatternWarningCue(queuedFinalPattern));
+        ScadrykAudio.PlayWarningFrom(FinalBossPatternWarningCue(queuedFinalPattern), transform.position.x, attackTarget.x);
         lastAttackStartedAt = Time.time;
         float windup = FinalBossWindupDuration(stage);
         if (animator != null) animator.PlayWindup(AnnouncedAttackDirection(transform.position, attackTarget), windup);

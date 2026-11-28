@@ -732,6 +732,9 @@ public sealed partial class ScadrykGameDirector
             Mathf.Abs(ScadrykAudio.BlendWarningMusicEnvelope(0.62f, false, 0.12f) - 0.87f) > 0.001f ||
             Mathf.Abs(ScadrykAudio.BlendWarningMusicEnvelope(0.62f, false, 0.48f) - 1f) > 0.001f ||
             Mathf.Abs(ScadrykAudio.WarningCueVolumeScale(0) - 0.8f) > 0.001f ||
+            ScadrykAudio.WarningStereoPan(-4f) >= 0f || ScadrykAudio.WarningStereoPan(4f) <= 0f ||
+            Mathf.Abs(ScadrykAudio.WarningStereoPan(-4f) + ScadrykAudio.WarningStereoPan(4f)) > 0.001f ||
+            ScadrykAudio.WarningStereoPan(-1f) != 0f || ScadrykAudio.WarningStereoPan(1f) != 0f ||
             ScadrykAudio.WarningCueVolumeScale(1) >= ScadrykAudio.WarningCueVolumeScale(0) ||
             ScadrykAudio.WarningCueVolumeScale(4) <= 0f ||
             ScadrykAudio.MaxConcurrentWarningCues != 4 ||
