@@ -1134,7 +1134,10 @@ public sealed partial class ScadrykGameDirector
         { SmokeFail("O CSV de sessão perdeu duração, morte, marca de clareza, usos dos três poderes ou métricas ambientais"); yield break; }
         var deathSourceField = typeof(ScadrykPlayerController).GetField("lastDamageSource",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        if (deathSourceField == null || DeathRestartMessage(null) != "Você caiu. Vida restaurada; poderes e memórias preservados." ||
+        if (deathSourceField == null || ScadrykPlayerController.NormalizeDamageSourceLabel(null) != null ||
+            ScadrykPlayerController.NormalizeDamageSourceLabel("   ") != null ||
+            ScadrykPlayerController.NormalizeDamageSourceLabel("  Ataque anunciado  ") != "Ataque anunciado" ||
+            DeathRestartMessage(null) != "Você caiu. Vida restaurada; poderes e memórias preservados." ||
             DeathRestartMessage("  Raiz-Mor — avanço de raízes  ") != "Você caiu para Raiz-Mor — avanço de raízes. Vida restaurada; poderes e memórias preservados.")
         { SmokeFail("A mensagem de retorno não identifica o golpe fatal nem mantém o fallback genérico"); yield break; }
         const string smokeDeathSource = "Arauto fase 2 — onda de vazio · centro seguro";

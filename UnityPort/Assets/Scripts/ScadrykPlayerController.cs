@@ -577,11 +577,14 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     internal static bool AbilityPathIsBlocked(int index, Vector2 origin, Vector2 target) =>
         (index == 0 || index == 2) && ScadrykCombatRules.WorldBlocks(origin, target);
 
+    internal static string NormalizeDamageSourceLabel(string sourceLabel) =>
+        string.IsNullOrWhiteSpace(sourceLabel) ? null : sourceLabel.Trim();
+
     public bool TakeDamage(float amount, string sourceLabel = null)
     {
         if (!ScadrykCombatRules.IsValidDamageAmount(amount) || isDying || Time.time < invulnerableUntil ||
             (director != null && director.IsPaused)) return false;
-        lastDamageSource = string.IsNullOrWhiteSpace(sourceLabel) ? null : sourceLabel.Trim();
+        lastDamageSource = NormalizeDamageSourceLabel(sourceLabel);
         health -= amount;
         ScadrykAudio.Play(ScadrykCue.Hurt);
         invulnerableUntil = Time.time + 0.62f;
