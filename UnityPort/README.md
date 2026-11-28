@@ -123,6 +123,8 @@ Para importar e compilar os scripts sem gerar ou abrir o jogo, execute no PowerS
 
 ### Teste de campanha em outro computador Windows
 
+Para compartilhar as duas builds, rode `.\UnityPort\Tools\Package-WindowsPlaytest.ps1` na raiz do repositório. O comando exige que `Build` e `BuildSmoke` tenham manifestos limpos da mesma revisão. Ele gera dois ZIPs em `artifacts/Scadryk` e verifica cada arquivo após compactar. Entregue **Scadryk-Windows** a quem vai jogar e **Scadryk-QA-Windows** a quem vai executar o teste automatizado. Cada pacote tem um guia próprio.
+
 No computador com o Unity Editor licenciado, gere o executável de QA com `.\UnityPort\Tools\build-windows.ps1 -CampaignSmoke` a partir da raiz do repositório. Esse comando só compila. Copie a pasta completa `UnityPort/BuildSmoke` e o script `UnityPort/Tools/Invoke-CampaignSmoke.ps1` para o computador Windows de teste. Ele precisa conseguir executar o jogo, mas não precisa do Editor.
 
 Com o script ao lado da pasta copiada, use `.\Invoke-CampaignSmoke.ps1 -BuildDirectory .\BuildSmoke -LogPath .\ScadrykCampaignSmoke.log`. Use um nome de log novo a cada execução. O script imprime a identificação do commit, dá até 10 minutos para a campanha e só aprova se o jogo sair com código zero e registrar a vitória no log. Guarde o manifesto e o log juntos para identificar qual revisão foi executada.
