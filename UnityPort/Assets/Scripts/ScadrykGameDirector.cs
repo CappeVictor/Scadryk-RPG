@@ -8,7 +8,6 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
 {
     private const int RoomsPerPhase = 3;
     private ScadrykAudio audio;
-    internal const float FinalSealPreparationWindowSeconds = 12f;
     internal const float NimaDepartureDuration = 0.64f;
     private const float RoomSpacing = 23f;
     private const float RoomHalfHeight = 8.5f;
@@ -75,7 +74,8 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
     private bool nimaFarewellCompleted;
 #endif
     private bool resumeFinalGuardianInterlude;
-    private Coroutine finalBossSpawnRoutine;
+    private Coroutine heraldBellRoutine;
+    private GameObject heraldBell;
     private bool smokeRestoreFinalGuardianForRestart;
     private ScadrykEnemyHealth finalBoss;
     private ScadrykEnemyHealth phaseGuardian;
@@ -372,7 +372,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
         ? compact ? "A / " + interactBinding + " / B" : "A / " + interactBinding + " / B para continuar"
         : compact ? interactBinding + " / Enter / Esc" : interactBinding + " / Enter / Espaço / Esc para continuar";
     internal static string FinalGuardianInterludeHint(string powerBinding) =>
-        "Rompante da Maré (" + powerBinding + ") foi aprendido. Um selo opcional espera a nordeste; liberte-o antes que o Arauto desperte.";
+        "Rompante da Maré (" + powerBinding + ") foi aprendido. Um selo opcional espera a nordeste. Toque o sino no centro quando estiver pronto.";
 
     internal static int MovePauseGridSelection(int selection, int horizontalDirection, int verticalDirection)
     {

@@ -70,12 +70,13 @@ public sealed partial class ScadrykGameDirector
     {
         restoreOpenExit &= SupportsSavedRoomExit(newPhase, newRoom);
         if (newGame) firstRoomLandedCut = firstRoomDodged = false;
-        if (finalBossSpawnRoutine != null)
+        if (heraldBellRoutine != null)
         {
-            StopCoroutine(finalBossSpawnRoutine);
-            finalBossSpawnRoutine = null;
+            StopCoroutine(heraldBellRoutine);
+            heraldBellRoutine = null;
         }
         finalBoss = null;
+        heraldBell = null;
         resumeFinalGuardianInterlude = false;
         phaseGuardian = null;
         nextEnemyAttackSlotAt = 0f;
@@ -219,6 +220,7 @@ public sealed partial class ScadrykGameDirector
     private string ActiveObjectiveText(int lesson)
     {
         if (lesson != 0) return FirstRoomCombatInstruction(lesson, InputBinding(0), InputBinding(1));
+        if (heraldBell != null) return "Toque o sino para despertar o Arauto (" + InputBinding(6) + ")";
         if (phaseGuardian != null && enemiesRemaining > 0) return GuardianCombatObjective(phaseIndex);
         if (roomExit != null && !RoomExitIsReady) return "Aproxime-se enquanto o portal se abre.";
         return ObjectiveText(phaseIndex, roomIndex, enemiesRemaining, anchorsActivated, anchorsRequired,
@@ -298,7 +300,7 @@ public sealed partial class ScadrykGameDirector
                 enemiesRemaining = 1;
                 ShowStatus(acquiredPower != null ? FinalGuardianInterludeHint(InputBinding(5)) :
                     "Nara escuta a última lembrança antes que algo desperte além dos sinos.", 7f);
-                QueueFinalBossSpawnAfterMemory();
+                QueueHeraldBellAfterMemory();
                 return;
             }
             statusMessage = anchorsActivated >= anchorsRequired ? "Sala limpa. Interaja com a passagem (" + InputBinding(6) + ")." :
@@ -343,48 +345,36 @@ public sealed partial class ScadrykGameDirector
         statusUntil = Time.time + 8f;
     }
 
-    private IEnumerator SpawnFinalBossAfterMemory()
+    private IEnumerator PrepareHeraldBellAfterMemory()
     {
         while (showTitle || memoryModal || Time.time < memoryUntil) yield return null;
-        if (player == null || victory)
-        {
-            finalBossSpawnRoutine = null;
-            yield break;
-        }
-        bool canOfferSealWindow = ShouldOfferFinalSealPreparation(phaseIndex, roomIndex,
-            player.HasAbility(2), worldSecret != null);
-        if (canOfferSealWindow)
-        {
-            ShowStatus("O Arauto ainda não despertou. Você tem 12 segundos para libertar o Selo de Eco a nordeste ou se preparar.",
-                FinalSealPreparationWindowSeconds);
-            float deadline = Time.time + FinalSealPreparationWindowSeconds;
-            while (Time.time < deadline && worldSecret != null && finalBoss == null && !victory) yield return null;
-        }
-        while (showTitle || memoryModal || Time.time < memoryUntil) yield return null;
-        if (player == null || victory || finalBoss != null)
-        {
-            finalBossSpawnRoutine = null;
-            yield break;
-        }
-        finalBossSpawnRoutine = null;
-        SpawnFinalBoss();
+        heraldBellRoutine = null;
+        if (player == null || victory || finalBoss != null) yield break;
+
+        Color accent = PhaseAccentColors[phaseIndex];
+        heraldBell = MakeDecoration(levelRoot.transform, "Herald waking bell", roomCenter,
+            Vector2.one * 1.25f, Color.white, true, 3);
+        SpriteRenderer bellRenderer = heraldBell.GetComponent<SpriteRenderer>();
+        bellRenderer.sprite = environmentSprites != null && environmentSprites.Length > 15
+            ? environmentSprites[15] : CircleSprite;
+        MakeDecoration(heraldBell.transform, "Herald bell ground marker", roomCenter,
+            Vector2.one * 1.7f, new Color(accent.r, accent.g, accent.b, 0.55f), true, 2);
+        ShowStatus(worldSecret != null ? FinalGuardianInterludeHint(InputBinding(5)) :
+            "O Arauto aguarda. Toque o sino no centro quando estiver pronto.", 8f);
     }
 
-    private void QueueFinalBossSpawnAfterMemory()
+    private void QueueHeraldBellAfterMemory()
     {
-        if (finalBossSpawnRoutine != null) StopCoroutine(finalBossSpawnRoutine);
-        finalBossSpawnRoutine = StartCoroutine(SpawnFinalBossAfterMemory());
+        if (heraldBellRoutine != null) StopCoroutine(heraldBellRoutine);
+        heraldBellRoutine = StartCoroutine(PrepareHeraldBellAfterMemory());
     }
-
-    internal static bool ShouldOfferFinalSealPreparation(int phase, int room, bool powerUnlocked, bool sealAvailable) =>
-        phase == PhaseNames.Length - 1 && room == RoomsPerPhase - 1 && powerUnlocked && sealAvailable;
 
     private void StartFinalGuardianInterlude()
     {
         if (!resumeFinalGuardianInterlude) return;
         resumeFinalGuardianInterlude = false;
         ShowMemory(GuardianMemories[PhaseNames.Length - 1], 7f);
-        QueueFinalBossSpawnAfterMemory();
+        QueueHeraldBellAfterMemory();
     }
 
     private void UnlockExit(bool restoringCheckpoint = false)

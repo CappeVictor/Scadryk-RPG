@@ -1810,12 +1810,7 @@ public sealed partial class ScadrykGameDirector
             MemoryDismissHintText(false, "E", true) != "E / Enter / Esc" ||
             !FinalGuardianInterludeHint("Y").Contains("Rompante da Maré (Y)") ||
             !FinalGuardianInterludeHint("Y").Contains("selo opcional espera a nordeste") ||
-            !FinalGuardianInterludeHint("Y").Contains("antes que o Arauto desperte") ||
-            !ShouldOfferFinalSealPreparation(2, 2, true, true) ||
-            ShouldOfferFinalSealPreparation(2, 2, false, true) ||
-            ShouldOfferFinalSealPreparation(2, 2, true, false) ||
-            ShouldOfferFinalSealPreparation(1, 2, true, true) ||
-            FinalSealPreparationWindowSeconds < 8f ||
+            !FinalGuardianInterludeHint("Y").Contains("Toque o sino no centro") ||
             OpeningStoryContinueHint(true, "Y") != "A / Y para continuar" ||
             OpeningStoryContinueHint(true, "A") != "A para continuar" ||
             OpeningStoryContinueHint(false, "E") != "E / Enter / Espaço para continuar" ||
@@ -1967,19 +1962,26 @@ public sealed partial class ScadrykGameDirector
             { SmokeFail("A pista do selo não foi atualizada após aprender Rompante com o guardião"); yield break; }
             if (room == 8)
             {
-                float finalSealWindowDeadline = Time.time + 9f;
-                while (!statusMessage.Contains("Você tem 12 segundos") && Time.time < finalSealWindowDeadline) yield return null;
-                if (finalBoss != null || worldSecret == null || !statusMessage.Contains("Você tem 12 segundos"))
-                { SmokeFail("O Arauto despertou antes da janela segura para alcançar o selo final"); yield break; }
-                Coroutine pendingBoss = finalBossSpawnRoutine;
+                float heraldBellDeadline = Time.time + 9f;
+                while (heraldBell == null && Time.time < heraldBellDeadline) yield return null;
+                if (finalBoss != null || worldSecret == null || heraldBell == null ||
+                    !TryGetMiniMapTarget(out Vector2 bellPosition, out string bellLabel) || bellLabel != "SINO DO ARAUTO" ||
+                    Vector2.Distance(heraldBell.transform.position, bellPosition) > 0.001f ||
+                    !ActiveRoomHasWalkableRoute(player.transform.position, bellPosition))
+                { SmokeFail("A preparação do Arauto não marcou um sino alcançável junto do selo opcional"); yield break; }
+                GameObject preparedBell = heraldBell;
                 ReturnToTitle();
                 yield return null;
                 yield return null;
-                if (pendingBoss == null || finalBossSpawnRoutine != pendingBoss || finalBoss != null)
-                { SmokeFail("Voltar ao título cancelou ou adiantou o despertar do Arauto"); yield break; }
+                if (heraldBell != preparedBell || finalBoss != null)
+                { SmokeFail("Voltar ao título cancelou o sino ou adiantou o despertar do Arauto"); yield break; }
                 showTitle = false;
                 ApplyPauseTimeScale();
-                Debug.Log("SCADRYK_SMOKE: selo final permanece alcançável durante a janela segura antes do Arauto");
+                TryInteract(bellPosition + Vector2.left * 4f);
+                yield return new WaitForSeconds(12.1f);
+                if (finalBoss != null || heraldBell != preparedBell)
+                { SmokeFail("O Arauto despertou por tempo ou por interação longe do sino"); yield break; }
+                Debug.Log("SCADRYK_SMOKE: a preparação do Arauto aguarda o toque no sino sem limite de tempo");
             }
             if (room == 8 && !SmokeRevealWorldSecret(2))
             { SmokeFail("O selo opcional da costa não exigiu Rompante ou não concedeu cura após o guardião"); yield break; }
@@ -1987,9 +1989,13 @@ public sealed partial class ScadrykGameDirector
             {
                 if (finalBoss != null || memoryUntil <= Time.time || memoryText != WorldSecretMemory(2))
                 { SmokeFail("O Arauto surgiu antes da lembrança do Selo final terminar"); yield break; }
-                float finalBossSpawnDeadline = Time.time + 8f;
-                while (finalBoss == null && Time.time < finalBossSpawnDeadline) yield return null;
-                if (finalBoss == null) { SmokeFail("Arauto não surgiu após o terceiro guardião"); yield break; }
+                float finalSealMemoryDeadline = Time.time + 8f;
+                while (Time.time < memoryUntil && Time.time < finalSealMemoryDeadline) yield return null;
+                if (finalBoss != null || heraldBell == null)
+                { SmokeFail("O selo final disparou o combate ou removeu o sino"); yield break; }
+                TryInteract(heraldBell.transform.position);
+                if (finalBoss == null || heraldBell != null)
+                { SmokeFail("Tocar o sino não iniciou o combate com o Arauto"); yield break; }
                 if (captureDirectory != null)
                 {
                     yield return new WaitForEndOfFrame();
@@ -2021,12 +2027,15 @@ public sealed partial class ScadrykGameDirector
                 if (worldSecret != null || !player.HasPowerEcho(2))
                 { SmokeFail("Morrer diante do Arauto restaurou o selo já liberado ou perdeu sua melhoria"); yield break; }
                 float resumedBossDeadline = Time.time + 8f;
-                while (finalBoss == null && Time.time < resumedBossDeadline) yield return null;
+                while (heraldBell == null && Time.time < resumedBossDeadline) yield return null;
+                if (finalBoss != null || heraldBell == null)
+                { SmokeFail("A retomada por morte não restaurou o sino do Arauto"); yield break; }
+                TryInteract(heraldBell.transform.position);
                 if (finalBoss == null || enemiesRemaining != 1 || phaseGuardian != null)
                 { SmokeFail("O Arauto não reapareceu após a lembrança reaberta na retomada por morte"); yield break; }
                 if (!TryGetMiniMapTarget(out bossMapTarget, out _) || Vector2.Distance(bossMapTarget, finalBoss.transform.position) > 0.001f)
                 { SmokeFail("O minimapa não voltou a apontar para o Arauto após morrer na arena final"); yield break; }
-                Debug.Log("SCADRYK_SMOKE: morte na arena final reconstrói a espera, relê a lembrança e desperta o Arauto novamente");
+                Debug.Log("SCADRYK_SMOKE: morte na arena final reabre a lembrança e permite tocar o sino novamente");
                 var bossType = typeof(ScadrykEnemyHealth);
                 var queuedStageField = bossType.GetField("queuedFinalStage", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var attackIndexField = bossType.GetField("finalAttackIndex", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);

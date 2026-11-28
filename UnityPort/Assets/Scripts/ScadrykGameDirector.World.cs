@@ -167,6 +167,20 @@ public sealed partial class ScadrykGameDirector
             TryShowWorldSecretHint(repeat: true);
             return;
         }
+        if (heraldBell != null)
+        {
+            if (Vector2.Distance(position, heraldBell.transform.position) > 1.8f)
+            {
+                ShowStatus("O sino que desperta o Arauto fica no centro da arena.", 3f);
+                return;
+            }
+            heraldBell.SetActive(false);
+            Destroy(heraldBell);
+            heraldBell = null;
+            ScadrykAudio.Play(ScadrykCue.Portal);
+            SpawnFinalBoss();
+            return;
+        }
         TryUseExit(position);
     }
 

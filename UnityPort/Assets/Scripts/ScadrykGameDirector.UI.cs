@@ -81,6 +81,7 @@ public sealed partial class ScadrykGameDirector
     private bool cachedHudObjectiveNeedsPulse;
     private bool cachedHudObjectiveNeedsSequence;
     private bool cachedHudObjectiveHasGate;
+    private bool cachedHudObjectiveHeraldBell;
     private bool cachedHudObjectiveGateReady;
     private ScadrykEnemyHealth cachedHudObjectiveGuardian;
     private ScadrykEnemyHealth cachedHudObjectiveBoss;
@@ -191,6 +192,7 @@ public sealed partial class ScadrykGameDirector
             cachedHudObjectiveRequired == anchorsRequired && cachedHudObjectiveNeedsPulse == anchorsNeedPulse &&
             cachedHudObjectiveNeedsSequence == anchorsNeedSequence && cachedHudObjectiveHasGate == (roomExit != null) &&
             cachedHudObjectiveGateReady == RoomExitIsReady &&
+            cachedHudObjectiveHeraldBell == (heraldBell != null) &&
             cachedHudObjectiveGuardian == phaseGuardian && cachedHudObjectiveBoss == finalBoss &&
             cachedHudObjectiveInputMode == sessionInputMode && cachedHudObjectiveBindingRevision == bindingRevision) return;
 
@@ -204,6 +206,7 @@ public sealed partial class ScadrykGameDirector
         cachedHudObjectiveNeedsSequence = anchorsNeedSequence;
         cachedHudObjectiveHasGate = roomExit != null;
         cachedHudObjectiveGateReady = RoomExitIsReady;
+        cachedHudObjectiveHeraldBell = heraldBell != null;
         cachedHudObjectiveGuardian = phaseGuardian;
         cachedHudObjectiveBoss = finalBoss;
         cachedHudObjectiveInputMode = sessionInputMode;
@@ -1020,6 +1023,12 @@ public sealed partial class ScadrykGameDirector
         {
             target = exitPosition;
             label = phaseIndex == PhaseNames.Length - 1 && roomIndex == RoomsPerPhase - 1 ? "PORTAL COLOSSAL" : "PORTAL";
+            return true;
+        }
+        if (heraldBell != null)
+        {
+            target = heraldBell.transform.position;
+            label = "SINO DO ARAUTO";
             return true;
         }
         target = Vector2.zero;
