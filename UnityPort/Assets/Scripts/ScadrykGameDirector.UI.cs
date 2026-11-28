@@ -1272,23 +1272,26 @@ public sealed partial class ScadrykGameDirector
         if (measuredTitleWidth > titleWidth && measuredTitleWidth > 0f)
             openingTitleStyle.fontSize = Mathf.Max(12, Mathf.FloorToInt(openingTitleStyle.fontSize * titleWidth / measuredTitleWidth));
         GUI.Label(new Rect(panel.center.x - titleWidth * 0.5f, panel.y + 4f, titleWidth, 40f), WorldMapTitleContent, openingTitleStyle);
-        worldMapInstructionStyle.fontSize = Mathf.Min(smallStyle.fontSize, 12);
+        worldMapInstructionStyle.fontSize = smallStyle.fontSize;
+        float legendHeight = Mathf.Max(17f, worldMapInstructionStyle.lineHeight + 2f);
         float legendWidth = panel.width - 32f;
         float measuredLegendWidth = worldMapInstructionStyle.CalcSize(worldMapLegendContent).x;
         if (measuredLegendWidth > legendWidth && measuredLegendWidth > 0f)
             worldMapInstructionStyle.fontSize = Mathf.Max(9, Mathf.FloorToInt(worldMapInstructionStyle.fontSize * legendWidth / measuredLegendWidth));
-        GUI.Label(new Rect(panel.x + 16f, panel.y + 45f, panel.width - 32f, 17f),
+        legendHeight = Mathf.Max(legendHeight, worldMapInstructionStyle.lineHeight + 2f);
+        GUI.Label(new Rect(panel.x + 16f, panel.y + 45f, panel.width - 32f, legendHeight),
             worldMapLegendContent, worldMapInstructionStyle);
         if (GUI.Button(new Rect(panel.xMax - 92f, panel.y + 14f, 76f, 28f), "FECHAR")) CloseWorldMap();
 
-        float rowHeight = WorldMapRowHeight(panel.height);
+        float rowsTop = 45f + legendHeight;
+        float rowHeight = WorldMapRowHeight(panel.height, rowsTop);
         float contentX = panel.x + 16f;
         float contentWidth = panel.width - 32f;
         float cardGap = 8f;
         float cardWidth = (contentWidth - cardGap * 2f) / 3f;
         for (int phase = 0; phase < PhaseNames.Length; phase++)
         {
-            float rowY = panel.y + 62f + phase * rowHeight;
+            float rowY = panel.y + rowsTop + phase * rowHeight;
             GUI.color = PhaseAccentColors[phase];
             GUI.Label(new Rect(contentX, rowY, contentWidth, 18f), PhaseNames[phase], smallStyle);
             GUI.color = Color.white;
@@ -1321,7 +1324,8 @@ public sealed partial class ScadrykGameDirector
                 string stateLabel = state == 1 ? "VOCÊ ESTÁ AQUI" : state == 2 ? "CONCLUÍDA" : state == 3 ? "SELADO" : "ADIANTE";
                 GUI.color = state == 1 ? new Color(0.55f, 1f, 0.94f) : state == 2 ? new Color(0.62f, 0.9f, 0.68f) :
                     state == 3 ? new Color(0.68f, 0.52f, 0.36f) : new Color(0.7f, 0.73f, 0.71f);
-                GUI.Label(new Rect(card.x + 2f, card.yMax - 18f, card.width - 4f, 15f), stateLabel, worldMapStateStyle);
+                float stateLabelHeight = Mathf.Max(15f, worldMapStateStyle.lineHeight + 4f);
+                GUI.Label(new Rect(card.x + 2f, card.yMax - stateLabelHeight - 2f, card.width - 4f, stateLabelHeight), stateLabel, worldMapStateStyle);
                 GUI.color = Color.white;
             }
         }
@@ -1332,9 +1336,11 @@ public sealed partial class ScadrykGameDirector
         float measuredObjectiveWidth = worldMapObjectiveStyle.CalcSize(hudObjectiveContent).x;
         if (measuredObjectiveWidth > objectiveWidth && measuredObjectiveWidth > 0f)
             worldMapObjectiveStyle.fontSize = Mathf.Max(9, Mathf.FloorToInt(worldMapObjectiveStyle.fontSize * objectiveWidth / measuredObjectiveWidth));
-        GUI.Label(new Rect(panel.x + 16f, panel.yMax - 55f, objectiveWidth, 22f), hudObjectiveContent, worldMapObjectiveStyle);
-        worldMapInstructionStyle.fontSize = Mathf.Min(smallStyle.fontSize, 12);
-        GUI.Label(new Rect(panel.x + 16f, panel.yMax - 29f, panel.width - 32f, 18f),
+        float objectiveHeight = Mathf.Max(22f, worldMapObjectiveStyle.lineHeight + 2f);
+        GUI.Label(new Rect(panel.x + 16f, panel.yMax - 55f, objectiveWidth, objectiveHeight), hudObjectiveContent, worldMapObjectiveStyle);
+        worldMapInstructionStyle.fontSize = smallStyle.fontSize;
+        float footerHeight = Mathf.Max(18f, worldMapInstructionStyle.lineHeight + 2f);
+        GUI.Label(new Rect(panel.x + 16f, panel.yMax - 29f, panel.width - 32f, footerHeight),
             "M · L3 · Esc · Start para voltar", worldMapInstructionStyle);
         GUI.color = Color.white;
     }
@@ -1390,7 +1396,8 @@ public sealed partial class ScadrykGameDirector
         return new Rect((screenWidth - width) * 0.5f, (screenHeight - height) * 0.5f, width, height);
     }
 
-    private static float WorldMapRowHeight(float panelHeight) => Mathf.Max(60f, (panelHeight - 142f) / PhaseNames.Length);
+    private static float WorldMapRowHeight(float panelHeight, float rowsTop) =>
+        Mathf.Max(60f, (panelHeight - rowsTop - 80f) / PhaseNames.Length);
 
     internal static int WorldMapRoomStatus(int phase, int room, int currentPhase, int currentRoom, bool[] currentPhaseCleared)
     {
@@ -1408,8 +1415,9 @@ public sealed partial class ScadrykGameDirector
         Rect panel = WorldMapPanelRect(screenWidth, screenHeight);
         float contentWidth = panel.width - 32f;
         float cardWidth = (contentWidth - 16f) / 3f;
-        float rowHeight = WorldMapRowHeight(panel.height);
-        float finalCardBottom = panel.y + 62f + (PhaseNames.Length - 1) * rowHeight + rowHeight - 2f;
+        const float worstCaseRowsTop = 68f; // Legend at 150% text scale.
+        float rowHeight = WorldMapRowHeight(panel.height, worstCaseRowsTop);
+        float finalCardBottom = panel.y + worstCaseRowsTop + (PhaseNames.Length - 1) * rowHeight + rowHeight - 2f;
         float objectiveTop = panel.yMax - 55f;
         float footerBottom = panel.yMax - 11f;
         return screenWidth >= 160f && screenHeight >= 180f && cardWidth > 0f &&
