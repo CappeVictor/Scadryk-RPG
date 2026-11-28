@@ -209,7 +209,7 @@ public sealed partial class ScadrykGameDirector
         Debug.Log("SCADRYK_SMOKE: objetivo ativo avança de combate para sinais e travessia do portal");
         if (GuardianCombatObjective(0) != "Derrote a Raiz-Mor. Saia da faixa." ||
             GuardianCombatObjective(1) != "Derrote a Vigia do Sal. Passe entre as linhas." ||
-            GuardianCombatObjective(2) != "Derrote o Vigia do Coro. Saia do anel.")
+            GuardianCombatObjective(2) != "Derrote o Vigia do Coro. Saia do círculo.")
         { SmokeFail("Os objetivos dos guardiões perderam as instruções de faixa, salva ou pulso"); yield break; }
         if (FirstRoomCombatInstruction(FirstRoomCombatLesson(0, 0, 1, false, false), "F", "B") !=
                 "Aproxime-se, mire no Eco e ataque (F)." ||
@@ -723,7 +723,7 @@ public sealed partial class ScadrykGameDirector
             !saltGuardianPattern.Contains("Vigia do Sal") ||
             !saltGuardianPattern.Contains("salva de estilhaços") || !finalVolleyPattern.Contains("entre as linhas") ||
             !finalStarfallPattern.Contains("saia da marca") || !finalPattern.Contains("Arauto fase 3") ||
-            !finalPattern.Contains("onda de vazio") || !finalPattern.Contains("centro seguro") || clarityRow.Split(',').Length != 5 ||
+            !finalPattern.Contains("onda de vazio") || clarityRow.Split(',').Length != 5 ||
             !clarityRow.EndsWith(finalPattern) ||
             escapedClarityRow != "session,2026-11-22T00:00:00Z,3,2,\"Eco, \"\"salva\"\"\"")
         { SmokeFail("O registro de legibilidade não identifica papéis, guardiões, fases do Arauto ou campos do CSV"); yield break; }
@@ -1258,7 +1258,7 @@ public sealed partial class ScadrykGameDirector
             DeathRestartMessage(null) != "Você caiu. Vida restaurada; poderes e memórias preservados." ||
             DeathRestartMessage("  Raiz-Mor — avanço de raízes  ") != "Você caiu para Raiz-Mor — avanço de raízes. Vida restaurada; poderes e memórias preservados.")
         { SmokeFail("A mensagem de retorno não identifica o golpe fatal nem mantém o fallback genérico"); yield break; }
-        const string smokeDeathSource = "Arauto fase 2 — onda de vazio · centro seguro";
+        const string smokeDeathSource = "Arauto fase 2 — onda de vazio";
         deathSourceField.SetValue(player, smokeDeathSource);
         RestartCurrentRoom();
         if (player == null || statusMessage != DeathRestartMessage(smokeDeathSource) || player.LastDamageSource != smokeDeathSource ||
@@ -1352,7 +1352,10 @@ public sealed partial class ScadrykGameDirector
             !ScadrykEnemyHealth.FinalWaveHitsAtDistance(waveSafeRadius + 0.01f) ||
             !ScadrykEnemyHealth.FinalWaveHitsAtDistance(waveOuterRadius - 0.01f) ||
             ScadrykEnemyHealth.FinalWaveHitsAtDistance(waveOuterRadius) ||
-            ScadrykEnemyHealth.FinalWaveHitsAtDistance(waveOuterRadius + 0.01f))
+            ScadrykEnemyHealth.FinalWaveHitsAtDistance(waveOuterRadius + 0.01f) ||
+            ScadrykEnemyHealth.FinalWaveCounterplay(waveSafeRadius) != "centro seguro" ||
+            ScadrykEnemyHealth.FinalWaveCounterplay(waveSafeRadius + 0.01f) != "vá ao centro ou saia do anel" ||
+            ScadrykEnemyHealth.FinalWaveCounterplay(waveOuterRadius) != "fora do alcance")
         { SmokeFail("Onda final do Arauto não preserva o anel seguro ou excede a borda externa anunciada"); yield break; }
         Debug.Log("SCADRYK_SMOKE: onda final do Arauto atinge só o anel entre as bordas anunciadas");
         var mapLabels = new System.Collections.Generic.HashSet<string>();
@@ -2171,6 +2174,18 @@ public sealed partial class ScadrykGameDirector
                 ClearSmokeProjectiles();
                 ClearSmokeAttackWarnings();
                 Debug.Log("SCADRYK_SMOKE: três projéteis da queda de estrelas anunciados na fase 3");
+                AnnouncePattern(3, 2);
+                Vector3 positionBeforeWave = player.transform.position;
+                player.transform.position = bossProbeOrigin + Vector2.right;
+                bool insideWaveSafe = finalBoss.TryGetWindupAttackLabel(out string waveCaption) && waveCaption.Contains("centro seguro");
+                player.transform.position = bossProbeOrigin + Vector2.right * 4f;
+                bool waveDanger = finalBoss.TryGetWindupAttackLabel(out waveCaption) && waveCaption.Contains("saia do anel");
+                player.transform.position = bossProbeOrigin + Vector2.right * 8f;
+                bool outsideWaveSafe = finalBoss.TryGetWindupAttackLabel(out waveCaption) && waveCaption.Contains("fora do alcance");
+                player.transform.position = positionBeforeWave;
+                Physics2D.SyncTransforms();
+                if (!insideWaveSafe || !waveDanger || !outsideWaveSafe)
+                { SmokeFail("A legenda não acompanhou as duas zonas seguras da onda do Arauto"); yield break; }
                 finalBoss.TakeDamage(99999f);
                 ScadrykPortalVisual endingPortal = roomExit;
                 if (finalBoss != null || endingPortal == null ||

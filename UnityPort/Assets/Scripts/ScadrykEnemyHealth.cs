@@ -122,6 +122,13 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     }
     internal static bool FinalWaveHitsAtDistance(float distance) =>
         distance > FinalWaveSafeRadius && distance < FinalWaveOuterRadius;
+
+    internal static string FinalWaveCounterplay(float distance)
+    {
+        if (distance <= FinalWaveSafeRadius) return "centro seguro";
+        if (distance >= FinalWaveOuterRadius) return "fora do alcance";
+        return "vá ao centro ou saia do anel";
+    }
     internal static bool TidebreakerCancelsWindup(bool boss, bool windingUp) => !boss && windingUp;
     [SerializeField, Min(1f)] private float maxHealth = 60f;
     private float health, nextAttackAt, windupEndsAt;
@@ -223,7 +230,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
             {
                 0 => "salva de Ecos · entre as linhas",
                 1 => "queda de memória · saia da marca",
-                _ => "onda de vazio · centro seguro"
+                _ => "onda de vazio"
             };
             return "Arauto fase " + Mathf.Clamp(finalStage, 1, 3) + " — " + pattern;
         }
@@ -267,11 +274,18 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         secondsUntilImpact = float.PositiveInfinity;
         bool starfallPending = starfallImpactAt > 0f && starfallWarning != null;
         if (dead || (!isWindup && !starfallPending)) return false;
-        string direction = ThreatDirectionArrow(player != null ? (Vector2)player.transform.position : transform.position,
-            starfallPending ? starfallWarning.transform.position : transform.position);
-        label = IsBoss && !isFinalBoss
-            ? direction + " " + lastAttackReadabilityLabel + " · " + GuardianCounterplay(biomeIndex)
-            : direction + " " + lastAttackReadabilityLabel;
+        Vector2 listener = player != null ? (Vector2)player.transform.position : attackOrigin;
+        bool starfall = isFinalBoss && queuedFinalPattern == 1;
+        // During the windup a later-phase salvo also starts at the boss. Once it launches,
+        // or when only the mark is present, point the caption at the falling memory instead.
+        Vector2 threat = starfallPending ? (Vector2)starfallWarning.transform.position :
+            starfall && queuedFinalStage == 1 ? attackTarget : attackOrigin;
+        label = ThreatDirectionArrow(listener, threat) + " " + lastAttackReadabilityLabel;
+        if (isFinalBoss && queuedFinalPattern == 2)
+            label += " · " + FinalWaveCounterplay(Vector2.Distance(listener, attackOrigin));
+        else if (IsBoss && !isFinalBoss)
+            label += " · " + (biomeIndex == 2 && !BellPulseContains(attackOrigin, listener)
+                ? "Fora do alcance" : GuardianCounterplay(biomeIndex));
         secondsUntilImpact = Mathf.Max(0f, (starfallPending ? starfallImpactAt : windupEndsAt) - Time.time);
         return !string.IsNullOrEmpty(label);
     }
@@ -280,7 +294,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     {
         0 => "Saia da faixa",
         1 => "Passe entre as linhas",
-        2 => "Saia do anel",
+        2 => "Saia do círculo",
         _ => string.Empty
     };
 
@@ -744,9 +758,8 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         else
         {
             float distance = Vector2.Distance(player.transform.position, origin);
-            float diameter = FinalWaveOuterDiameter;
-            ScadrykEffects.Voidburst(origin, diameter, 0.42f);
-            ScadrykEffects.Ring(origin, diameter, new Color(0.98f, 0.24f, 0.57f, 0.96f), 0.42f);
+            ScadrykEffects.Ring(origin, FinalWaveOuterDiameter, new Color(0.98f, 0.24f, 0.57f, 0.96f), 0.42f);
+            ScadrykEffects.Ring(origin, FinalWaveSafeDiameter, new Color(0.55f, 1f, 0.82f, 0.85f), 0.42f);
             if (FinalWaveHitsAtDistance(distance)) player.TakeDamage(stage == 3 ? 27f : 23f, lastAttackReadabilityLabel);
         }
     }
