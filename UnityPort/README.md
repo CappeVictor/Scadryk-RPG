@@ -131,7 +131,7 @@ Com o script ao lado da pasta copiada, use `.\Invoke-CampaignSmoke.ps1 -BuildDir
 
 A build de QA usa o perfil **ScadrykUnity QA** para que os saves e as preferências sejam separados dos da build jogável. O script confere o perfil do executável antes de iniciar. [Como o Unity separa as preferências no Windows](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/PlayerPrefs.html)
 
-Em outro Windows com sessão gráfica, acrescente `-CaptureDirectory .\Capturas` para registrar a tela em PNG nas nove salas, no encontro com o Arauto e no desfecho. Use uma pasta nova e deixe a janela do teste ativa. O script exige as 11 imagens além do log de vitória quando essa opção é usada. O modo padrão continua disponível sem vídeo.
+Em outro Windows com sessão gráfica, acrescente `-CaptureDirectory .\Capturas` para registrar a tela em PNG nas nove salas, no encontro com o Arauto e no desfecho. Use uma pasta nova e deixe a janela do teste ativa. O script exige as 11 imagens em PNG junto dos marcos de campanha quando essa opção é usada. Para conferir um retorno existente sem abrir o jogo, use `-ValidateEvidenceOnly` com a pasta do manifesto, o log e, se houver, a pasta de capturas. O modo padrão continua disponível sem vídeo.
 
 ### Build e smoke remotos no GitHub Actions
 

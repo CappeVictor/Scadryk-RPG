@@ -34,6 +34,10 @@ jobs:
         shell: pwsh
         run: ./UnityPort/Tools/Validate-Resources.ps1
 
+      - name: Verify campaign evidence checks without running the game
+        shell: pwsh
+        run: ./UnityPort/Tools/Test-CampaignEvidence.ps1
+
   build-and-smoke:
     name: Build and smoke-test on hosted Windows
     runs-on: windows-2022
@@ -124,5 +128,6 @@ jobs:
           path: |
             ${{ runner.temp }}/ScadrykCampaignSmoke.log
             ${{ runner.temp }}/ScadrykCampaignCaptures/*.png
+            UnityPort/BuildSmoke/SCADRYK_BUILD_INFO.txt
           if-no-files-found: ignore
           retention-days: 14
