@@ -24,6 +24,14 @@ public sealed partial class ScadrykGameDirector
             !ScadrykEnemyHealth.ShouldUseBellRefrain(0.3f, 2) &&
             ScadrykEnemyHealth.ShouldUseBellRefrain(0.3f, 3),
             "Vigia ensina o círculo antes de passar a alternar com o toque de retorno");
+        Require(!ScadrykEnemyHealth.ShouldUseSaltFracture(0.4f, 0) &&
+            !ScadrykEnemyHealth.ShouldUseSaltFracture(0.61f, 1) &&
+            ScadrykEnemyHealth.ShouldUseSaltFracture(0.60f, 1) &&
+            !ScadrykEnemyHealth.ShouldUseSaltFracture(0.4f, 2) &&
+            ScadrykEnemyHealth.ShouldUseSaltFracture(0.4f, 3) &&
+            ScadrykEnemyHealth.SaltFractureContains(Vector2.right * 2f, Vector2.right * 3.6f) &&
+            !ScadrykEnemyHealth.SaltFractureContains(Vector2.right * 2f, Vector2.right * 3.7f),
+            "Vigia do Sal ensina a salva antes de alternar com uma marca de raio fixo");
         Require(!ScadrykEnemyHealth.BellRefrainHits(ScadrykEnemyHealth.BellRefrainSafeRadius) &&
             ScadrykEnemyHealth.BellRefrainHits(3f) && !ScadrykEnemyHealth.BellRefrainHits(ScadrykEnemyHealth.BellPulseRadius) &&
             ScadrykEnemyHealth.BellRefrainHint(1f) == "Centro seguro" &&
@@ -293,6 +301,22 @@ public sealed partial class ScadrykGameDirector
                     camera.orthographicSize = 3.8f;
                     string name = phase == 0 ? "04-marco-do-crescente.png" : "05-marco-do-estouro.png";
                     WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, name), "marco de prática de " + PhaseNames[phase]);
+                    if (phase == 1)
+                    {
+                        director.phaseEnemySprites = new Sprite[PhaseNames.Length];
+                        director.phaseEnemySprites[phase] = LoadSingleSprite("SaltCrawler", 1200f);
+                        director.SpawnRoomEnemies();
+                        Vector2 target = (Vector2)director.phaseGuardian.transform.position + new Vector2(-3.2f, -2.25f);
+                        GameObject mark = ScadrykEnemyHealth.CreateSaltFractureMark(target, 1.3f, true);
+                        mark.transform.SetParent(geometry.transform, true);
+                        Require(Mathf.Abs(ScadrykEffects.RingVisualDiameter(mark) - ScadrykEnemyHealth.SaltFractureRadius * 2f) < 0.01f,
+                            "círculo da fratura de sal coincide com o raio de dano");
+                        camera.transform.position = new Vector3(target.x + 1f, target.y, -10f);
+                        camera.orthographicSize = 5f;
+                        WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, "15-fratura-de-sal.png"), "fratura de sal da Vigia");
+                        DestroyImmediate(mark);
+                        DestroyImmediate(director.phaseGuardian.gameObject);
+                    }
                     camera.transform.position = new Vector3(RoomSpacing, 0f, -10f);
                     camera.orthographicSize = 15f;
                 }
@@ -731,7 +755,7 @@ public sealed partial class ScadrykGameDirector
         { SmokeFail("O objetivo ativo não acompanha combate, sinais, sequência e abertura do portal"); yield break; }
         Debug.Log("SCADRYK_SMOKE: objetivo ativo avança de combate para sinais e travessia do portal");
         if (GuardianCombatObjective(0) != "Derrote a Raiz-Mor. Saia da faixa." ||
-            GuardianCombatObjective(1) != "Derrote a Vigia do Sal. Passe entre as linhas." ||
+            GuardianCombatObjective(1) != "Derrote a Vigia do Sal. Evite as linhas e as marcas." ||
             GuardianCombatObjective(2) != "Derrote o Vigia do Coro. Leia as marcas do sino.")
         { SmokeFail("Os objetivos dos guardiões perderam as instruções de faixa, salva ou pulso"); yield break; }
         if (FirstRoomCombatInstruction(FirstRoomCombatLesson(0, 0, 1, false, false, false), "F", "B") !=
@@ -835,7 +859,7 @@ public sealed partial class ScadrykGameDirector
         if (!smokeProjectileCoverPassed) { SmokeFail("Projéteis em movimento não param na cobertura sólida ou atravessam o gatilho de teste"); yield break; }
         Debug.Log("SCADRYK_SMOKE: projétil respeita cobertura, atravessa gatilho e é limpo no fim do encontro");
         if (!SmokeRangedAttackKeepsWarning(false) || !SmokeRangedAttackKeepsWarning(true))
-        { SmokeFail("O Atirador ou a Vigia do Sal deslocou a origem ou o alcance após anunciar a salva"); yield break; }
+        { SmokeFail("A salva do Atirador ou a salva/fratura da Vigia mudou depois do aviso"); yield break; }
         if (!SmokeBindingResetIsolation()) { SmokeFail("Restaurar controles alterou outro dispositivo ou preferências"); yield break; }
         Debug.Log("SCADRYK_SMOKE: padrões de teclado e controle são independentes e preservam preferências");
         string checkpointTestPrefix = "Scadryk.Smoke." + System.DateTime.UtcNow.Ticks + ".";
@@ -1336,6 +1360,7 @@ public sealed partial class ScadrykGameDirector
             !audio.HasCue(ScadrykCue.FinalVolleyWarning) || !audio.HasCue(ScadrykCue.FinalStarfallWarning) ||
             !audio.HasCue(ScadrykCue.FinalWaveWarning) || !audio.HasCue(ScadrykCue.Memory) ||
             audio.CueClipName(ScadrykCue.BellRefrainWarning) != "Chorus guardian returning bell" ||
+            audio.CueClipName(ScadrykCue.SaltFractureWarning) != "Salt guardian fracture" ||
             audio.CueClipName(ScadrykCue.FinalVolleyWarning) != "Herald remembered volley" ||
             audio.CueClipName(ScadrykCue.FinalStarfallWarning) != "Herald falling memory" ||
             audio.CueClipName(ScadrykCue.FinalWaveWarning) != "Herald void wave" ||
@@ -3494,8 +3519,18 @@ public sealed partial class ScadrykGameDirector
             probe.transform.position = origin + Vector2.up * 2f;
             Physics2D.SyncTransforms();
             resolve.Invoke(enemy, null);
-            return SmokeProjectileCount("Salt crystal shard") == halfCount * 2 + 1 &&
+            bool volleyMatches = SmokeProjectileCount("Salt crystal shard") == halfCount * 2 + 1 &&
                 SmokeProjectileRangeMatches("Salt crystal shard", length - offset - ScadrykEnemyProjectile.HitboxRadius(scale), origin, offset);
+            if (!guardian || !volleyMatches) return volleyMatches;
+
+            enemy.TakeDamage(45f);
+            begin.Invoke(enemy, null);
+            bool initialMark = enemy.TryGetWindupAttackLabel(out string markedCaption) &&
+                markedCaption.Contains("fratura de sal") && markedCaption.Contains("Saia da marca");
+            player.SetPortalTransitPose(origin + Vector2.right * 7.5f, 1f);
+            Physics2D.SyncTransforms();
+            bool escapedMark = enemy.TryGetWindupAttackLabel(out string escapedCaption) && escapedCaption.Contains("Fora da marca");
+            return initialMark && escapedMark;
         }
         finally
         {

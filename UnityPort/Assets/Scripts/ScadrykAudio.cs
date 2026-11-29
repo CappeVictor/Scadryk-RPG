@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-public enum ScadrykCue { Sword, Dash, Pulse, Power, Warning, Impact, Hurt, Portal, Victory, Memory, LaneWarning, VolleyWarning, AreaWarning, SupportWarning, FinalBossWarning, PlayerStrike, PlayerFinisher, PlayerPowerImpact, CoastalCurrent, EchoReleased, FinalVolleyWarning, FinalStarfallWarning, FinalWaveWarning, SaltCrosswind, NimaFarewell, VerdantCrescentImpact, SaltburstImpact, TidebreakerImpact, SupportHeal, DryFootstep, SaltFootstep, WetFootstep, BellRefrainWarning }
+public enum ScadrykCue { Sword, Dash, Pulse, Power, Warning, Impact, Hurt, Portal, Victory, Memory, LaneWarning, VolleyWarning, AreaWarning, SupportWarning, FinalBossWarning, PlayerStrike, PlayerFinisher, PlayerPowerImpact, CoastalCurrent, EchoReleased, FinalVolleyWarning, FinalStarfallWarning, FinalWaveWarning, SaltCrosswind, NimaFarewell, VerdantCrescentImpact, SaltburstImpact, TidebreakerImpact, SupportHeal, DryFootstep, SaltFootstep, WetFootstep, BellRefrainWarning, SaltFractureWarning }
 
 /// <summary>Original, lightweight synthesized motifs and combat signals; no external audio assets.</summary>
 public sealed class ScadrykAudio : MonoBehaviour
@@ -88,7 +88,8 @@ public sealed class ScadrykAudio : MonoBehaviour
             MakeFootstepCue("Footstep on dry ground", 0.075f, 139f, 0.19f, 0.31f),
             MakeFootstepCue("Footstep on salt", 0.092f, 220f, 0.58f, 0.67f),
             MakeFootstepCue("Footstep in water", 0.135f, 356f, 0.37f, 0.39f),
-            MakeNoteMotif("Chorus guardian returning bell", new[] { 329.63f, 220f, 329.63f }, 0.16f, 0.06f, 0.28f)
+            MakeNoteMotif("Chorus guardian returning bell", new[] { 329.63f, 220f, 329.63f }, 0.16f, 0.06f, 0.28f),
+            MakeNoteMotif("Salt guardian fracture", new[] { 587.33f, 293.66f }, 0.20f, 0.08f, 0.26f)
         };
         ApplyOutputVolumes();
     }
@@ -345,7 +346,8 @@ public sealed class ScadrykAudio : MonoBehaviour
 
     private static bool IsWarningCue(ScadrykCue cue) => cue is ScadrykCue.Warning or ScadrykCue.LaneWarning or ScadrykCue.VolleyWarning or
         ScadrykCue.AreaWarning or ScadrykCue.SupportWarning or ScadrykCue.FinalBossWarning or
-        ScadrykCue.FinalVolleyWarning or ScadrykCue.FinalStarfallWarning or ScadrykCue.FinalWaveWarning or ScadrykCue.BellRefrainWarning;
+        ScadrykCue.FinalVolleyWarning or ScadrykCue.FinalStarfallWarning or ScadrykCue.FinalWaveWarning or
+        ScadrykCue.BellRefrainWarning or ScadrykCue.SaltFractureWarning;
 
     private static AudioClip MakeLoop(string name, float root, int[] motifSemitones)
     {

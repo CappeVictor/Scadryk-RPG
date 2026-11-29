@@ -271,7 +271,12 @@ public sealed partial class ScadrykGameDirector
     internal static string GuardianCombatObjective(int phase)
     {
         string name = GuardianNames[phase];
-        string advice = phase == 2 ? "Leia as marcas do sino" : ScadrykEnemyHealth.GuardianCounterplay(phase);
+        string advice = phase switch
+        {
+            1 => "Evite as linhas e as marcas",
+            2 => "Leia as marcas do sino",
+            _ => ScadrykEnemyHealth.GuardianCounterplay(phase)
+        };
         return "Derrote " + char.ToLowerInvariant(name[0]) + name.Substring(1) +
             ". " + advice + ".";
     }

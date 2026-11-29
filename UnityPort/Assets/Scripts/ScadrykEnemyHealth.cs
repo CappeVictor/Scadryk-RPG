@@ -35,6 +35,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     internal const float BellPulseRadius = 5.3f;
     internal const float BellRefrainSafeRadius = 2.05f;
     private const float BellRefrainHealth = 0.65f;
+    internal const float SaltFractureRadius = 1.65f;
     internal const float SupportPulseRadius = 2.5f;
     internal static float SupportPulseInnerDiameter => SupportPulseRadius * 0.9f;
     internal const float OpeningAttackSpacing = 0.85f;
@@ -120,6 +121,10 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     internal static bool BellRefrainHits(float distance) => distance > BellRefrainSafeRadius && distance < BellPulseRadius;
     internal static string BellRefrainHint(float distance) => distance <= BellRefrainSafeRadius ? "Centro seguro" :
         distance >= BellPulseRadius ? "Fora do alcance" : "Vá ao centro ou saia do anel";
+    internal static bool ShouldUseSaltFracture(float healthFraction, int resolvedStrikes) =>
+        healthFraction <= 0.60f && resolvedStrikes > 0 && resolvedStrikes % 2 == 1;
+    internal static bool SaltFractureContains(Vector2 center, Vector2 target) =>
+        (target - center).sqrMagnitude <= SaltFractureRadius * SaltFractureRadius;
     internal static bool SupportPulseContains(Vector2 origin, Vector2 target) =>
         Vector2.Distance(origin, target) <= SupportPulseRadius;
     internal static bool SupportPulseWouldHeal(float allyHealth, float allyMaxHealth, float distance) =>
@@ -177,6 +182,8 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     private float finalProjectilesUntil;
     private int resolvedBellPulses;
     private bool queuedBellRefrain;
+    private int resolvedSaltStrikes;
+    private bool queuedSaltFracture;
     private int combatRole;
     private Color roleTint = Color.white;
     private float animationPhase;
@@ -300,7 +307,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         bool starfallProjectilesFirst = starfall && !starfallPending && plannedShotCount > 0;
         bool starfallCircle = starfall && !starfallProjectilesFirst;
         Vector2 threat = starfallPending ? (Vector2)starfallWarning.transform.position :
-            starfallCircle ? attackTarget : attackOrigin;
+            starfallCircle || queuedSaltFracture ? attackTarget : attackOrigin;
         string attackLabel = lastAttackReadabilityLabel;
         if (starfall)
         {
@@ -335,6 +342,8 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         if (biomeIndex == 2)
             return queuedBellRefrain ? BellRefrainHint(Vector2.Distance(attackOrigin, listener)) :
                 BellPulseContains(attackOrigin, listener) ? GuardianCounterplay(2) : "Fora do alcance";
+        if (queuedSaltFracture)
+            return SaltFractureContains(attackTarget, listener) ? "Saia da marca" : "Fora da marca";
 
         float contactRadius = ScadrykEnemyProjectile.HitboxRadius(CrystalShardScale) + PlayerCollisionRadius(player);
         for (int i = 0; i < plannedShotCount; i++)
@@ -681,12 +690,15 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         }
         ClearAttackWarnings();
         queuedBellRefrain = IsBoss && biomeIndex == 2 && ShouldUseBellRefrain(Health01, resolvedBellPulses);
-        ScadrykCue cue = queuedBellRefrain ? ScadrykCue.BellRefrainWarning : WarningCueFor(biomeIndex, IsBoss, false, combatRole);
+        queuedSaltFracture = IsBoss && biomeIndex == 1 && ShouldUseSaltFracture(Health01, resolvedSaltStrikes);
+        ScadrykCue cue = queuedBellRefrain ? ScadrykCue.BellRefrainWarning :
+            queuedSaltFracture ? ScadrykCue.SaltFractureWarning : WarningCueFor(biomeIndex, IsBoss, false, combatRole);
         attackWarningVoice = ScadrykAudio.PlayWarningFrom(cue, transform.position.x, attackTarget.x);
         lastAttackStartedAt = Time.time;
         lastAttackReadabilityLabel = queuedBellRefrain ? "Vigia do Coro — toque de retorno" :
+            queuedSaltFracture ? "Vigia do Sal — fratura de sal" :
             AttackReadabilityLabel(biomeIndex, IsBoss, false, combatRole, queuedFinalPattern, queuedFinalStage);
-        float windup = queuedBellRefrain ? ApplyExtendedAttackWarning(1.3f, ScadrykSettings.ExtendedAttackWarnings) :
+        float windup = queuedBellRefrain || queuedSaltFracture ? ApplyExtendedAttackWarning(1.3f, ScadrykSettings.ExtendedAttackWarnings) :
             AttackWindupDuration(IsBoss, biomeIndex, combatRole);
         CaptureAttackGeometry();
         if (animator != null) animator.PlayWindup(attackDirection, windup);
@@ -711,6 +723,8 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         }
         else if (IsBoss && biomeIndex == 2)
             TrackAttackWarning(ScadrykEffects.Ring(origin, BellPulseDiameter, warning, windup, true));
+        else if (queuedSaltFracture)
+            TrackAttackWarning(CreateSaltFractureMark(attackTarget, windup, true));
         else if (IsBoss ? biomeIndex == 1 : combatRole == 1)
         {
             float length = IsBoss ? GuardianLineLength(origin, attackTarget) : Vector2.Distance(origin, attackTarget);
@@ -821,7 +835,12 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
             else ResolveSupportPulse();
         }
         else if (biomeIndex == 0) ResolveRootThrust();
-        else if (biomeIndex == 1) ResolveCrystalVolley();
+        else if (biomeIndex == 1)
+        {
+            resolvedSaltStrikes++;
+            if (queuedSaltFracture) ResolveSaltFracture();
+            else ResolveCrystalVolley();
+        }
         else ResolveBellPulse();
     }
 
@@ -958,6 +977,17 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
             biomeIndex == 2 ? ScadrykEffects.BellPulseSprite : ScadrykEffects.SaltShardSprite;
         LaunchPlannedShots(IsBoss ? 7.5f : 6.7f, IsBoss ? 15f : 11f, shard, null,
             CrystalShardScale, "Salt crystal shard", biomeIndex);
+    }
+
+    internal static GameObject CreateSaltFractureMark(Vector2 center, float duration, bool warning) =>
+        ScadrykEffects.CreateRingFallback(center, SaltFractureRadius * 2f, new Color(1f, 0.65f, 0.36f, 0.94f), duration, warning);
+
+    private void ResolveSaltFracture()
+    {
+        CreateSaltFractureMark(attackTarget, 0.32f, false);
+        ScadrykEffects.Burst(attackTarget, new Color(0.88f, 0.61f, 0.34f, 0.50f), SaltFractureRadius * 1.4f);
+        if (SaltFractureContains(attackTarget, player.transform.position) && player.TakeDamage(20f, lastAttackReadabilityLabel))
+            player.ApplySaltCrustSlow(0.62f);
     }
 
     private static float GuardianLineLength(Vector2 origin, Vector2 target) =>
