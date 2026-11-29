@@ -429,7 +429,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         Vector2 delta = (Vector2)player.transform.position - body.position;
         float distance = delta.magnitude;
         bool requiresClearShot = !isFinalBoss && (IsBoss ? biomeIndex == 1 : combatRole == 1);
-        bool shotBlocked = requiresClearShot && ScadrykCombatRules.WorldBlocks(body.position, player.transform.position);
+        bool shotBlocked = requiresClearShot && !HasClearCrystalShot(body.position, player.transform.position);
         if (sprite != null)
         {
             bool windingUp = isWindup && windupEndsAt > Time.time;
@@ -474,7 +474,9 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         // all other pursuers steer around solid scenery instead of pushing into it.
         if (shotBlocked)
         {
-            BodyVelocity = MoveWithObstacleAvoidance(delta.normalized, distance) * moveSpeed;
+            Vector2 sidestep = FindClearCrystalSidestep(player.transform.position, delta);
+            Vector2 heading = sidestep != Vector2.zero ? sidestep : MoveWithObstacleAvoidance(delta, distance);
+            BodyVelocity = heading * moveSpeed;
             return;
         }
 
@@ -499,6 +501,32 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
             BodyVelocity = MoveWithObstacleAvoidance(delta.normalized, distance) * moveSpeed;
         else
             BodyVelocity = Vector2.zero;
+    }
+
+    internal static bool HasClearCrystalShot(Vector2 from, Vector2 target)
+    {
+        Vector2 delta = target - from;
+        float distance = delta.magnitude;
+        if (distance < 0.05f) return true;
+        float radius = ScadrykEnemyProjectile.HitboxRadius(CrystalShardScale);
+        float reach = Mathf.Max(0f, distance - radius);
+        return ScadrykCombatRules.ProjectileCenterReach(from, delta / distance, reach, radius) >= reach;
+    }
+
+    internal Vector2 FindClearCrystalSidestep(Vector2 target, Vector2 directionToTarget)
+    {
+        const float previewDistance = 1.7f;
+        int preferredSide = animationPhase < 0.5f ? 1 : -1;
+        Vector2 preferred = RangedStrafeHeading(directionToTarget, preferredSide);
+        if (preferred == Vector2.zero) return Vector2.zero;
+        for (int i = 0; i < 2; i++)
+        {
+            Vector2 heading = i == 0 ? preferred : -preferred;
+            if (!SolidAhead(heading, CollisionRadius, previewDistance) &&
+                HasClearCrystalShot(body.position + heading * previewDistance, target))
+                return heading;
+        }
+        return Vector2.zero;
     }
 
     private Vector2 MoveWithObstacleAvoidance(Vector2 desiredHeading, float distanceToTarget)

@@ -2768,6 +2768,7 @@ public sealed partial class ScadrykGameDirector
     {
         var cover = new GameObject("Smoke-only cover probe");
         var distantCover = new GameObject("Smoke-only second cover probe");
+        var rangedProbe = new GameObject("Smoke-only ranged steering probe");
         try
         {
             Vector2 origin = roomCenter + Vector2.up * 25f + Vector2.left * 2f;
@@ -2796,6 +2797,12 @@ public sealed partial class ScadrykGameDirector
             Physics2D.SyncTransforms();
             bool projectileEdgeMeetsCover = !ScadrykCombatRules.WorldBlocks(origin, target) &&
                 ScadrykCombatRules.ProjectileCenterReach(origin, Vector2.right, 4f, 0.17f) < 2f;
+            rangedProbe.transform.position = origin;
+            var ranged = rangedProbe.AddComponent<ScadrykEnemyHealth>();
+            ranged.Configure(100f, 2f, false, 1, null, 1);
+            Physics2D.SyncTransforms();
+            bool rangedUsesClearSide = !ScadrykEnemyHealth.HasClearCrystalShot(origin, target) &&
+                ranged.FindClearCrystalSidestep(target, Vector2.right) == Vector2.down;
             cover.transform.position = coverPosition;
             collider.isTrigger = true;
             Physics2D.SyncTransforms();
@@ -2812,13 +2819,15 @@ public sealed partial class ScadrykGameDirector
             Vector2 clearWarning = ScadrykCombatRules.ClipWarningLineEnd(origin, target, 0.34f);
             bool clearWarningKeepsFullLength = (clearWarning - target).sqrMagnitude < 0.001f;
             return blocksWhenSolid && warningStopsBeforeNearestCover && thrustVisualAndHitLaneStopAtCover && coverStopsDirectionalPowers &&
-                projectileEdgeMeetsCover &&
+                projectileEdgeMeetsCover && rangedUsesClearSide && ScadrykEnemyHealth.HasClearCrystalShot(origin, target) &&
                 ignoresTrigger && warningIgnoresTrigger && powersIgnoreTrigger && openLineRemainsClear && clearWarningKeepsFullLength;
         }
         finally
         {
             Destroy(cover);
             Destroy(distantCover);
+            rangedProbe.SetActive(false);
+            Destroy(rangedProbe);
             Physics2D.SyncTransforms();
         }
     }
