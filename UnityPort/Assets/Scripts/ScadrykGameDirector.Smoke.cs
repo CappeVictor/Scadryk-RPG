@@ -1144,10 +1144,32 @@ public sealed partial class ScadrykGameDirector
         follow.transform.position = Vector3.zero;
         follow.SetTarget(snapTarget.transform);
         bool cameraSnapped = Vector3.Distance(follow.transform.position, new Vector3(137f, -29f, -10f)) < 0.001f && !follow.IsShaking;
+        Vector3 cameraProbeStart = snapTarget.transform.position;
+        Vector3 destination = cameraProbeStart + new Vector3(4f, 2f, 0f);
+        const float cameraStep = 1f / 60f;
+        float cameraProbeAt = Time.time;
+        Vector3 FollowCameraProbe(bool withShake)
+        {
+            snapTarget.transform.position = cameraProbeStart;
+            follow.SetTarget(snapTarget.transform);
+            snapTarget.transform.position = destination;
+            if (withShake) follow.Shake(0.35f, 0.25f);
+            for (int step = 0; step < 9; step++)
+                follow.UpdateView(cameraProbeAt + step * cameraStep, cameraStep);
+            return follow.transform.position;
+        }
+        Vector3 steadyCameraPosition = FollowCameraProbe(false);
+        Vector3 shakenCameraPosition = FollowCameraProbe(true);
+        ScadrykSettings.ReduceShake = true;
+        follow.UpdateView(cameraProbeAt + 9f * cameraStep, 0f);
+        bool shakeLeavesFollowIntact = Vector3.Distance(follow.transform.position, steadyCameraPosition) < 0.001f &&
+            Vector3.Distance(shakenCameraPosition, steadyCameraPosition) <= 0.351f &&
+            !follow.IsShaking;
         follow.SetTarget(player.transform);
         Destroy(snapTarget);
         ScadrykSettings.ReduceShake = previousReduceShake;
-        if (!cameraSnapped) { SmokeFail("A câmera não recentralizou nem limpou o tremor ao trocar de sala/mapa"); yield break; }
+        if (!cameraSnapped || !shakeLeavesFollowIntact)
+        { SmokeFail("A câmera acumulou deslocamento de tremor ou falhou ao recentralizar"); yield break; }
         Debug.Log("SCADRYK_SMOKE: troca de mapa recentraliza a câmera e zera a velocidade residual");
         if (titleBackdropTexture == null) { SmokeFail("A arte de abertura ScadrykTitleBackdrop não foi carregada"); yield break; }
         Debug.Log("SCADRYK_SMOKE: arte original da tela inicial carregada");

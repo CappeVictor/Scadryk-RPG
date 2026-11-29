@@ -4,6 +4,7 @@ public sealed class ScadrykCameraFollow : MonoBehaviour
 {
     [SerializeField, Min(0.1f)] private float smoothTime = 0.18f;
     private Transform target;
+    private Vector3 followPosition;
     private Vector3 velocity;
     private float shakeUntil, shakeStrength;
     internal bool IsShaking => shakeStrength > 0f && Time.time < shakeUntil;
@@ -14,9 +15,9 @@ public sealed class ScadrykCameraFollow : MonoBehaviour
         shakeUntil = 0f;
         shakeStrength = 0f;
         if (target == null) return;
-        Vector3 position = target.position;
-        position.z = -10f;
-        transform.position = position;
+        followPosition = target.position;
+        followPosition.z = -10f;
+        transform.position = followPosition;
     }
     public void Shake(float strength, float duration)
     {
@@ -30,17 +31,23 @@ public sealed class ScadrykCameraFollow : MonoBehaviour
         shakeStrength = 0f;
         shakeUntil = 0f;
     }
-    private void LateUpdate()
+    private void LateUpdate() => UpdateView(Time.time, Time.deltaTime);
+
+    internal void UpdateView(float now, float deltaTime)
     {
         if (target == null) return;
         Vector3 goal = new Vector3(target.position.x, target.position.y, -10f);
-        transform.position = Vector3.SmoothDamp(transform.position, goal, ref velocity, smoothTime);
+        if (deltaTime > 0f)
+            followPosition = Vector3.SmoothDamp(followPosition, goal, ref velocity, smoothTime, Mathf.Infinity, deltaTime);
         ApplyReducedMotion();
-        if (Time.time < shakeUntil)
+        Vector2 offset = Vector2.zero;
+        if (now < shakeUntil)
         {
-            float fade = Mathf.Clamp01((shakeUntil - Time.time) / 0.25f);
-            transform.position += new Vector3(Mathf.Sin(Time.time * 67f), Mathf.Cos(Time.time * 83f), 0f) * shakeStrength * fade;
+            float fade = Mathf.Clamp01((shakeUntil - now) / 0.25f);
+            Vector2 impulse = new Vector2(Mathf.Sin(now * 67f), Mathf.Cos(now * 83f));
+            offset = Vector2.ClampMagnitude(impulse, 1f) * shakeStrength * fade;
         }
         else shakeStrength = 0f;
+        transform.position = followPosition + (Vector3)offset;
     }
 }
