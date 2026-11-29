@@ -499,11 +499,16 @@ public sealed partial class ScadrykGameDirector
             bool defeatedFinalBossRestoresOnlyAtEnding = HasFinalBossDefeatProgress(checkpointTestPrefix) &&
                 ShouldRestoreFinalBossDefeat(2, 2, true) && !ShouldRestoreFinalBossDefeat(2, 1, true) &&
                 !ShouldRestoreFinalBossDefeat(1, 2, true);
+            bool endingMemoryInitiallyUnread = !HasReadEndingMemory(checkpointTestPrefix);
+            MarkEndingMemoryRead(checkpointTestPrefix);
+            bool endingMemoryReadPersists = HasReadEndingMemory(checkpointTestPrefix);
             ClearFinalBossDefeatProgress(checkpointTestPrefix);
-            bool newJourneyClearsFinalBossProgress = !HasFinalBossDefeatProgress(checkpointTestPrefix);
+            bool newJourneyClearsFinalBossProgress = !HasFinalBossDefeatProgress(checkpointTestPrefix) &&
+                !HasReadEndingMemory(checkpointTestPrefix);
             bossProgressRoundTrip = guardianStartsUndefeated && guardianDefeatsPersistIndependently &&
                 defeatedGuardianRestoresOnlyAtItsArena && finalGuardianResumeWaitsForArauto && finalInterludeSurvivesDeath && newJourneyClearsGuardianProgress &&
-                defeatedFinalBossRestoresOnlyAtEnding && newJourneyClearsFinalBossProgress;
+                defeatedFinalBossRestoresOnlyAtEnding && endingMemoryInitiallyUnread && endingMemoryReadPersists &&
+                newJourneyClearsFinalBossProgress;
             witnessProgressRoundTrip = witnessStartsAtFirstLine && restoresWitnessLine && clampsWitnessLine && clearsWitnessLines;
             checkpointRoundTrip = newGameDefaults && quitCheckpointStateIsValid && campaignProgressCleanupRoundTrip && ignoresOrphanedRoom &&
                 ignoresOrphanedPhase && restoresLegacyCheckpoint && restoresLastPortal && partialCheckpointUsesRecoveryPair &&

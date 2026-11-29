@@ -73,7 +73,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
 #if UNITY_EDITOR || SCADRYK_SMOKE
     private bool nimaFarewellCompleted;
 #endif
-    private bool resumeFinalGuardianInterlude;
+    private bool resumeFinalGuardianInterlude, resumeEndingMemory;
     private Coroutine heraldIntroRoutine;
     private GameObject heraldBell;
     private GameObject heraldArrivalMark;
@@ -673,6 +673,11 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
         BeginPlaytestSession();
         RecordCurrentRoomStory();
         StartFinalGuardianInterlude();
+        if (resumeEndingMemory)
+        {
+            resumeEndingMemory = false;
+            ShowMemory(EndingMemory, 10f);
+        }
         ApplyPauseTimeScale();
     }
 
@@ -711,6 +716,8 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
 
     private void DismissMemory()
     {
+        if (!smokeRun && memoryModal && memoryText == EndingMemory)
+            MarkEndingMemoryRead("Scadryk.");
         memoryText = null;
         memoryUntil = 0f;
         memoryModal = false;

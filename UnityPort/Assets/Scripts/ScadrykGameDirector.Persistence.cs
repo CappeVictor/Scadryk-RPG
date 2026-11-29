@@ -249,8 +249,20 @@ public sealed partial class ScadrykGameDirector
         PlayerPrefs.Save();
     }
 
-    internal static void ClearFinalBossDefeatProgress(string keyPrefix) =>
+    internal static bool HasReadEndingMemory(string keyPrefix) =>
+        PlayerPrefs.GetInt(keyPrefix + "EndingMemoryRead", 0) == 1;
+
+    internal static void MarkEndingMemoryRead(string keyPrefix)
+    {
+        PlayerPrefs.SetInt(keyPrefix + "EndingMemoryRead", 1);
+        PlayerPrefs.Save();
+    }
+
+    internal static void ClearFinalBossDefeatProgress(string keyPrefix)
+    {
         PlayerPrefs.DeleteKey(FinalBossDefeatProgressKey(keyPrefix));
+        PlayerPrefs.DeleteKey(keyPrefix + "EndingMemoryRead");
+    }
 
     internal static void WriteCheckpoint(string keyPrefix, int phase, int room, bool exitUnlocked = false, int anchorMask = 0)
     {

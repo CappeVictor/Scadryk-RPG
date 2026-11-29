@@ -82,6 +82,7 @@ public sealed partial class ScadrykGameDirector
         heraldBell = null;
         heraldArrivalMark = null;
         resumeFinalGuardianInterlude = false;
+        resumeEndingMemory = false;
         phaseGuardian = null;
         nextEnemyAttackSlotAt = 0f;
         if (levelRoot != null && !preserveRoomSession) RecordRoomSession();
@@ -148,7 +149,11 @@ public sealed partial class ScadrykGameDirector
                 anchorsActivated, anchorsRequired, InputBinding(2)), 6f);
         RecordCurrentRoomStory();
         if (restoreOpenExit) UnlockExit(restoringCheckpoint: true);
-        else if (finalBossAlreadyDefeated) UnlockExit();
+        else if (finalBossAlreadyDefeated)
+        {
+            UnlockExit(restoringCheckpoint: true);
+            resumeEndingMemory = !HasReadEndingMemory("Scadryk.");
+        }
         else if (ShouldResumeFinalGuardianInterlude(phaseIndex, roomIndex, guardianAlreadyDefeated, finalBossAlreadyDefeated))
         {
             resumeFinalGuardianInterlude = true;
