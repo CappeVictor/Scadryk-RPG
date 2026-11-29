@@ -9,6 +9,7 @@ public sealed partial class ScadrykGameDirector
     private int activatedAnchorMask;
     private const float WorldSecretHintRadius = 3.2f;
     private const float WorldSecretRevealRadius = 4.2f;
+    private const float ResonanceNearMissMargin = 1.1f;
 
     private void BuildRoomAnchors(bool alreadyActivated, int restoredMask)
     {
@@ -24,11 +25,7 @@ public sealed partial class ScadrykGameDirector
         anchorsNeedPulse = id == 4 || id == 7;
         for (int i = 0; i < anchorsRequired; i++)
         {
-            if ((activatedAnchorMask & (1 << i)) != 0)
-            {
-                anchorsActivated++;
-                continue;
-            }
+            bool answered = (activatedAnchorMask & (1 << i)) != 0;
             Vector2 offset = offsets[i];
             string anchorName = anchorsNeedSequence ? (i == 0 ? "Coast beacon resonator" : "Reef bell resonator") :
                 anchorsNeedPulse ? "Resonant world object" : "Memory world object";
@@ -42,9 +39,22 @@ public sealed partial class ScadrykGameDirector
             renderer.color = new Color(0.8f, 0.9f, 0.88f, 0.95f);
             renderer.sortingOrder = 3;
             anchor.transform.localScale = Vector3.one * 1.35f;
-            roomAnchors[i] = anchor;
-            MakeDecoration(levelRoot.transform, "Resonance mark", anchor.transform.position, new Vector2(1.5f, 1.5f), PhaseAccentColors[phaseIndex] * 0.48f, true, 2);
+            MakeDecoration(anchor.transform, "Resonance mark", anchor.transform.position, Vector2.one * (1.5f / 1.35f),
+                PhaseAccentColors[phaseIndex] * 0.48f, true, 2);
+            if (answered)
+            {
+                anchorsActivated++;
+                MarkAnchorAnswered(anchor);
+            }
+            else roomAnchors[i] = anchor;
         }
+    }
+
+    private static void MarkAnchorAnswered(GameObject anchor)
+    {
+        anchor.name = "Answered " + anchor.name;
+        anchor.GetComponent<SpriteRenderer>().color = new Color(0.55f, 0.64f, 0.64f, 0.85f);
+        anchor.transform.GetChild(0).GetComponent<SpriteRenderer>().color = new Color(0.19f, 0.25f, 0.25f, 0.28f);
     }
 
     internal static int RoomAnchorSpriteIndex(int roomId, int anchorIndex)
@@ -187,19 +197,36 @@ public sealed partial class ScadrykGameDirector
     public void TryPulseAnchor(Vector2 position)
     {
         if (!anchorsNeedPulse || IsPaused) return;
+        float pulseRadius = player != null ? player.ShockwaveRadius : 3.2f;
+        int nearMiss = -1;
+        float hintDistance = pulseRadius + ResonanceNearMissMargin;
         for (int i = 0; i < anchorsRequired; i++)
         {
-            float pulseRadius = player != null ? player.ShockwaveRadius : 3.2f;
-            if (roomAnchors[i] == null || Vector2.Distance(position, roomAnchors[i].transform.position) > pulseRadius) continue;
+            if (roomAnchors[i] == null) continue;
+            float distance = Vector2.Distance(position, roomAnchors[i].transform.position);
+            if (distance > pulseRadius)
+            {
+                if ((!anchorsNeedSequence || i == anchorsActivated) && distance <= hintDistance)
+                {
+                    nearMiss = i;
+                    hintDistance = distance;
+                }
+                continue;
+            }
             if (anchorsNeedSequence && i != anchorsActivated)
             {
-                ShowStatus(i > anchorsActivated ? "Primeiro ressoe o farol na entrada da costa." : "Esse sinal já respondeu. Siga até o sino do recife.", 3f);
+                ShowStatus(PulseAnchorPromptText(phaseIndex * RoomsPerPhase + roomIndex, i, anchorsActivated, InputBinding(2)), 3f);
                 return;
             }
             int activatedBefore = anchorsActivated;
             ActivateAnchor(i);
             if (anchorsActivated > activatedBefore) RecordResonanceActivation();
             return;
+        }
+        if (enemiesRemaining == 0 && nearMiss >= 0)
+        {
+            string target = anchorsNeedSequence ? nearMiss == 0 ? "farol" : "sino do recife" : "cristal marcado";
+            ShowStatus("Chegue mais perto do " + target + " e use o Pulso (" + InputBinding(2) + ").", 3f);
         }
     }
 
@@ -214,7 +241,7 @@ public sealed partial class ScadrykGameDirector
         hintStage = 0;
         ScadrykEffects.Burst(anchor.transform.position, PhaseAccentColors[phaseIndex], 1.8f);
         ScadrykAudio.Play(ScadrykCue.Portal);
-        Destroy(anchor);
+        MarkAnchorAnswered(anchor);
         ShowStatus(AnchorActivationFeedback(phaseIndex * RoomsPerPhase + roomIndex,
             anchorsActivated, anchorsRequired, InputBinding(2)), anchorsActivated >= anchorsRequired ? 5f : 4f);
         if (anchorsActivated >= anchorsRequired)

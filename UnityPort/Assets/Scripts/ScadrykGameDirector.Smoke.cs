@@ -2372,8 +2372,9 @@ public sealed partial class ScadrykGameDirector
             if (room == 7 && anchorsNeedSequence && roomAnchors[1] != null)
             {
                 TryPulseAnchor(roomAnchors[1].transform.position);
-                if (anchorsActivated != 0 || roomAnchors[1] == null)
-                { SmokeFail("O sino do recife respondeu antes do farol"); yield break; }
+                if (anchorsActivated != 0 || roomAnchors[1] == null ||
+                    !statusMessage.Contains("primeiro acione o farol") || !statusMessage.Contains(InputBinding(2)))
+                { SmokeFail("O sino respondeu antes do farol ou não indicou a ordem e o comando do Pulso"); yield break; }
                 if (!TryGetMiniMapTarget(out anchorMapTarget, out string beaconLabel) || beaconLabel != "FAROL" ||
                     Vector2.Distance(anchorMapTarget, roomAnchors[0].transform.position) > 0.001f)
                 { SmokeFail("A indicação do minimapa mudou após uma ordem de sinais inválida"); yield break; }
@@ -2387,10 +2388,17 @@ public sealed partial class ScadrykGameDirector
                 if (anchorsNeedPulse)
                 {
                     int activatedBefore = anchorsActivated;
+                    string previousStatus = statusMessage;
+                    TryPulseAnchor(spot + Vector2.down * 10f);
+                    if (statusMessage != previousStatus)
+                    { SmokeFail("O Pulso acionou uma pista de ressonância longe do objetivo"); yield break; }
                     TryPulseAnchor(spot + Vector2.right * (player.ShockwaveRadius + 0.02f));
-                    if (anchorsActivated != activatedBefore || roomAnchors[i] == null)
-                    { SmokeFail("O sinal respondeu fora do alcance visual do Pulso na sala " + room); yield break; }
+                    if (anchorsActivated != activatedBefore || roomAnchors[i] == null ||
+                        !statusMessage.Contains("Chegue mais perto") || !statusMessage.Contains(InputBinding(2)))
+                    { SmokeFail("O Pulso fora de alcance ativou o sinal ou omitiu a pista na sala " + room); yield break; }
                     TryPulseAnchor(spot);
+                    if (!anchor.activeInHierarchy || roomAnchors[i] != null || !anchor.name.StartsWith("Answered "))
+                    { SmokeFail("O sinal concluído desapareceu ou continuou interativo"); yield break; }
                 }
                 else TryInteract(spot);
             }
@@ -2509,7 +2517,8 @@ public sealed partial class ScadrykGameDirector
         if (anchorsActivated != 0 || roomAnchors[0] == null || roomAnchors[1] == null)
         { SmokeFail("Um checkpoint incoerente deixou o sino salvo antes do farol"); yield break; }
         BuildPhase(2, 1, false, restoreAnchorMask: 1);
-        if (anchorsActivated != 1 || roomAnchors[0] != null || roomAnchors[1] == null || !statusMessage.Contains("sino do recife"))
+        if (anchorsActivated != 1 || roomAnchors[0] != null || roomAnchors[1] == null || !statusMessage.Contains("sino do recife") ||
+            levelRoot.transform.Find("Answered Coast beacon resonator") == null)
         { SmokeFail("O checkpoint do farol não reabriu a sala apontando para o sino do recife"); yield break; }
         activeEnemies.Clear();
         if (!TryGetMiniMapTarget(out Vector2 reefBellTarget, out string reefBellLabel) ||
