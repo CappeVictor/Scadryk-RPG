@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-public enum ScadrykCue { Sword, Dash, Pulse, Power, Warning, Impact, Hurt, Portal, Victory, Memory, LaneWarning, VolleyWarning, AreaWarning, SupportWarning, FinalBossWarning, PlayerStrike, PlayerFinisher, PlayerPowerImpact, CoastalCurrent, EchoReleased, FinalVolleyWarning, FinalStarfallWarning, FinalWaveWarning, SaltCrosswind, NimaFarewell, VerdantCrescentImpact, SaltburstImpact, TidebreakerImpact, SupportHeal }
+public enum ScadrykCue { Sword, Dash, Pulse, Power, Warning, Impact, Hurt, Portal, Victory, Memory, LaneWarning, VolleyWarning, AreaWarning, SupportWarning, FinalBossWarning, PlayerStrike, PlayerFinisher, PlayerPowerImpact, CoastalCurrent, EchoReleased, FinalVolleyWarning, FinalStarfallWarning, FinalWaveWarning, SaltCrosswind, NimaFarewell, VerdantCrescentImpact, SaltburstImpact, TidebreakerImpact, SupportHeal, DryFootstep, SaltFootstep, WetFootstep }
 
 /// <summary>Original, lightweight synthesized motifs and combat signals; no external audio assets.</summary>
 public sealed class ScadrykAudio : MonoBehaviour
@@ -80,7 +80,10 @@ public sealed class ScadrykAudio : MonoBehaviour
             MakePowerImpactCue("Verdant crescent impact", 440f, 0),
             MakePowerImpactCue("Saltburst impact", 246.94f, 1),
             MakePowerImpactCue("Tidebreaker impact", 146.83f, 2),
-            MakeNoteMotif("Weaver heal confirmed", new[] { 523.25f, 783.99f }, 0.105f, 0.02f, 0.2f)
+            MakeNoteMotif("Weaver heal confirmed", new[] { 523.25f, 783.99f }, 0.105f, 0.02f, 0.2f),
+            MakeFootstepCue("Footstep on dry ground", 0.075f, 139f, 0.19f, 0.31f),
+            MakeFootstepCue("Footstep on salt", 0.092f, 220f, 0.58f, 0.67f),
+            MakeFootstepCue("Footstep in water", 0.135f, 356f, 0.37f, 0.39f)
         };
         ApplyOutputVolumes();
     }
@@ -152,6 +155,9 @@ public sealed class ScadrykAudio : MonoBehaviour
 
     internal static float BlendCombatIntensity(float current, float target, float deltaTime) =>
         Mathf.MoveTowards(current, target, Mathf.Max(0f, deltaTime) / CombatIntensityFadeDuration);
+
+    internal static ScadrykCue FootstepCueFor(int biome, bool wet) =>
+        wet ? ScadrykCue.WetFootstep : biome == 1 ? ScadrykCue.SaltFootstep : ScadrykCue.DryFootstep;
 
     internal static float BlendWarningMusicEnvelope(float current, bool warningActive, float deltaTime) =>
         Mathf.MoveTowards(current, warningActive ? WarningMusicDuckLevel : 1f,
@@ -368,6 +374,26 @@ public sealed class ScadrykAudio : MonoBehaviour
             float envelope = Mathf.Sin(Mathf.PI * i / count) * Mathf.Exp(-t * 3f);
             float sweep = frequency * (1f + 0.28f * (1f - t / duration));
             data[i] = (Mathf.Sin(2f * Mathf.PI * sweep * t) + 0.3f * Mathf.Sin(2f * Mathf.PI * sweep * 2.01f * t)) * envelope * strength;
+        }
+        AudioClip clip = AudioClip.Create(name, count, 1, SampleRate, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+
+    private static AudioClip MakeFootstepCue(string name, float duration, float frequency, float noiseMix, float roughness)
+    {
+        int count = Mathf.CeilToInt(SampleRate * duration);
+        var data = new float[count];
+        var noise = new System.Random(379);
+        float filtered = 0f;
+        for (int i = 0; i < count; i++)
+        {
+            float progress = (float)i / (count - 1);
+            float envelope = Mathf.Min(1f, progress * 32f) * (1f - progress) * (1f - progress);
+            float t = i / (float)SampleRate;
+            filtered = Mathf.Lerp(filtered, (float)noise.NextDouble() * 2f - 1f, roughness);
+            float thud = Mathf.Sin(2f * Mathf.PI * frequency * t * (1f - progress * 0.28f));
+            data[i] = Mathf.Lerp(thud, filtered, noiseMix) * envelope * 0.15f;
         }
         AudioClip clip = AudioClip.Create(name, count, 1, SampleRate, false);
         clip.SetData(data, 0);

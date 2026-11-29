@@ -32,6 +32,13 @@ public sealed partial class ScadrykGameDirector
             "retomada do confronto final e travessia colossal");
         ValidateCombatCoverInEditor();
         ValidateCheckpointRestorationInEditor();
+        Require(ScadrykAudio.FootstepCueFor(0, false) == ScadrykCue.DryFootstep &&
+            ScadrykAudio.FootstepCueFor(1, false) == ScadrykCue.SaltFootstep &&
+            ScadrykAudio.FootstepCueFor(2, true) == ScadrykCue.WetFootstep &&
+            ScadrykPlayerController.FootstepProgress(Vector2.zero, Vector2.right) == 0f &&
+            ScadrykPlayerController.FootstepProgress(Vector2.left, Vector2.right) == 0f &&
+            Mathf.Abs(ScadrykPlayerController.FootstepProgress(Vector2.right * 0.15f, Vector2.right) - 0.15f) < 0.001f,
+            "passos seguem o deslocamento na direção do movimento e a superfície");
         string[] args = System.Environment.GetCommandLineArgs();
         int mapCapture = System.Array.IndexOf(args, "-scadryk-map-captures");
         if (mapCapture >= 0)
@@ -1045,6 +1052,9 @@ public sealed partial class ScadrykGameDirector
             audio.CueClipName(ScadrykCue.SaltburstImpact) != "Saltburst impact" ||
             audio.CueClipName(ScadrykCue.TidebreakerImpact) != "Tidebreaker impact" ||
             audio.CueClipName(ScadrykCue.SupportHeal) != "Weaver heal confirmed" ||
+            audio.CueClipName(ScadrykCue.DryFootstep) != "Footstep on dry ground" ||
+            audio.CueClipName(ScadrykCue.SaltFootstep) != "Footstep on salt" ||
+            audio.CueClipName(ScadrykCue.WetFootstep) != "Footstep in water" ||
             Mathf.Abs(audio.CueDuration(ScadrykCue.VerdantCrescentImpact) - 0.25f) > 0.01f ||
             Mathf.Abs(audio.CueDuration(ScadrykCue.SaltburstImpact) - 0.32f) > 0.01f ||
             Mathf.Abs(audio.CueDuration(ScadrykCue.TidebreakerImpact) - 0.38f) > 0.01f ||

@@ -96,6 +96,10 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     private readonly HashSet<ScadrykTerrainZone> terrainZones = new HashSet<ScadrykTerrainZone>();
     private float terrainSpeedScale = 1f;
     private Vector2 terrainFlowVelocity;
+    private const float FootstepSpacing = 1.5f;
+    private Vector2 previousFootstepPosition;
+    private bool walkedLastPhysicsStep;
+    private float footstepTravel;
     internal TerrainContact ActiveTerrain { get; private set; }
     internal bool IsRooted => Time.time < rootedUntil;
     internal bool HasSaltCrust => Time.time < saltCrustUntil;
@@ -171,6 +175,8 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         if (isDying || (director != null && director.IsPaused))
         {
             moveInput = Vector2.zero;
+            walkedLastPhysicsStep = false;
+            footstepTravel = 0f;
             dashBufferedUntil = attackBufferedUntil = pulseBufferedUntil = 0f;
             keyboardAttackArmed = gamepadAttackArmed = false;
             System.Array.Clear(abilityBufferedUntil, 0, abilityBufferedUntil.Length);
@@ -225,6 +231,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         if (terrainZones.RemoveWhere(zone => zone == null) > 0) RefreshTerrainSpeed();
         bool paused = director != null && director.IsPaused;
         if (!CanMeasureActivePlay(isDying, paused)) { BodyVelocity = Vector2.zero; return; }
+        TrackFootstep();
         if (director != null)
         {
             if ((ActiveTerrain & TerrainContact.CoastalCurrent) != 0) director.RecordCoastalCurrentExposure(Time.fixedDeltaTime);
@@ -249,6 +256,29 @@ public sealed class ScadrykPlayerController : MonoBehaviour
             Vector2.MoveTowards(BodyVelocity, targetVelocity, acceleration * Time.fixedDeltaTime);
         dashVelocityApplied = false;
     }
+
+    private void TrackFootstep()
+    {
+        Vector2 position = body.position;
+        bool walking = moveInput.sqrMagnitude > 0.025f && Time.time >= dashEndsAt &&
+            Time.time >= impactKnockbackUntil && !dashVelocityApplied;
+        if (walking && walkedLastPhysicsStep)
+        {
+            footstepTravel += FootstepProgress(position - previousFootstepPosition, moveInput);
+            if (footstepTravel >= FootstepSpacing)
+            {
+                footstepTravel -= FootstepSpacing;
+                bool wet = (ActiveTerrain & (TerrainContact.ShallowWater | TerrainContact.CoastalCurrent)) != 0;
+                ScadrykAudio.Play(ScadrykAudio.FootstepCueFor(director != null ? director.PhaseIndex : 0, wet));
+            }
+        }
+        else if (!walking) footstepTravel = 0f;
+        walkedLastPhysicsStep = walking;
+        previousFootstepPosition = position;
+    }
+
+    internal static float FootstepProgress(Vector2 displacement, Vector2 walkDirection) =>
+        Mathf.Clamp(Vector2.Dot(displacement, walkDirection.normalized), 0f, 0.35f);
 
     private void OnTriggerEnter2D(Collider2D other)
     {
@@ -785,6 +815,8 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         basicAttackComboUntil = 0f;
         terrainZones.Clear();
         RefreshTerrainSpeed();
+        walkedLastPhysicsStep = false;
+        footstepTravel = 0f;
         isDying = false;
         invulnerableUntil = Time.time + 1f;
         transform.position = position;
