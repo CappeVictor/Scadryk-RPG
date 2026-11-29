@@ -999,10 +999,15 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
 
     private void Heal(float amount) { health = ScadrykCombatRules.ApplyHealing(health, maxHealth, amount); }
 
-    public void ApplyCrescentControl()
+    internal static float CrescentControlDuration(bool boss, bool exposed) => boss ? 0.26f : exposed ? 1.22f : 0.82f;
+
+    public bool ApplyCrescentControl()
     {
-        if (dead) return;
-        staggerUntil = Mathf.Max(staggerUntil, Time.time + (IsBoss ? 0.26f : 0.82f));
+        if (dead) return false;
+        bool exposed = IsExposed;
+        float nextStagger = Time.time + CrescentControlDuration(IsBoss, exposed);
+        bool comboApplied = !IsBoss && exposed && nextStagger > staggerUntil;
+        staggerUntil = Mathf.Max(staggerUntil, nextStagger);
         if (isWindup)
         {
             ClearAttackWarnings();
@@ -1012,6 +1017,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
             if (animator != null) animator.CancelWindup();
             TryBeginFinalStageBreather();
         }
+        return comboApplied;
     }
 
     internal static Vector2 BasicFinisherKnockbackVelocity(Vector2 targetPosition, Vector2 sourcePosition, Vector2 attackDirection)

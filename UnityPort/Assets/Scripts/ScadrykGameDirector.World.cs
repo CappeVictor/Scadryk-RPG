@@ -793,7 +793,8 @@ public sealed partial class ScadrykGameDirector
         powerPracticeMarker.transform.GetChild(0).gameObject.SetActive(false);
         powerPracticeMarker = null;
         ShowStatus(power == 0 ? "O Crescente alcançou o marco à frente de Nara." :
-            "O Estouro alcançou o marco próximo a Nara.", 3.5f);
+            "O Estouro alcançou o marco. Use Crescente em Ecos expostos para segurá-los por mais tempo.",
+            power == 0 ? 3.5f : 6f);
     }
 
     internal const float SideRouteHintRadius = 3.4f;

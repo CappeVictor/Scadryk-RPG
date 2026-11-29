@@ -648,6 +648,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         float closestEffectDistance = float.PositiveInfinity;
         Vector2 effectPosition = Vector2.zero;
         Vector2 effectDirection = direction;
+        bool confirmCombo = false;
         for (int i = 0; i < hitCount; i++)
         {
             Collider2D hit = attackHits[i];
@@ -658,20 +659,23 @@ public sealed class ScadrykPlayerController : MonoBehaviour
             if ((index == 0 || index == 2) && !AbilityFootprintContainsPoint(index, enemy.transform.position, origin, direction, enemyRadius)) continue;
             if (AbilityPathIsBlocked(index, origin, enemy.transform.position)) continue;
             exposureFeedback = ApplyAttackDamage(enemy, damage, exposureFeedback);
-            if (index == 0) enemy.ApplyCrescentControl();
+            bool comboApplied = false;
+            if (index == 0) comboApplied = enemy.ApplyCrescentControl();
             else if (index == 1) enemy.ApplySaltExposure(HasPowerEcho(index));
             else enemy.ApplyTidePush(toEnemy, HasPowerEcho(index));
 
             float distance = toEnemy.sqrMagnitude;
             bool effectApplied = index == 0 ? enemy.IsStaggered :
                 index == 1 ? enemy.IsExposed : enemy.IsKnockedBack && !enemy.IsBoss && distance > 0.01f;
-            if (!effectApplied || distance >= closestEffectDistance) continue;
+            if (!effectApplied || (confirmCombo && !comboApplied)) continue;
+            if (comboApplied == confirmCombo && distance >= closestEffectDistance) continue;
             closestEffectDistance = distance;
+            confirmCombo = comboApplied;
             effectPosition = enemy.transform.position;
             if (index == 2) effectDirection = toEnemy.normalized;
         }
         if (!float.IsPositiveInfinity(closestEffectDistance))
-            ScadrykEffects.ConfirmTacticalPower(index, effectPosition, effectDirection);
+            ScadrykEffects.ConfirmTacticalPower(index, effectPosition, effectDirection, confirmCombo);
     }
 
     internal static bool ApplyAttackDamage(ScadrykEnemyHealth enemy, float damage, bool exposureFeedback)

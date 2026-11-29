@@ -222,15 +222,20 @@ public static class ScadrykEffects
         effect.AddComponent<ScadrykEffectDrift>().Initialize(direction * 4f);
     }
 
-    internal static void ConfirmTacticalPower(int power, Vector2 position, Vector2 pushDirection)
+    internal static void ConfirmTacticalPower(int power, Vector2 position, Vector2 pushDirection, bool saltCrescentCombo)
     {
         Color tint = power == 0 ? new Color(0.58f, 0.94f, 0.65f, 0.78f) :
             power == 1 ? new Color(1f, 0.72f, 0.4f, 0.78f) : new Color(0.44f, 0.86f, 1f, 0.78f);
         Vector2 size = power == 0 ? new Vector2(0.52f, 0.11f) :
             power == 1 ? Vector2.one * 0.24f : new Vector2(0.65f, 0.15f);
+        if (saltCrescentCombo)
+        {
+            tint = new Color(0.96f, 0.88f, 0.48f, 0.86f);
+            size = new Vector2(0.76f, 0.14f);
+        }
         Vector2 offset = power == 2 ? pushDirection * 0.55f : Vector2.up * 0.48f;
         GameObject marker = Create(position + offset, EffectFlashColor(tint, ScadrykSettings.ReduceFlash, false),
-            size.x, size.y, 0.3f);
+            size.x, size.y, saltCrescentCombo ? 0.48f : 0.3f);
         marker.name = "Tactical power confirmation";
         if (power == 2) marker.transform.right = pushDirection;
         else marker.transform.rotation = Quaternion.Euler(0f, 0f, power == 0 ? -35f : 45f);

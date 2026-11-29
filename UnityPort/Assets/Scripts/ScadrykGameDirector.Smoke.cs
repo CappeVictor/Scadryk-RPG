@@ -27,6 +27,10 @@ public sealed partial class ScadrykGameDirector
         Require(PowerGrantedBySecretAt(1, 1) == 0 && PowerGrantedBySecretAt(2, 1) == 1 && PowerGrantedBySecretAt(2, 2) == 2 &&
             ShouldRestoreAbility(0, 0, true) && ShouldRestoreAbility(1, 1, true) && ShouldRestoreAbility(2, 2, true),
             "poderes disponíveis ao vencer o guardião e selos correspondentes");
+        Require(ScadrykEnemyHealth.CrescentControlDuration(false, true) >
+            ScadrykEnemyHealth.CrescentControlDuration(false, false) + 0.39f &&
+            ScadrykEnemyHealth.CrescentControlDuration(true, true) == ScadrykEnemyHealth.CrescentControlDuration(true, false),
+            "Estouro seguido de Crescente prolonga o controle de Ecos comuns");
         Require(ScadrykEnemyHealth.FinalStarfallHits(Vector2.right * 1.7f, Vector2.zero) &&
             !ScadrykEnemyHealth.FinalStarfallHits(Vector2.right * 1.8f, Vector2.zero) &&
             !ScadrykEnemyHealth.FinalWaveHitsAtDistance(ScadrykEnemyHealth.FinalWaveSafeRadius) &&
