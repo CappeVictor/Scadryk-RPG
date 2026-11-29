@@ -97,6 +97,7 @@ public sealed partial class ScadrykGameDirector
         }
         roomExit = null;
         roomExitUnlocked = false;
+        powerPracticeMarker = null;
         if (newGame || phaseIndex != newPhase)
             System.Array.Clear(clearedRooms, 0, clearedRooms.Length);
         activeEnemies.Clear();
@@ -163,7 +164,11 @@ public sealed partial class ScadrykGameDirector
             enemiesRemaining = 1;
             statusMessage = "O último guardião já foi vencido. A lembrança aguarda Nara.";
         }
-        else if (guardianAlreadyDefeated) UnlockExit();
+        else if (guardianAlreadyDefeated)
+        {
+            UnlockExit();
+            BuildPowerPracticeMarker();
+        }
     }
 
     private void ResetRoomSessionMetrics()
@@ -357,7 +362,11 @@ public sealed partial class ScadrykGameDirector
             statusUntil = Time.time + 8f;
             if (player != null) player.RestoreHealth(22f);
             UnlockExit();
-            if (acquiredPower != null) ShowStatus(acquiredPower, 7f);
+            if (acquiredPower != null)
+            {
+                BuildPowerPracticeMarker();
+                ShowStatus(powerPracticeMarker != null ? acquiredPower + " Experimente no marco iluminado." : acquiredPower, 8f);
+            }
         }
     }
 

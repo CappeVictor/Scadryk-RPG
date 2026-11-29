@@ -45,6 +45,15 @@ public sealed partial class ScadrykGameDirector
             ScadrykPlayerController.ResolveGamepadAimDevice(false, false, false, false, true, false, true, false) &&
             !ScadrykPlayerController.ResolveGamepadAimDevice(true, false, false, true, false, false, true, false),
             "botão ou mira deliberados têm prioridade sobre movimento mantido");
+        Vector2 practiceOrigin = new Vector2(120f, 120f);
+        Vector2 practiceTarget = practiceOrigin + Vector2.right * 2f;
+        Require(HasPowerPracticeMarker(0, 2) && HasPowerPracticeMarker(1, 2) &&
+            !HasPowerPracticeMarker(0, 1) && !HasPowerPracticeMarker(2, 2) &&
+            PowerPracticeHit(0, 0, practiceTarget, practiceOrigin, Vector2.right) &&
+            !PowerPracticeHit(0, 0, practiceTarget, practiceOrigin, Vector2.up) &&
+            !PowerPracticeHit(0, 1, practiceTarget, practiceOrigin, Vector2.right) &&
+            PowerPracticeHit(1, 1, practiceTarget, practiceOrigin, Vector2.up),
+            "marcos opcionais demonstram a diferença entre arco frontal e explosão circular");
         string[] args = System.Environment.GetCommandLineArgs();
         int mapCapture = System.Array.IndexOf(args, "-scadryk-map-captures");
         if (mapCapture >= 0)
@@ -87,15 +96,21 @@ public sealed partial class ScadrykGameDirector
                 geometry.transform.SetParent(root.transform, false);
                 director.DrawPhaseMap(geometry.transform);
                 camera.backgroundColor = PhaseColors[phase] * 0.72f;
-                camera.Render();
-                RenderTexture.active = render;
-                pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
-                pixels.Apply();
-                Color32[] colors = pixels.GetPixels32();
-                var samples = new HashSet<Color32>();
-                for (int i = 0; i < colors.Length; i += 397) samples.Add(colors[i]);
-                Require(samples.Count >= 32, "captura com geometria visível de " + PhaseNames[phase]);
-                File.WriteAllBytes(Path.Combine(outputDirectory, names[phase]), pixels.EncodeToPNG());
+                WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, names[phase]), PhaseNames[phase]);
+                if (HasPowerPracticeMarker(phase, RoomsPerPhase - 1))
+                {
+                    director.roomIndex = RoomsPerPhase - 1;
+                    director.roomCenter = Vector2.right * (director.roomIndex * RoomSpacing);
+                    director.levelRoot = geometry;
+                    director.BuildPowerPracticeMarker();
+                    Vector3 marker = director.powerPracticeMarker.transform.position;
+                    camera.transform.position = new Vector3(marker.x - 1.4f, marker.y, -10f);
+                    camera.orthographicSize = 3.8f;
+                    string name = phase == 0 ? "04-marco-do-crescente.png" : "05-marco-do-estouro.png";
+                    WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, name), "marco de prática de " + PhaseNames[phase]);
+                    camera.transform.position = new Vector3(RoomSpacing, 0f, -10f);
+                    camera.orthographicSize = 15f;
+                }
                 DestroyImmediate(geometry);
             }
             camera.targetTexture = null;
@@ -107,6 +122,19 @@ public sealed partial class ScadrykGameDirector
             RenderTexture.ReleaseTemporary(render);
             DestroyImmediate(pixels);
         }
+    }
+
+    private static void WritePreviewPng(Camera camera, Texture2D pixels, string path, string subject)
+    {
+        camera.Render();
+        RenderTexture.active = camera.targetTexture;
+        pixels.ReadPixels(new Rect(0, 0, pixels.width, pixels.height), 0, 0);
+        pixels.Apply();
+        Color32[] colors = pixels.GetPixels32();
+        var samples = new HashSet<Color32>();
+        for (int i = 0; i < colors.Length; i += 397) samples.Add(colors[i]);
+        Require(samples.Count >= 32, "captura com geometria visível de " + subject);
+        File.WriteAllBytes(path, pixels.EncodeToPNG());
     }
 
     private static void ValidateCombatCoverInEditor()
@@ -2611,6 +2639,9 @@ public sealed partial class ScadrykGameDirector
             {
                 if (phaseIndex < 2 && !statusMessage.Contains(PowerAcquisitionHint(phaseIndex, InputBinding(phaseIndex + 3))))
                 { SmokeFail("O aviso de aquisição não ensinou o efeito do poder da fase " + phaseIndex); yield break; }
+                if (phaseIndex < 2 && (powerPracticeMarker == null || powerPracticeMarker.GetComponent<Collider2D>() != null ||
+                    !ActiveRoomHasWalkableRoute(roomCenter, powerPracticeMarker.transform.position)))
+                { SmokeFail("O marco de treino faltou ou bloqueou a rota após o guardião"); yield break; }
                 float targetDistance = phaseIndex == 2 ? 5.5f : 2.75f;
                 Physics2D.SyncTransforms();
                 if (!TryPlaceSmokePowerTarget(player.transform.position, targetDistance, out Vector2 testDirection, out Vector2 targetPosition))

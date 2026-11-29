@@ -632,7 +632,11 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         if (director != null) director.RecordPowerUse(index);
         offensiveRecoveryUntil = Time.time + AbilityRecoveryFor(index);
         Vector2 origin = transform.position;
-        if (director != null) director.TryRevealSecret(index, origin, direction);
+        if (director != null)
+        {
+            director.TryPracticePower(index, origin, direction);
+            director.TryRevealSecret(index, origin, direction);
+        }
         if (index == 0) ScadrykEffects.AbilityCrescent(origin, direction);
         else if (index == 1) ScadrykEffects.AbilitySaltburst(origin, ScadrykEffects.AbilitySaltburstVisualDiameter(radius));
         else ScadrykEffects.AbilityTidebreaker(origin, direction);

@@ -7,6 +7,7 @@ public sealed partial class ScadrykGameDirector
     private SpriteRenderer witnessReflectionRenderer;
     private Transform witnessVisualTransform;
     private readonly Sprite[] sideRouteGroundSprites = new Sprite[3];
+    private GameObject powerPracticeMarker;
     private int activatedAnchorMask;
     private const float WorldSecretHintRadius = 3.2f;
     private const float WorldSecretRevealRadius = 4.2f;
@@ -682,6 +683,47 @@ public sealed partial class ScadrykGameDirector
         ShowStatus(WorldSecretHint(power), 6f);
         worldSecretHintShown = true;
         return true;
+    }
+
+    internal static bool HasPowerPracticeMarker(int phase, int room) =>
+        (phase == 0 || phase == 1) && room == RoomsPerPhase - 1;
+
+    private void BuildPowerPracticeMarker()
+    {
+        if (!HasPowerPracticeMarker(phaseIndex, roomIndex) || powerPracticeMarker != null) return;
+        Vector2 position = roomCenter + new Vector2(2.85f, -2.65f);
+        Color accent = PhaseAccentColors[phaseIndex];
+        powerPracticeMarker = MakeDecoration(levelRoot.transform, "Optional power practice marker", position,
+            Vector2.one * 1.25f, Color.white, true, 3);
+        int spriteIndex = phaseIndex == 0 ? 7 : 8;
+        if (environmentSprites != null && environmentSprites.Length > spriteIndex)
+            powerPracticeMarker.GetComponent<SpriteRenderer>().sprite = environmentSprites[spriteIndex];
+        GameObject glyph = MakeDecoration(powerPracticeMarker.transform, "Practice mark", position,
+            Vector2.one * 1.38f, new Color(accent.r, accent.g, accent.b, 0.5f), true, 2);
+        Sprite powerArt = phaseIndex == 0 ? ScadrykEffects.VerdantCrescentSprite : ScadrykEffects.SaltburstSprite;
+        if (powerArt != null)
+        {
+            glyph.GetComponent<SpriteRenderer>().sprite = powerArt;
+            glyph.transform.localScale = Vector3.one * (1.38f / powerArt.bounds.size.x);
+        }
+    }
+
+    internal static bool PowerPracticeHit(int expectedPower, int castPower, Vector2 target, Vector2 origin, Vector2 direction) =>
+        castPower == expectedPower && ScadrykPlayerController.AbilityFootprintContainsPoint(castPower, target, origin, direction) &&
+        !ScadrykPlayerController.AbilityPathIsBlocked(castPower, origin, target);
+
+    internal void TryPracticePower(int power, Vector2 origin, Vector2 direction)
+    {
+        if (powerPracticeMarker == null) return;
+        Vector2 target = powerPracticeMarker.transform.position;
+        if (!PowerPracticeHit(phaseIndex, power, target, origin, direction)) return;
+
+        ScadrykEffects.Ring(target, 1.75f, PhaseAccentColors[phaseIndex], 0.34f);
+        powerPracticeMarker.GetComponent<SpriteRenderer>().color = new Color(0.57f, 0.66f, 0.65f, 0.82f);
+        powerPracticeMarker.transform.GetChild(0).gameObject.SetActive(false);
+        powerPracticeMarker = null;
+        ShowStatus(power == 0 ? "O Crescente alcançou o marco à frente de Nara." :
+            "O Estouro alcançou o marco próximo a Nara.", 3.5f);
     }
 
     internal const float SideRouteHintRadius = 3.4f;
