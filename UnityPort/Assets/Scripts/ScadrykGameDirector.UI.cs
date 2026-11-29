@@ -6,6 +6,8 @@ public sealed partial class ScadrykGameDirector
     private readonly GUIContent miniMapHeaderContent = new GUIContent();
     private readonly GUIContent interactionPromptContent = new GUIContent();
     private readonly GUIContent finalBossStageContent = new GUIContent();
+    private readonly GUIContent titleCheckpointContent = new GUIContent();
+    private bool titleCheckpointLoaded, titleHasCheckpoint;
     private readonly GUIContent offscreenTargetContent = new GUIContent();
     private readonly GUIContent worldMapLegendContent = new GUIContent("TRÊS BIOMAS · NOVE SALAS · ↑/↓ DESVIO · ◇ PENDENTE · ◆ LIBERADO · SELADO = BLOQUEADO");
     private readonly GUIContent[] mapRoomContents = CreateMapRoomContents();
@@ -1299,15 +1301,33 @@ public sealed partial class ScadrykGameDirector
             buttonY + buttonStep * 2f + buttonHeight <= footerTop && footerTop + footerHeight <= screenHeight;
     }
 
-    internal static string CheckpointSummary(int phase, int room, bool guardianDefeated = false, bool finalBossDefeated = false)
+    internal static string CheckpointSummary(int phase, int room, bool guardianDefeated = false, bool finalBossDefeated = false,
+        bool exitUnlocked = false, int anchorMask = 0, bool endingMemoryRead = true)
     {
         phase = Mathf.Clamp(phase, 0, PhaseNames.Length - 1);
         room = Mathf.Clamp(room, 0, RoomsPerPhase - 1);
-        string location = "Retomar: " + PhaseNames[phase] + " · " + MapRoomLabel(phase, room) + " · sala " + (room + 1) + "/" + RoomsPerPhase;
-        if (ShouldRestoreFinalBossDefeat(phase, room, finalBossDefeated)) return location + " · portal colossal aberto";
+        string location = PhaseNames[phase] + "\nSala " + (room + 1) + "/" + RoomsPerPhase + " · " + roomNames[phase][room];
+        if (ShouldRestoreFinalBossDefeat(phase, room, finalBossDefeated))
+            return location + (endingMemoryRead ? "\nArauto vencido · portal colossal aberto" : "\nArauto vencido · lembrança final pendente");
         if (ShouldRestoreDefeatedGuardian(phase, room, guardianDefeated))
-            return location + (phase == PhaseNames.Length - 1 ? " · último guardião vencido; Arauto aguarda" : " · guardião vencido; portal aberto");
+            return location + (phase == PhaseNames.Length - 1 ? "\nÚltimo guardião vencido · Arauto aguarda" : "\nGuardião vencido · portal aberto");
+        if (exitUnlocked && SupportsSavedRoomExit(phase, room)) return location + "\nPortal aberto";
+        if (phase == 2 && room == 1 && (anchorMask & 1) != 0)
+            return location + ((anchorMask & 2) != 0 ? "\nFarol e sino ativados" : "\nFarol ativado · falta o sino");
+        if (phase == 1 && room == 1 && (anchorMask & 3) != 0)
+            return location + ((anchorMask & 3) == 3 ? "\nDois cristais ativados" : "\nUm cristal ativado · falta outro");
         return location;
+    }
+
+    private void ReadTitleCheckpoint()
+    {
+        if (titleCheckpointLoaded) return;
+        titleCheckpointLoaded = true;
+        const string prefix = "Scadryk.";
+        titleHasCheckpoint = TryLoadCheckpoint(prefix, out int phase, out int room, out bool exitUnlocked, out int anchorMask);
+        titleCheckpointContent.text = titleHasCheckpoint ? CheckpointSummary(phase, room,
+            HasGuardianDefeatProgress(prefix, phase), HasFinalBossDefeatProgress(prefix),
+            exitUnlocked, anchorMask, HasReadEndingMemory(prefix)) : null;
     }
 
     private void DrawOverlay()
@@ -1339,11 +1359,9 @@ public sealed partial class ScadrykGameDirector
         float buttonWidth = Mathf.Min(230f, Screen.width - 32f);
         float titleHeight = compact ? 42f : 52f;
         float messageTop = top + (compact ? 42f : 48f);
-        string message = showTitle && !victory && !confirmNewJourney &&
-            TryLoadCheckpoint("Scadryk.", out int savedPhase, out int savedRoom)
-                ? CheckpointSummary(savedPhase, savedRoom,
-                    HasGuardianDefeatProgress("Scadryk.", savedPhase), HasFinalBossDefeatProgress("Scadryk."))
-                : OverlayMessage(confirmNewJourney, victory, showTitle, victoryOptionalSealCount);
+        if (showTitle) ReadTitleCheckpoint();
+        bool showSavedLocation = showTitle && !victory && !confirmNewJourney && titleHasCheckpoint;
+        string message = showSavedLocation ? titleCheckpointContent.text : OverlayMessage(confirmNewJourney, victory, showTitle, victoryOptionalSealCount);
         float messageHeight = compact ? (pauseMapMenu ? 68f : ultraCompactTitleMenu ? 66f : 86f) : 62f;
         bool compactTitleMenu = showTitle && !victory && !confirmNewJourney;
         bool compressedTitleMenu = compactTitleMenu && Screen.height < 600f;
@@ -1366,9 +1384,15 @@ public sealed partial class ScadrykGameDirector
             messageHeight = Mathf.Min(maxTextHeight, Mathf.Max(messageHeight, preferredTextHeight));
             buttonY = Mathf.Max(buttonY, messageTop + messageHeight + (compact ? 8f : 12f));
         }
+        else if (showSavedLocation)
+        {
+            messageHeight = Mathf.Max(0f, buttonY - messageTop - 8f);
+            while (centeredBodyStyle.fontSize > 12 && centeredBodyStyle.CalcHeight(titleCheckpointContent, messageWidth) > messageHeight)
+                centeredBodyStyle.fontSize--;
+        }
         GUI.Label(new Rect(center - titleWidth * 0.5f, top, titleWidth, titleHeight), heading, centeredTitleStyle);
         GUI.Label(new Rect(center - messageWidth * 0.5f, messageTop, messageWidth, messageHeight), message, centeredBodyStyle);
-        if (victory) centeredBodyStyle.fontSize = originalMessageFontSize;
+        if (victory || showSavedLocation) centeredBodyStyle.fontSize = originalMessageFontSize;
         if (confirmNewJourney)
         {
             if (OverlayButton(new Rect(center - buttonWidth * 0.5f, buttonY, buttonWidth, buttonHeight), "Apagar e começar", 0)) StartNewGame();
@@ -1378,7 +1402,7 @@ public sealed partial class ScadrykGameDirector
         }
         if (showTitle)
         {
-            bool hasCheckpoint = HasCheckpoint("Scadryk.");
+            bool hasCheckpoint = titleHasCheckpoint;
             float titleButtonStep = buttonY + buttonStep;
             if (OverlayButton(new Rect(center - buttonWidth * 0.5f, buttonY, buttonWidth, buttonHeight), hasCheckpoint ? "Continuar jornada" : "Começar jornada", 0)) BeginJourney();
             if (hasCheckpoint)

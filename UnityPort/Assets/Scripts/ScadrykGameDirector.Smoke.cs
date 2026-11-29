@@ -64,6 +64,12 @@ public sealed partial class ScadrykGameDirector
             NaraDepartureProgress(NimaDepartureDuration + 0.4f, 0.82f) > 0f &&
             NaraDepartureProgress(NimaDepartureDuration + 0.83f, 0.82f) == 1f,
             "Nima conclui a travessia antes de Nara começar a entrar");
+        Require(CheckpointSummary(2, 1, anchorMask: 1).Contains("Farol ativado · falta o sino") &&
+            !CheckpointSummary(2, 1, anchorMask: 2).Contains("ativado") &&
+            CheckpointSummary(1, 1, anchorMask: 2).Contains("Um cristal ativado") &&
+            CheckpointSummary(1, 1, exitUnlocked: true, anchorMask: 3).EndsWith("Portal aberto") &&
+            CheckpointSummary(2, 2, true, true, endingMemoryRead: false).EndsWith("lembrança final pendente"),
+            "menu inicial mostra a retomada do portal, dos sinais e da lembrança final");
         string[] args = System.Environment.GetCommandLineArgs();
         int mapCapture = System.Array.IndexOf(args, "-scadryk-map-captures");
         if (mapCapture >= 0)
@@ -992,7 +998,7 @@ public sealed partial class ScadrykGameDirector
         string defeatedArautoLocation = CheckpointSummary(2, 2, true, true);
         if (!savedLocation.Contains("Costa das Badaladas") || !savedLocation.Contains("Bóias") || !savedLocation.Contains("2/3") ||
             !clampedLocation.Contains("Margens do Primeiro Eco") || !clampedLocation.Contains("3/3") ||
-            !defeatedGuardianLocation.Contains("último guardião vencido") || !defeatedGuardianLocation.Contains("Arauto aguarda") ||
+            !defeatedGuardianLocation.Contains("Último guardião vencido") || !defeatedGuardianLocation.Contains("Arauto aguarda") ||
             !defeatedArautoLocation.Contains("portal colossal aberto"))
         { SmokeFail("O resumo do checkpoint não identifica ou limita corretamente bioma e sala salvos"); yield break; }
         Debug.Log("SCADRYK_SMOKE: resumo do checkpoint identifica bioma e sala e limita dados fora da faixa");

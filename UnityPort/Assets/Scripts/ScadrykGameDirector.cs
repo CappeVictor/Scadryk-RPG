@@ -711,6 +711,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
     {
         if (player != null && !victory) SaveProgress(phaseIndex, roomIndex);
         RecordRoomSession();
+        titleCheckpointLoaded = false;
         showTitle = true;
         victory = false;
         isPaused = false;
