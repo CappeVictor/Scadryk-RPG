@@ -30,6 +30,22 @@ public sealed partial class ScadrykGameDirector
                 ScadrykSettings.Key(1, keyPrefix) == KeyCode.G && ScadrykSettings.PadButton(1, padPrefix) == 19 &&
                 ScadrykSettings.PadButton(ScadrykSettings.UnclearAttackAction, padPrefix) == 9;
 
+            PlayerPrefs.SetInt(keyPrefix + "0", (int)KeyCode.M);
+            PlayerPrefs.SetInt(keyPrefix + "1", (int)KeyCode.Space);
+            PlayerPrefs.SetInt(keyPrefix + "2", (int)KeyCode.Space);
+            PlayerPrefs.SetInt(padPrefix + "0", 9);
+            PlayerPrefs.SetInt(padPrefix + "6", 7);
+            PlayerPrefs.SetInt(unclearPadKey, 9);
+            ScadrykSettings.ClearReservedBindings(keyPrefix, padPrefix, unclearPadKey);
+            bool conflictsRecovered = ScadrykSettings.Key(0, keyPrefix) == KeyCode.LeftShift &&
+                ScadrykSettings.Key(1, keyPrefix) == KeyCode.Space && ScadrykSettings.Key(2, keyPrefix) == KeyCode.Q &&
+                ScadrykSettings.PadButton(0, padPrefix) == 9 && ScadrykSettings.PadButton(1, padPrefix) == 19 &&
+                ScadrykSettings.PadButton(6, padPrefix) == 3 &&
+                ScadrykSettings.PadButton(ScadrykSettings.UnclearAttackAction, padPrefix) == 0;
+            ScadrykSettings.ClearReservedBindings(keyPrefix, padPrefix, unclearPadKey);
+            conflictsRecovered &= ScadrykSettings.Key(0, keyPrefix) == KeyCode.LeftShift &&
+                ScadrykSettings.PadButton(ScadrykSettings.UnclearAttackAction, padPrefix) == 0;
+
             PlayerPrefs.SetInt(keyPrefix + "0", (int)KeyCode.F);
             PlayerPrefs.SetInt(padPrefix + "0", 19);
             ScadrykSettings.ResetKeyboardBindings(keyPrefix);
@@ -47,7 +63,8 @@ public sealed partial class ScadrykGameDirector
                 gamepadDefaultsRestored &= ScadrykSettings.PadButton(i, padPrefix) == defaultButtons[i];
             gamepadDefaultsRestored &= ScadrykSettings.PadButton(ScadrykSettings.UnclearAttackAction, padPrefix) == 9;
             bool keyboardSurvivedGamepadReset = ScadrykSettings.Key(1, keyPrefix) == KeyCode.G;
-            return reservedBindingsCleared && keyboardDefaultsRestored && gamepadSurvivedKeyboardReset && gamepadDefaultsRestored && keyboardSurvivedGamepadReset;
+            return reservedBindingsCleared && conflictsRecovered && keyboardDefaultsRestored &&
+                gamepadSurvivedKeyboardReset && gamepadDefaultsRestored && keyboardSurvivedGamepadReset;
         }
         finally
         {

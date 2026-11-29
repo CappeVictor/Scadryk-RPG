@@ -245,39 +245,65 @@ public static class ScadrykSettings
 
     internal static void ClearReservedBindings(string keyPrefix, string padPrefix, string unclearPadKey)
     {
-        bool changed = false;
+        var keyboardKeys = new string[Defaults.Length];
+        var keyboardDefaults = new int[Defaults.Length];
         for (int i = 0; i < Defaults.Length; i++)
         {
-            KeyCode saved = (KeyCode)PlayerPrefs.GetInt(keyPrefix + i, (int)Defaults[i]);
-            if (CanBindKey(saved)) continue;
-            PlayerPrefs.DeleteKey(keyPrefix + i);
-            changed = true;
+            keyboardKeys[i] = keyPrefix + i;
+            keyboardDefaults[i] = (int)Defaults[i];
         }
+
+        var gamepadKeys = new string[PadDefaults.Length + 1];
+        var gamepadDefaults = new int[gamepadKeys.Length];
         for (int i = 0; i < PadDefaults.Length; i++)
         {
-            int saved = PlayerPrefs.GetInt(padPrefix + i, PadDefaults[i]);
-            if (CanBindPadButton(saved)) continue;
-            PlayerPrefs.DeleteKey(padPrefix + i);
-            changed = true;
+            gamepadKeys[i] = padPrefix + i;
+            gamepadDefaults[i] = PadDefaults[i];
         }
-        int unclearPad = Mathf.Clamp(PlayerPrefs.GetInt(unclearPadKey, DefaultUnclearAttackPadButton), 0, PadButtons.Length - 1);
-        bool padConflict = !CanBindPadButton(unclearPad);
-        for (int i = 0; i < PadDefaults.Length; i++)
-            padConflict |= PlayerPrefs.GetInt(padPrefix + i, PadDefaults[i]) == unclearPad;
-        if (padConflict)
+        gamepadKeys[PadDefaults.Length] = unclearPadKey;
+        gamepadDefaults[PadDefaults.Length] = DefaultUnclearAttackPadButton;
+
+        bool keyboardChanged = RepairBindings(keyboardKeys, keyboardDefaults, value => CanBindKey((KeyCode)value));
+        bool gamepadChanged = RepairBindings(gamepadKeys, gamepadDefaults, CanBindPadButton);
+        if (keyboardChanged || gamepadChanged) PlayerPrefs.Save();
+    }
+
+    private static bool RepairBindings(string[] keys, int[] defaults, System.Predicate<int> allowed)
+    {
+        const int unassigned = -1;
+        var bindings = new int[keys.Length];
+        var used = new System.Collections.Generic.HashSet<int>();
+        for (int i = 0; i < keys.Length; i++)
         {
-            for (int candidate = 0; candidate < PadButtons.Length; candidate++)
+            int saved = PlayerPrefs.GetInt(keys[i], unassigned);
+            bindings[i] = allowed(saved) && used.Add(saved) ? saved : unassigned;
+        }
+
+        // Keep valid saved assignments first, then use each action's own default when free.
+        for (int i = 0; i < bindings.Length; i++)
+            if (bindings[i] == unassigned && used.Add(defaults[i])) bindings[i] = defaults[i];
+
+        bool changed = false;
+        for (int i = 0; i < bindings.Length; i++)
+        {
+            if (bindings[i] == unassigned)
             {
-                if (!CanBindPadButton(candidate)) continue;
-                bool occupied = false;
-                for (int i = 0; i < PadDefaults.Length; i++)
-                    occupied |= PlayerPrefs.GetInt(padPrefix + i, PadDefaults[i]) == candidate;
-                if (!occupied) { unclearPad = candidate; break; }
+                // There are as many distinct defaults as actions, so one is still free.
+                foreach (int candidate in defaults)
+                {
+                    if (!used.Add(candidate)) continue;
+                    bindings[i] = candidate;
+                    break;
+                }
             }
-            PlayerPrefs.SetInt(unclearPadKey, unclearPad);
+
+            int previous = PlayerPrefs.GetInt(keys[i], defaults[i]);
+            if (previous == bindings[i]) continue;
+            if (bindings[i] == defaults[i]) PlayerPrefs.DeleteKey(keys[i]);
+            else PlayerPrefs.SetInt(keys[i], bindings[i]);
             changed = true;
         }
-        if (changed) PlayerPrefs.Save();
+        return changed;
     }
 
     public static void ClearReservedBindings() => ClearReservedBindings("Scadryk.Key.", "Scadryk.Pad.");
