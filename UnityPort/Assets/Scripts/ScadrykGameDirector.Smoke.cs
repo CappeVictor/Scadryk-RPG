@@ -184,6 +184,15 @@ public sealed partial class ScadrykGameDirector
                 !director.TryGetAnchorPrompt(root.transform.Find("Answered Coast beacon resonator").position, out _, out _, out _),
                 "comando de ressonância aparece só perto do próximo sinal alcançável");
 
+            director.anchorsActivated = director.anchorsRequired;
+            director.portalSprite = LoadSingleSprite("AncientPortal", 600f);
+            director.UnlockExit(restoringCheckpoint: true);
+            DestroyImmediate(director.roomExit.gameObject);
+            director.SaveProgress(phase, room, prefix);
+            Require(director.roomExit == null && TryLoadCheckpoint(prefix, out int pendingPhase, out int pendingRoom, out bool unlocked) &&
+                pendingPhase == phase && pendingRoom == room && unlocked,
+                "fechar durante a travessia preserva a saída depois de apagar a animação");
+
             WriteCheckpoint(prefix, 2, 2);
             PlayerPrefs.SetString(CheckpointProgressKey(prefix), "{\"version\":1,\"phase\":0}");
             Require(TryLoadCheckpoint(prefix, out int recoveredPhase, out int recoveredRoom) &&

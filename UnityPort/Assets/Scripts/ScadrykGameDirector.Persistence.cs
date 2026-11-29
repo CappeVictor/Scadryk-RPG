@@ -193,11 +193,11 @@ public sealed partial class ScadrykGameDirector
         bool hasVictory, bool titleVisible, bool openingStoryVisible, bool smokeMode) =>
         appPaused && ShouldSaveCheckpointOnQuit(hasPlayer, hasVictory, titleVisible, openingStoryVisible, smokeMode);
 
-    private void SaveProgress(int phase, int room)
+    private void SaveProgress(int phase, int room, string keyPrefix = "Scadryk.")
     {
         if (smokeRun) return;
         bool isCurrentRoom = phase == phaseIndex && room == roomIndex;
-        WriteCheckpoint("Scadryk.", phase, room, isCurrentRoom && roomExit != null,
+        WriteCheckpoint(keyPrefix, phase, room, isCurrentRoom && roomExitUnlocked,
             isCurrentRoom ? activatedAnchorMask : 0);
     }
 

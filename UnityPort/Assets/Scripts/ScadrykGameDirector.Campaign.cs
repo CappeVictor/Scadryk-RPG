@@ -96,6 +96,7 @@ public sealed partial class ScadrykGameDirector
             Destroy(levelRoot);
         }
         roomExit = null;
+        roomExitUnlocked = false;
         if (newGame || phaseIndex != newPhase)
             System.Array.Clear(clearedRooms, 0, clearedRooms.Length);
         activeEnemies.Clear();
@@ -453,6 +454,7 @@ public sealed partial class ScadrykGameDirector
         Color portalColor = finalPortal ? new Color(0.8f, 0.26f, 1f) : PhaseAccentColors[phaseIndex];
         float portalSize = PortalDiameterFor(phaseIndex, roomIndex);
         roomExit = ScadrykPortalVisual.Spawn(levelRoot.transform, exitPosition, portalSprite, portalColor, portalSize);
+        roomExitUnlocked = true;
         if (!restoringCheckpoint && SupportsSavedRoomExit(phaseIndex, roomIndex)) SaveProgress(phaseIndex, roomIndex);
         ScadrykAudio.Play(ScadrykCue.Portal);
         statusMessage = finalPortal
@@ -623,7 +625,7 @@ public sealed partial class ScadrykGameDirector
         bool interludeWasPending = resumeFinalGuardianInterlude;
         string deathSource = player != null ? player.LastDamageSource : null;
         if (player != null) player.ResetCombatCooldowns();
-        BuildPhase(phaseIndex, roomIndex, false, true, restoreOpenExit: roomExit != null,
+        BuildPhase(phaseIndex, roomIndex, false, true, restoreOpenExit: roomExitUnlocked,
             restoreAnchorMask: activatedAnchorMask);
         resumeFinalGuardianInterlude = ShouldContinueFinalGuardianInterludeAfterRestart(interludeWasPending, resumeFinalGuardianInterlude);
         StartFinalGuardianInterlude();

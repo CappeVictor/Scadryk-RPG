@@ -68,6 +68,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
     private ScadrykCameraFollow follow;
     private GameObject levelRoot, witnessObject;
     private ScadrykPortalVisual roomExit;
+    private bool roomExitUnlocked;
     private GameObject bossStagePulse;
     private int witnessLine;
 #if UNITY_EDITOR || SCADRYK_SMOKE
