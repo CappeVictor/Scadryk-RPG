@@ -109,7 +109,7 @@ Não instale o pacote Unity antigo `com.unity.ide.vscode`: ele foi descontinuado
 1. Instale/abra o Unity Hub e instale o Editor `6000.6.9f1`. O módulo Windows Build Support só é necessário para gerar o executável.
 2. Em **Projects**, escolha **Add > Add project from disk** e selecione a pasta `UnityPort` deste repositório (a pasta que contém `Assets`, `Packages` e `ProjectSettings`). Aguarde a primeira importação dos assets terminar.
 3. No Unity, abra `Assets/Scenes/ScadrykDemo.unity` e pressione **Play** na barra superior. O VS Code não executa o jogo sozinho; ele serve para editar o código C#.
-4. Comece pelo menu. Limpe os Ecos e conclua o objetivo indicado em cada sala; quando o portal surgir, espere a animação de abertura terminar, aproxime-se e use o comando de interação mostrado na tela (padrão **E** no teclado ou **Y** no controle). Complete as nove salas para concluir os três biomas e enfrentar o Arauto.
+4. Comece pelo menu. Limpe os Ecos e conclua o objetivo indicado em cada sala; quando o portal surgir, espere a animação de abertura terminar, aproxime-se e use o comando de interação mostrado na tela (padrão **E** no teclado ou **Y** no controle). Complete as nove salas para concluir os três biomas e enfrentar o Arauto. Na revisão de desenvolvimento `9fbf1aa`, ao entrar no alcance de um portal aberto ou do sino do Arauto, aparece a ação com o comando configurado. O portal colossal mostra **Encerrar a jornada**.
 
 ### Jogar a build Windows pronta
 
