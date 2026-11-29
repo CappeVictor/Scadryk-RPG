@@ -190,7 +190,8 @@ public sealed partial class ScadrykGameDirector
     private void RefreshHudObjectiveCache()
     {
         int bindingRevision = ScadrykSettings.BindingRevision;
-        int lesson = FirstRoomCombatLesson(phaseIndex, roomIndex, enemiesRemaining, firstRoomLandedCut, firstRoomDodged);
+        int lesson = FirstRoomCombatLesson(phaseIndex, roomIndex, enemiesRemaining, firstRoomLandedCut, firstRoomDodged,
+            FirstRoomAttackIsAnnounced());
         if (cachedHudObjectivePhase == phaseIndex && cachedHudObjectiveRoom == roomIndex &&
             cachedHudObjectiveLesson == lesson &&
             cachedHudObjectiveEnemies == enemiesRemaining && cachedHudObjectiveAnchors == anchorsActivated &&
@@ -383,6 +384,8 @@ public sealed partial class ScadrykGameDirector
             if (enemy == null) continue;
             if (enemy.IsExposed) exposedCount++;
             if (!enemy.TryGetWindupAttackLabel(out string label, out float secondsUntilImpact)) continue;
+            if (IsFirstCombatRoom && !firstRoomDodged)
+                label += " · esquive (" + InputBinding(1) + ")";
             if (label == first) { firstImpact = Mathf.Min(firstImpact, secondsUntilImpact); continue; }
             if (label == second) { secondImpact = Mathf.Min(secondImpact, secondsUntilImpact); continue; }
             if (secondsUntilImpact < firstImpact)

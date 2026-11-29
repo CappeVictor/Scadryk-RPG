@@ -192,6 +192,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     public int FinalStage => !isFinalBoss ? 0 : Health01 > 0.7f ? 1 : Health01 > 0.35f ? 2 : 3;
     public int DisplayStage => !isFinalBoss ? 0 : isWindup ? queuedFinalStage : FinalStage;
     public int BiomeIndex => biomeIndex;
+    internal bool HasActiveWindup => !dead && isWindup && Time.time < windupEndsAt;
 
     internal bool ContributesToCombatMusic(Vector2 playerPosition)
     {

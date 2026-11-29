@@ -269,17 +269,29 @@ public sealed partial class ScadrykGameDirector
             ". " + ScadrykEnemyHealth.GuardianCounterplay(phase) + ".";
     }
 
-    internal static int FirstRoomCombatLesson(int phase, int room, int enemies, bool landedCut, bool dodged)
+    private bool IsFirstCombatRoom => phaseIndex == 0 && roomIndex == 0 && enemiesRemaining > 0;
+
+    private bool FirstRoomAttackIsAnnounced()
+    {
+        if (!IsFirstCombatRoom) return false;
+        foreach (ScadrykEnemyHealth enemy in activeEnemies)
+            if (enemy != null && enemy.HasActiveWindup) return true;
+        return false;
+    }
+
+    internal static int FirstRoomCombatLesson(int phase, int room, int enemies, bool landedCut, bool dodged, bool attackAnnounced)
     {
         if (phase != 0 || room != 0 || enemies <= 0) return 0;
+        if (attackAnnounced && !dodged) return 2;
         if (!landedCut) return 1;
-        return dodged ? 0 : 2;
+        return dodged ? 0 : 3;
     }
 
     internal static string FirstRoomCombatInstruction(int lesson, string attackBinding, string dodgeBinding) => lesson switch
     {
         1 => "Aproxime-se, mire no Eco e ataque (" + attackBinding + ").",
         2 => "Esquive do golpe marcado (" + dodgeBinding + ").",
+        3 => "Observe o Eco. Quando o chão acender, esquive (" + dodgeBinding + ").",
         _ => string.Empty
     };
 
@@ -290,7 +302,7 @@ public sealed partial class ScadrykGameDirector
 
     internal void RecordFirstRoomDodge()
     {
-        if (phaseIndex == 0 && roomIndex == 0) firstRoomDodged = true;
+        if (!firstRoomDodged && FirstRoomAttackIsAnnounced()) firstRoomDodged = true;
     }
 
     internal float ScheduleEnemyAttackStart(float requestedAt) =>

@@ -228,14 +228,17 @@ public sealed partial class ScadrykGameDirector
             GuardianCombatObjective(1) != "Derrote a Vigia do Sal. Passe entre as linhas." ||
             GuardianCombatObjective(2) != "Derrote o Vigia do Coro. Saia do círculo.")
         { SmokeFail("Os objetivos dos guardiões perderam as instruções de faixa, salva ou pulso"); yield break; }
-        if (FirstRoomCombatInstruction(FirstRoomCombatLesson(0, 0, 1, false, false), "F", "B") !=
+        if (FirstRoomCombatInstruction(FirstRoomCombatLesson(0, 0, 1, false, false, false), "F", "B") !=
                 "Aproxime-se, mire no Eco e ataque (F)." ||
-            FirstRoomCombatInstruction(FirstRoomCombatLesson(0, 0, 1, true, false), "F", "B") !=
+            FirstRoomCombatInstruction(FirstRoomCombatLesson(0, 0, 1, false, false, true), "F", "B") !=
                 "Esquive do golpe marcado (B)." ||
-            FirstRoomCombatLesson(0, 0, 1, true, true) != 0 ||
-            FirstRoomCombatLesson(0, 0, 0, false, false) != 0 ||
-            FirstRoomCombatLesson(1, 0, 1, false, false) != 0 ||
-            FirstRoomCombatLesson(0, 1, 1, false, false) != 0)
+            FirstRoomCombatInstruction(FirstRoomCombatLesson(0, 0, 1, true, false, false), "F", "B") !=
+                "Observe o Eco. Quando o chão acender, esquive (B)." ||
+            FirstRoomCombatLesson(0, 0, 1, false, true, true) != 1 ||
+            FirstRoomCombatLesson(0, 0, 1, true, true, true) != 0 ||
+            FirstRoomCombatLesson(0, 0, 0, false, false, true) != 0 ||
+            FirstRoomCombatLesson(1, 0, 1, false, false, true) != 0 ||
+            FirstRoomCombatLesson(0, 1, 1, false, false, true) != 0)
         { SmokeFail("A lição de combate perdeu os vínculos ou bloqueou a transição para o objetivo da sala"); yield break; }
         bool[] blockedHeadings = new bool[10];
         blockedHeadings[0] = true;
