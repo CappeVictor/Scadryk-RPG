@@ -4,6 +4,7 @@
 [Bb]uild/
 [Bb]uilds/
 [Bb]uildSmoke/
+.build-staging/
 [Ll]ogs/
 [Uu]ser[Ss]ettings/
 .vs/
