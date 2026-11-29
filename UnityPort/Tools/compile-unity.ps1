@@ -1,5 +1,6 @@
 param(
-    [string]$UnityEditorPath
+    [string]$UnityEditorPath,
+    [string]$MapCaptureDirectory
 )
 
 $ErrorActionPreference = 'Stop'
@@ -27,6 +28,10 @@ $editorArguments = @(
     '-executeMethod', 'ScadrykGameDirector.ValidateCampaignRulesInEditor',
     '-logFile', ('"{0}"' -f $logPath)
 )
+if ($MapCaptureDirectory) {
+    $capturePath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($MapCaptureDirectory)
+    $editorArguments += @('-scadryk-map-captures', ('"{0}"' -f $capturePath))
+}
 $unityProcess = Start-Process -FilePath $UnityEditorPath -ArgumentList $editorArguments -WindowStyle Hidden -Wait -PassThru
 $unityExitCode = $unityProcess.ExitCode
 $licenseError = Select-String -LiteralPath $logPath -Pattern 'No valid Unity Editor license found|Please activate your license' -ErrorAction SilentlyContinue

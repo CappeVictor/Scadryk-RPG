@@ -31,7 +31,68 @@ public sealed partial class ScadrykGameDirector
             PortalCanBeEntered(true, true) && PortalDiameterFor(2, 2) > PortalDiameterFor(1, 2) * 2f,
             "retomada do confronto final e travessia colossal");
         ValidateCombatCoverInEditor();
+        string[] args = System.Environment.GetCommandLineArgs();
+        int mapCapture = System.Array.IndexOf(args, "-scadryk-map-captures");
+        if (mapCapture >= 0)
+        {
+            if (mapCapture + 1 >= args.Length)
+                throw new System.ArgumentException("Informe o diretório das capturas de mapa.");
+            CaptureCampaignMapsInEditor(args[mapCapture + 1]);
+        }
         Debug.Log("SCADRYK_EDITOR_QA: PASS");
+    }
+
+    private static void CaptureCampaignMapsInEditor(string outputDirectory)
+    {
+        const int width = 1536, height = 640;
+        Directory.CreateDirectory(outputDirectory);
+        var scene = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
+        RenderTexture previous = RenderTexture.active;
+        var render = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
+        var pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
+        try
+        {
+            var root = new GameObject("Scadryk map preview");
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, scene);
+            var director = root.AddComponent<ScadrykGameDirector>();
+            director.LoadMapArt();
+            var camera = new GameObject("Map camera").AddComponent<Camera>();
+            camera.transform.SetParent(root.transform, false);
+            camera.enabled = false;
+            camera.scene = scene;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.orthographic = true;
+            camera.orthographicSize = 15f;
+            camera.transform.position = new Vector3(RoomSpacing, 0f, -10f);
+            camera.targetTexture = render;
+            string[] names = { "01-bosque.png", "02-bacia-de-sal.png", "03-costa-das-badaladas.png" };
+            for (int phase = 0; phase < PhaseNames.Length; phase++)
+            {
+                director.phaseIndex = phase;
+                var geometry = new GameObject(PhaseNames[phase]);
+                geometry.transform.SetParent(root.transform, false);
+                director.DrawPhaseMap(geometry.transform);
+                camera.backgroundColor = PhaseColors[phase] * 0.72f;
+                camera.Render();
+                RenderTexture.active = render;
+                pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                pixels.Apply();
+                Color32[] colors = pixels.GetPixels32();
+                var samples = new HashSet<Color32>();
+                for (int i = 0; i < colors.Length; i += 397) samples.Add(colors[i]);
+                Require(samples.Count >= 32, "captura com geometria visível de " + PhaseNames[phase]);
+                File.WriteAllBytes(Path.Combine(outputDirectory, names[phase]), pixels.EncodeToPNG());
+                DestroyImmediate(geometry);
+            }
+            camera.targetTexture = null;
+        }
+        finally
+        {
+            RenderTexture.active = previous;
+            UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene);
+            RenderTexture.ReleaseTemporary(render);
+            DestroyImmediate(pixels);
+        }
     }
 
     private static void ValidateCombatCoverInEditor()

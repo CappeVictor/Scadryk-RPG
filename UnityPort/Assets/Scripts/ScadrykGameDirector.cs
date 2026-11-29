@@ -158,26 +158,8 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
         ScadrykSettings.ApplyFullscreenPreference();
         ScadrykSettings.ApplyFrameRatePreference();
         if (smokeRun) BeginPlaytestSession();
-        EnsureSprites();
-        environmentSprites = LoadSheetRow("ScadrykEnvironment", 0, true);
-        phaseGroundSprites = new[] { LoadSingleSprite("ForestClearing", 80f), LoadSingleSprite("SaltBasin", 80f), LoadSingleSprite("BellCoast", 80f) };
-        phaseApproachGroundSprites = new[] {
-            LoadSingleSprite("ForestCausewayApproachGround", 80f),
-            LoadSingleSprite("SaltFlatsApproachGround", 80f),
-            LoadSingleSprite("BellTidewayApproachGround", 80f)
-        };
-        phaseCenterGroundSprites = new[] {
-            LoadSingleSprite("ForestAshFordGround", 80f),
-            LoadSingleSprite("BasinCrosswindGround", 80f),
-            LoadSingleSprite("BellwakeShelfGround", 80f)
-        };
-        phaseGuardianGroundSprites = new[] {
-            LoadSingleSprite("ForestGuardianArenaGround", 80f),
-            LoadSingleSprite("SaltGuardianArenaGround", 80f),
-            LoadSingleSprite("BellGuardianArenaGround", 80f)
-        };
+        LoadMapArt();
         phaseEnemySprites = new[] { LoadSingleSprite("Rootbound", 1200f), LoadSingleSprite("SaltCrawler", 1200f), LoadSingleSprite("BellWraith", 1200f) };
-        fallenWillowLogSprite = LoadSingleSprite("FallenWillowLog", 300f);
         portalSprite = LoadSingleSprite("AncientPortal", 600f);
         witnessSprite = LoadSingleSprite("DrownedMemory", 280f);
         nimaMemoryPortraitSprite = LoadSingleSprite("NimaMemoryPortrait", 420f);
@@ -197,6 +179,29 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
         if (smokeRun) { showTitle = false; StartCoroutine(SmokeCampaign()); }
 #endif
         ApplyPauseTimeScale();
+    }
+
+    private void LoadMapArt()
+    {
+        EnsureSprites();
+        environmentSprites = LoadSheetRow("ScadrykEnvironment", 0, true);
+        phaseGroundSprites = new[] { LoadSingleSprite("ForestClearing", 80f), LoadSingleSprite("SaltBasin", 80f), LoadSingleSprite("BellCoast", 80f) };
+        phaseApproachGroundSprites = new[] {
+            LoadSingleSprite("ForestCausewayApproachGround", 80f),
+            LoadSingleSprite("SaltFlatsApproachGround", 80f),
+            LoadSingleSprite("BellTidewayApproachGround", 80f)
+        };
+        phaseCenterGroundSprites = new[] {
+            LoadSingleSprite("ForestAshFordGround", 80f),
+            LoadSingleSprite("BasinCrosswindGround", 80f),
+            LoadSingleSprite("BellwakeShelfGround", 80f)
+        };
+        phaseGuardianGroundSprites = new[] {
+            LoadSingleSprite("ForestGuardianArenaGround", 80f),
+            LoadSingleSprite("SaltGuardianArenaGround", 80f),
+            LoadSingleSprite("BellGuardianArenaGround", 80f)
+        };
+        fallenWillowLogSprite = LoadSingleSprite("FallenWillowLog", 300f);
     }
 
     private void Update()
