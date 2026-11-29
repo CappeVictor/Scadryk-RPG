@@ -39,6 +39,12 @@ public sealed partial class ScadrykGameDirector
             ScadrykPlayerController.FootstepProgress(Vector2.left, Vector2.right) == 0f &&
             Mathf.Abs(ScadrykPlayerController.FootstepProgress(Vector2.right * 0.15f, Vector2.right) - 0.15f) < 0.001f,
             "passos seguem o deslocamento na direção do movimento e a superfície");
+        Require(!ScadrykPlayerController.ResolveGamepadAimDevice(true, true, false, false, true, false, true, false) &&
+            ScadrykPlayerController.ResolveGamepadAimDevice(false, false, true, true, false, true, false, false) &&
+            !ScadrykPlayerController.ResolveGamepadAimDevice(false, false, false, false, true, false, true, true) &&
+            ScadrykPlayerController.ResolveGamepadAimDevice(false, false, false, false, true, false, true, false) &&
+            !ScadrykPlayerController.ResolveGamepadAimDevice(true, false, false, true, false, false, true, false),
+            "botão ou mira deliberados têm prioridade sobre movimento mantido");
         string[] args = System.Environment.GetCommandLineArgs();
         int mapCapture = System.Array.IndexOf(args, "-scadryk-map-captures");
         if (mapCapture >= 0)

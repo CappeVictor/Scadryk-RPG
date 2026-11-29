@@ -91,6 +91,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     private Vector3 lastMousePosition;
     private bool usingGamepadAim;
     private bool hasIndependentGamepadAim;
+    private float aimDeviceClaimUntil;
     [System.Flags]
     internal enum TerrainContact { None = 0, ShallowWater = 1, SaltWind = 2, CoastalCurrent = 4 }
     private readonly HashSet<ScadrykTerrainZone> terrainZones = new HashSet<ScadrykTerrainZone>();
@@ -175,6 +176,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         if (isDying || (director != null && director.IsPaused))
         {
             moveInput = Vector2.zero;
+            aimDeviceClaimUntil = 0f;
             walkedLastPhysicsStep = false;
             footstepTravel = 0f;
             dashBufferedUntil = attackBufferedUntil = pulseBufferedUntil = 0f;
@@ -198,14 +200,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         bool mouseAttack = Input.GetMouseButtonDown(0), mousePulse = Input.GetMouseButtonDown(1);
         bool keyboardAction = keyboardAttack || keyboardDash || keyboardPulse || keyboardCrescent || keyboardSaltburst || keyboardTidebreaker || keyboardInteract || mouseAttack || mousePulse;
         bool gamepadAction = gamepadAttack || gamepadDash || gamepadPulse || gamepadCrescent || gamepadSaltburst || gamepadTidebreaker || gamepadInteract;
-        if (director != null)
-        {
-            if (keyboard.sqrMagnitude > 0.01f || keyboardAction || Input.mousePosition != lastMousePosition)
-                director.RecordInputMode("keyboard_mouse");
-            if (gamepadMovement || gamepadAction)
-                director.RecordInputMode("gamepad");
-        }
-        AimAtPointer(keyboard.sqrMagnitude > 0.01f || keyboardAction, gamepadMovement || gamepadAction, stick);
+        UpdateAim(keyboardAction, gamepadAction, keyboard.sqrMagnitude > 0.01f, gamepadMovement, stick);
         if (keyboardDash || gamepadDash) dashBufferedUntil = Time.time + DashBufferWindow;
         TryStartBufferedDash();
         if (mouseAttack || keyboardAttack || gamepadAttack) attackBufferedUntil = Time.time + BasicAttackBufferWindow;
@@ -325,37 +320,44 @@ public sealed class ScadrykPlayerController : MonoBehaviour
 
     internal static bool CanMeasureActivePlay(bool isDying, bool isPaused) => !isDying && !isPaused;
 
-    private void AimAtPointer(bool keyboardMouseInput, bool gamepadInput, Vector2 moveStick)
+    private void UpdateAim(bool keyboardAction, bool gamepadAction, bool keyboardMovement, bool gamepadMovement, Vector2 moveStick)
     {
+        Vector3 pointerPosition = Input.mousePosition;
+        bool mouseMoved = pointerPosition != lastMousePosition;
+        lastMousePosition = pointerPosition;
+        Vector2 aimStick = NormalizeGamepadAimStick(ScadrykSettings.ReadGamepadStick("Scadryk Aim X", "Scadryk Aim Y"));
+        bool aimStickActive = aimStick.sqrMagnitude > GamepadAimActivationMagnitude * GamepadAimActivationMagnitude;
+        usingGamepadAim = ResolveGamepadAimDevice(usingGamepadAim, keyboardAction, gamepadAction,
+            mouseMoved, aimStickActive, keyboardMovement, gamepadMovement, Time.time < aimDeviceClaimUntil);
+        if (keyboardAction != gamepadAction) aimDeviceClaimUntil = Time.time + BasicAttackBufferWindow;
+        if (!usingGamepadAim) hasIndependentGamepadAim = false;
+        if (director != null && (keyboardAction || gamepadAction || mouseMoved || aimStickActive || keyboardMovement || gamepadMovement))
+            director.RecordInputMode(usingGamepadAim ? "gamepad" : "keyboard_mouse");
+
         if (!CanUpdateAim(Time.time, aimLockedUntil)) return;
-        if (Input.mousePosition != lastMousePosition)
-        {
-            keyboardMouseInput = true;
-            lastMousePosition = Input.mousePosition;
-        }
-        Vector2 stick = NormalizeGamepadAimStick(ScadrykSettings.ReadGamepadStick("Scadryk Aim X", "Scadryk Aim Y"));
-        if (stick.sqrMagnitude > GamepadAimActivationMagnitude * GamepadAimActivationMagnitude)
-        {
-            hasIndependentGamepadAim = true;
-            facing = ResolveGamepadFacing(facing, stick, Vector2.zero, true);
-            usingGamepadAim = true;
-            if (director != null) director.RecordInputMode("gamepad");
-            return;
-        }
-        if (keyboardMouseInput) { usingGamepadAim = false; hasIndependentGamepadAim = false; }
-        if (gamepadInput) usingGamepadAim = true;
         if (usingGamepadAim)
         {
-            facing = ResolveGamepadFacing(facing, Vector2.zero, moveStick,
+            hasIndependentGamepadAim |= aimStickActive;
+            facing = ResolveGamepadFacing(facing, aimStick, moveStick,
                 hasIndependentGamepadAim, ScadrykSettings.GamepadAimFollowsMovement);
             return;
         }
-        if (keyboardMouseInput && director != null) director.RecordInputMode("keyboard_mouse");
         Camera cam = Camera.main;
         if (cam == null) return;
-        Vector3 pointer = cam.ScreenToWorldPoint(Input.mousePosition);
+        Vector3 pointer = cam.ScreenToWorldPoint(pointerPosition);
         Vector2 aim = (Vector2)pointer - body.position;
         if (aim.sqrMagnitude > 0.03f) facing = aim.normalized;
+    }
+
+    internal static bool ResolveGamepadAimDevice(bool usingGamepad, bool keyboardAction, bool gamepadAction,
+        bool mouseMoved, bool aimStickActive, bool keyboardMovement, bool gamepadMovement, bool actionClaimActive)
+    {
+        if (keyboardAction != gamepadAction) return gamepadAction;
+        if (mouseMoved) return false;
+        if (actionClaimActive) return usingGamepad;
+        if (aimStickActive) return true;
+        if (keyboardMovement != gamepadMovement) return gamepadMovement;
+        return usingGamepad;
     }
 
     internal static Vector2 ResolveGamepadFacing(Vector2 lastFacing, Vector2 aimStick, Vector2 moveStick,
@@ -817,6 +819,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         RefreshTerrainSpeed();
         walkedLastPhysicsStep = false;
         footstepTravel = 0f;
+        aimDeviceClaimUntil = 0f;
         isDying = false;
         invulnerableUntil = Time.time + 1f;
         transform.position = position;
