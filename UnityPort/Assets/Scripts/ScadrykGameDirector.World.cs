@@ -13,6 +13,8 @@ public sealed partial class ScadrykGameDirector
     private const float ResonanceNearMissMargin = 1.1f;
     private const float WitnessInteractionRange = 1.9f;
     private const float HeraldBellInteractionRange = 1.8f;
+    private const float AnchorInteractionRange = 1.8f;
+    private float AnchorPulseRange => player != null ? player.ShockwaveRadius : 3.2f;
 
     private void BuildRoomAnchors(bool alreadyActivated, int restoredMask)
     {
@@ -164,15 +166,12 @@ public sealed partial class ScadrykGameDirector
             ApplyWitnessConversationGrowth();
             return;
         }
-        for (int i = 0; i < anchorsRequired; i++)
+        int nearbyAnchor = FindRoomAnchorInRange(position, AnchorInteractionRange, mustBeNext: false);
+        if (nearbyAnchor >= 0)
         {
-            if (roomAnchors[i] == null || Vector2.Distance(position, roomAnchors[i].transform.position) > 1.8f) continue;
             if (anchorsNeedPulse)
-            {
-                ShowStatus(PulseAnchorPromptText(phaseIndex * RoomsPerPhase + roomIndex, i, anchorsActivated, InputBinding(2)), 3f);
-                return;
-            }
-            ActivateAnchor(i);
+                ShowStatus(PulseAnchorPromptText(phaseIndex * RoomsPerPhase + roomIndex, nearbyAnchor, anchorsActivated, InputBinding(2)), 3f);
+            else ActivateAnchor(nearbyAnchor);
             return;
         }
         if (worldSecret != null && Vector2.Distance(position, worldSecret.transform.position) <= 1.8f)
@@ -200,37 +199,63 @@ public sealed partial class ScadrykGameDirector
     public void TryPulseAnchor(Vector2 position)
     {
         if (!anchorsNeedPulse || IsPaused) return;
-        float pulseRadius = player != null ? player.ShockwaveRadius : 3.2f;
-        int nearMiss = -1;
-        float hintDistance = pulseRadius + ResonanceNearMissMargin;
-        for (int i = 0; i < anchorsRequired; i++)
+        float pulseRadius = AnchorPulseRange;
+        int nextAnchor = FindRoomAnchorInRange(position, pulseRadius, mustBeNext: true);
+        if (nextAnchor >= 0)
         {
-            if (roomAnchors[i] == null) continue;
-            float distance = Vector2.Distance(position, roomAnchors[i].transform.position);
-            if (distance > pulseRadius)
-            {
-                if ((!anchorsNeedSequence || i == anchorsActivated) && distance <= hintDistance)
-                {
-                    nearMiss = i;
-                    hintDistance = distance;
-                }
-                continue;
-            }
-            if (anchorsNeedSequence && i != anchorsActivated)
-            {
-                ShowStatus(PulseAnchorPromptText(phaseIndex * RoomsPerPhase + roomIndex, i, anchorsActivated, InputBinding(2)), 3f);
-                return;
-            }
             int activatedBefore = anchorsActivated;
-            ActivateAnchor(i);
+            ActivateAnchor(nextAnchor);
             if (anchorsActivated > activatedBefore) RecordResonanceActivation();
             return;
         }
-        if (enemiesRemaining == 0 && nearMiss >= 0)
+        int wrongOrder = anchorsNeedSequence ? FindRoomAnchorInRange(position, pulseRadius, mustBeNext: false) : -1;
+        if (wrongOrder >= 0)
+        {
+            ShowStatus(PulseAnchorPromptText(phaseIndex * RoomsPerPhase + roomIndex, wrongOrder, anchorsActivated, InputBinding(2)), 3f);
+            return;
+        }
+        if (enemiesRemaining != 0) return;
+        int nearMiss = FindRoomAnchorInRange(position, pulseRadius + ResonanceNearMissMargin, mustBeNext: true);
+        if (nearMiss >= 0)
         {
             string target = anchorsNeedSequence ? nearMiss == 0 ? "farol" : "sino do recife" : "cristal marcado";
             ShowStatus("Chegue mais perto do " + target + " e use o Pulso (" + InputBinding(2) + ").", 3f);
         }
+    }
+
+    private int FindRoomAnchorInRange(Vector2 position, float range, bool mustBeNext)
+    {
+        int closest = -1;
+        float maximumDistanceSquared = range * range;
+        for (int i = 0; i < anchorsRequired; i++)
+        {
+            if (roomAnchors[i] == null || (mustBeNext && anchorsNeedSequence && i != anchorsActivated)) continue;
+            float distance = ((Vector2)roomAnchors[i].transform.position - position).sqrMagnitude;
+            if (distance > maximumDistanceSquared || (distance == maximumDistanceSquared && closest >= 0)) continue;
+            closest = i;
+            maximumDistanceSquared = distance;
+        }
+        return closest;
+    }
+
+    private bool TryGetAnchorPrompt(Vector2 position, out Vector2 target, out string action, out int bindingAction)
+    {
+        bindingAction = anchorsNeedPulse ? 2 : 6;
+        int nearby = enemiesRemaining == 0
+            ? FindRoomAnchorInRange(position, anchorsNeedPulse ? AnchorPulseRange : AnchorInteractionRange, mustBeNext: true)
+            : -1;
+        if (nearby < 0)
+        {
+            target = Vector2.zero;
+            action = null;
+            return false;
+        }
+
+        target = roomAnchors[nearby].transform.position;
+        action = anchorsNeedSequence ? nearby == 0 ? "RESSOAR O FAROL" : "RESSOAR O SINO" :
+            anchorsNeedPulse ? "RESSOAR O CRISTAL" :
+            phaseIndex == 0 ? "ABRIR A COMPORTA" : "ESCUTAR O VESTÍGIO";
+        return true;
     }
 
     private void ActivateAnchor(int index)

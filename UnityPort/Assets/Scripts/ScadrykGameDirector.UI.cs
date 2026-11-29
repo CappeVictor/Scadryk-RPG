@@ -98,6 +98,7 @@ public sealed partial class ScadrykGameDirector
     private string cachedOffscreenTargetLabel;
     private string cachedInteractionInputMode, cachedInteractionAction;
     private int cachedInteractionBindingRevision = -1;
+    private int cachedInteractionBindingAction = -1;
 
     private static GUIContent[] CreateMapRoomContents()
     {
@@ -889,12 +890,17 @@ public sealed partial class ScadrykGameDirector
         Vector2 playerPosition = player.transform.position;
         Vector2 target;
         string action;
+        int bindingAction = 6;
         if (witnessObject != null && Vector2.Distance(playerPosition, witnessObject.transform.position) <= WitnessInteractionRange)
         {
             target = witnessObject.transform.position;
             action = "FALAR COM NIMA";
         }
-        else if (!TryGetTraversalPrompt(playerPosition, out target, out action)) return false;
+        else if (!TryGetAnchorPrompt(playerPosition, out target, out action, out int anchorBinding))
+        {
+            if (!TryGetTraversalPrompt(playerPosition, out target, out action)) return false;
+        }
+        else bindingAction = anchorBinding;
 
         Camera sceneCamera = Camera.main;
         if (sceneCamera == null) return false;
@@ -905,12 +911,14 @@ public sealed partial class ScadrykGameDirector
         if (prompt.width <= 0f) return false;
         GUI.color = new Color(0.025f, 0.04f, 0.045f, 0.9f); GUI.DrawTexture(prompt, Texture2D.whiteTexture); GUI.color = Color.white;
         if (cachedInteractionAction != action || cachedInteractionInputMode != sessionInputMode ||
+            cachedInteractionBindingAction != bindingAction ||
             cachedInteractionBindingRevision != ScadrykSettings.BindingRevision)
         {
-            interactionPromptContent.text = InteractionPromptText(action);
+            interactionPromptContent.text = InteractionPromptText(action, bindingAction);
             cachedInteractionAction = action;
             cachedInteractionInputMode = sessionInputMode;
             cachedInteractionBindingRevision = ScadrykSettings.BindingRevision;
+            cachedInteractionBindingAction = bindingAction;
         }
         int oldSize = centeredBodyStyle.fontSize;
         centeredBodyStyle.fontSize = FitLabelFontSize(oldSize, centeredBodyStyle.CalcSize(interactionPromptContent).x, prompt.width - 12f);
@@ -919,7 +927,7 @@ public sealed partial class ScadrykGameDirector
         return true;
     }
 
-    private string InteractionPromptText(string action) => InputBinding(6) + "  ·  " + action;
+    private string InteractionPromptText(string action, int bindingAction = 6) => InputBinding(bindingAction) + "  ·  " + action;
 
     private static Rect InteractionPromptRect(float screenWidth, float screenHeight, float scale, float footerTop,
         Vector2 target, Rect threatPanel)

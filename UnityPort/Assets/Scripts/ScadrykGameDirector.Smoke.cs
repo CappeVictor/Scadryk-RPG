@@ -173,11 +173,16 @@ public sealed partial class ScadrykGameDirector
             director.roomIndex = room;
             director.roomCenter = Vector2.right * (room * RoomSpacing);
             director.BuildRoomAnchors(exitOpen, mask);
-            Require(director.anchorsActivated == 1 && director.roomAnchors[0] == null && director.roomAnchors[1] != null &&
+            Require(director.TryGetMiniMapTarget(out Vector2 bellTarget, out string bellLabel) &&
+                director.anchorsActivated == 1 && director.roomAnchors[0] == null && director.roomAnchors[1] != null &&
                 root.transform.Find("Answered Coast beacon resonator") != null &&
-                director.TryGetMiniMapTarget(out Vector2 bellTarget, out string bellLabel) &&
                 bellLabel == "SINO DO RECIFE" && bellTarget == (Vector2)director.roomAnchors[1].transform.position,
                 "sala reconstruída mantém o farol e aponta para o sino do recife");
+            Require(director.TryGetAnchorPrompt(bellTarget, out Vector2 nearbyTarget, out string nearbyAction, out int bindingAction) &&
+                nearbyTarget == bellTarget && nearbyAction == "RESSOAR O SINO" && bindingAction == 2 &&
+                !director.TryGetAnchorPrompt(bellTarget + Vector2.up * (director.AnchorPulseRange + 0.01f), out _, out _, out _) &&
+                !director.TryGetAnchorPrompt(root.transform.Find("Answered Coast beacon resonator").position, out _, out _, out _),
+                "comando de ressonância aparece só perto do próximo sinal alcançável");
 
             WriteCheckpoint(prefix, 2, 2);
             PlayerPrefs.SetString(CheckpointProgressKey(prefix), "{\"version\":1,\"phase\":0}");
