@@ -187,7 +187,7 @@ A primeira jornada começa com uma abertura narrativa; combate e cronômetro fic
 
 - Setas ou WASD navegam pelos menus; Enter/Espaço confirma e Esc retorna. **Esc** e **M** ficam reservados para navegação/cancelamento e mapa. **F8** é o padrão remapeável para marcar um ataque pouco claro durante testes.
 - Clique num botão das opções para torná-lo a seleção ativa; teclado e controle mostram o mesmo destaque ao navegar.
-- Na aba **Teclas**, remapeie ataque, esquiva, Pulso, poderes, interação, direções e a marcação de ataque pouco claro. Se uma tecla já estiver em uso, os vínculos trocam de lugar; **Padrões** restaura o esquema padrão.
+- Na aba **Teclas**, remapeie ataque, esquiva, Pulso, poderes, interação, direções e a marcação de ataque pouco claro. Se uma tecla já estiver em uso, os vínculos trocam de lugar; **Padrões** restaura o esquema padrão. Na revisão de desenvolvimento `160a33f`, ao carregar controles antigos, o jogo preserva os vínculos válidos e atribui um comando padrão livre às ações com vínculo inválido ou duplicado. A recuperação também vale para o controle.
 - Enquanto captura um novo vínculo, Esc cancela a captura; pressione novamente para sair das opções. HUD, pistas e mensagens de interação refletem o dispositivo usado por último.
 
 ### Controle
