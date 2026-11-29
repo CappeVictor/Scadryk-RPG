@@ -93,6 +93,10 @@ public sealed partial class ScadrykGameDirector
             NextFinalWitnessLine(FinalWitnessLines) == 0 &&
             MemoryHasNimaPortrait(FinalWitnessLines[0]) && !MemoryHasNimaPortrait(FinalWitnessLines[1]),
             "conversa final de Nima retoma a fala pendente e distingue as duas personagens");
+        Require(ShouldShowReefBellMemory(2, 1, false) && !ShouldShowReefBellMemory(2, 1, true) &&
+            !ShouldShowReefBellMemory(2, 2, false) && !ShouldShowReefBellMemory(1, 1, false) &&
+            MemoryHasNimaPortrait(ReefBellMemory) && ReefBellMemory.Contains("Entre os dois anéis"),
+            "lembrança do sino ensina as zonas seguras e só aparece na abertura da passagem da Costa");
         Require(NaraDepartureProgress(NimaDepartureDuration - 0.01f, 0.82f) == 0f &&
             NaraDepartureProgress(NimaDepartureDuration, 0.82f) == 0f &&
             NaraDepartureProgress(NimaDepartureDuration + 0.4f, 0.82f) > 0f &&
@@ -226,6 +230,15 @@ public sealed partial class ScadrykGameDirector
                         _ => "09-selo-na-costa.png"
                     };
                     WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, routeFile), "desvio de " + PhaseNames[phase]);
+                    if (phase == 2)
+                    {
+                        director.BuildRoomAnchors(alreadyActivated: true, restoredMask: 0);
+                        director.DrawReefBellEcho();
+                        Vector2 bell = director.roomCenter + RoomAnchorOffsets(phase, 1)[1];
+                        camera.transform.position = new Vector3(bell.x, bell.y, -10f);
+                        camera.orthographicSize = 4.6f;
+                        WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, "12-sino-do-recife.png"), "eco do sino do recife");
+                    }
                     camera.transform.position = new Vector3(RoomSpacing, 0f, -10f);
                     camera.orthographicSize = 15f;
                 }
@@ -2939,6 +2952,9 @@ public sealed partial class ScadrykGameDirector
             int expectedResonances = IsResonanceMetricsRoom(phaseIndex, roomIndex) ? anchorsRequired : 0;
             if (enemiesRemaining != 0 || anchorsActivated != anchorsRequired || roomExit == null || resonanceActivations != expectedResonances)
             { SmokeFail("Objetivo não abriu portal na sala " + room); yield break; }
+            if (room == 7 && (memoryText != ReefBellMemory ||
+                levelRoot.transform.Find("Reef bell echo — shelter")?.GetComponent<ScadrykTimedVisual>().IsDangerWarning != false))
+            { SmokeFail("O sino abriu a saída sem a lembrança e sem mostrar o abrigo livre de dano"); yield break; }
             if (!TryGetMiniMapTarget(out Vector2 portalTarget, out string portalLabel) ||
                 portalLabel != (room == 8 ? "PORTAL COLOSSAL" : "PORTAL") || Vector2.Distance(portalTarget, exitPosition) > 0.001f)
             { SmokeFail("O minimapa não marcou o portal aberto na sala " + (room + 1)); yield break; }

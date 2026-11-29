@@ -1704,7 +1704,8 @@ public sealed partial class ScadrykGameDirector
 
     private static bool MemoryHasNimaPortrait(string message) =>
         message == BasinWitnessLines[0] || message == BasinWitnessLines[2] ||
-        message == CoastWitnessLines[0] || message == CoastWitnessLines[2] || message == FinalWitnessLines[0];
+        message == CoastWitnessLines[0] || message == CoastWitnessLines[2] || message == FinalWitnessLines[0] ||
+        message == ReefBellMemory;
 
     private static float MemoryPortraitWidth(float panelWidth) =>
         Mathf.Min(panelWidth < 460f ? 74f : 126f, Mathf.Max(54f, panelWidth * 0.22f));

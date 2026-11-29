@@ -305,6 +305,19 @@ public sealed partial class ScadrykGameDirector
         return "Um sinal respondeu. Falta mais um.";
     }
 
+    private static bool ShouldShowReefBellMemory(int phase, int room, bool restoringCheckpoint) =>
+        phase == 2 && room == 1 && !restoringCheckpoint;
+
+    private void DrawReefBellEcho()
+    {
+        Vector2 bellPosition = roomCenter + RoomAnchorOffsets(phaseIndex, roomIndex)[1];
+        var (outer, inner) = ScadrykEnemyHealth.CreateBellRefrainRings(bellPosition, 2.4f, false, scale: 0.72f);
+        outer.name = "Reef bell echo — outer ring";
+        inner.name = "Reef bell echo — shelter";
+        outer.transform.SetParent(levelRoot.transform, true);
+        inner.transform.SetParent(levelRoot.transform, true);
+    }
+
     private void DrawPhaseMap(Transform parent)
     {
         Color floor = PhaseColors[phaseIndex];

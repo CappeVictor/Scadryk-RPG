@@ -471,6 +471,11 @@ public sealed partial class ScadrykGameDirector
         float portalSize = PortalDiameterFor(phaseIndex, roomIndex);
         roomExit = ScadrykPortalVisual.Spawn(levelRoot.transform, exitPosition, portalSprite, portalColor, portalSize);
         roomExitUnlocked = true;
+        if (ShouldShowReefBellMemory(phaseIndex, roomIndex, restoringCheckpoint))
+        {
+            DrawReefBellEcho();
+            ShowMemory(ReefBellMemory, 8f);
+        }
         if (!restoringCheckpoint && SupportsSavedRoomExit(phaseIndex, roomIndex)) SaveProgress(phaseIndex, roomIndex);
         ScadrykAudio.Play(ScadrykCue.Portal);
         statusMessage = finalPortal

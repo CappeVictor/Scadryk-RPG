@@ -6,6 +6,7 @@ public sealed partial class ScadrykGameDirector
 {
     private const string OpeningMemory = "Depois que a Grande Onda cobriu a costa, os três sinos emudeceram. Nara, a Ouvinte, seguiu os nomes que a água devolvia. No último, uma voz chamou por Nima — e o som veio das raízes, não do mar.";
     private const string EndingMemory = "O Arauto quis ocultar a catástrofe para poupar os vivos da dor, mas o silêncio aprisionou os mortos. Nara escolhe lembrar e abre o limiar para que todos possam atravessar.";
+    private const string ReefBellMemory = "Nima: Quando escutavam o toque de retorno, os barqueiros procuravam abrigo junto ao sino ou além da última marca. Entre os dois anéis, a maré levava tudo.";
     internal const string VictoryEndingText = "Os três sinos respondem sem apagar o som da onda. O Arauto tentou poupar os vivos, mas seu silêncio aprisionou os mortos. Nara escolhe lembrar sem prender. Nima atravessa levando o próprio nome; cada voz pode seguir seu caminho.";
 
     private static readonly string[] PhaseNames = { "Margens do Primeiro Eco", "Bacia do Sal Imóvel", "Costa das Badaladas" };

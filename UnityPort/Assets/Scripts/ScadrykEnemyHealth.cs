@@ -1110,11 +1110,11 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
             player.TakeDamage(21f, lastAttackReadabilityLabel);
     }
 
-    internal static (GameObject outer, GameObject inner) CreateBellRefrainRings(Vector2 center, float duration, bool warning)
+    internal static (GameObject outer, GameObject inner) CreateBellRefrainRings(Vector2 center, float duration, bool warning, float scale = 1f)
     {
-        GameObject outer = ScadrykEffects.CreateRingFallback(center, BellPulseDiameter,
+        GameObject outer = ScadrykEffects.CreateRingFallback(center, BellPulseDiameter * scale,
             new Color(1f, 0.69f, 0.32f, 0.96f), duration, warning);
-        GameObject inner = ScadrykEffects.CreateRingFallback(center, BellRefrainSafeRadius * 2f,
+        GameObject inner = ScadrykEffects.CreateRingFallback(center, BellRefrainSafeRadius * 2f * scale,
             new Color(0.58f, 1f, 0.87f, 0.96f), duration, warning);
         return (outer, inner);
     }
