@@ -766,8 +766,8 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         }
         else
         {
-            TrackAttackWarning(ScadrykEffects.Ring(origin, FinalWaveOuterRadius * 2f, warning, windup, true));
-            TrackAttackWarning(ScadrykEffects.Ring(origin, FinalWaveSafeRadius * 2f, new Color(0.55f, 1f, 0.82f, 0.92f), windup, true));
+            TrackAttackWarning(ScadrykEffects.CreateRingFallback(origin, FinalWaveOuterDiameter, warning, windup, true));
+            TrackAttackWarning(ScadrykEffects.ShelterBoundary(origin, FinalWaveSafeDiameter, windup, true));
         }
     }
 
@@ -853,8 +853,8 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         else
         {
             float distance = Vector2.Distance(player.transform.position, origin);
-            ScadrykEffects.Ring(origin, FinalWaveOuterDiameter, new Color(0.98f, 0.24f, 0.57f, 0.96f), 0.42f);
-            ScadrykEffects.Ring(origin, FinalWaveSafeDiameter, new Color(0.55f, 1f, 0.82f, 0.85f), 0.42f);
+            ScadrykEffects.CreateRingFallback(origin, FinalWaveOuterDiameter, new Color(0.98f, 0.24f, 0.57f, 0.96f), 0.42f, false);
+            ScadrykEffects.ShelterBoundary(origin, FinalWaveSafeDiameter, 0.42f, false);
             if (FinalWaveHitsAtDistance(distance)) player.TakeDamage(stage == 3 ? 27f : 23f, lastAttackReadabilityLabel);
         }
     }
@@ -1114,8 +1114,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     {
         GameObject outer = ScadrykEffects.CreateRingFallback(center, BellPulseDiameter * scale,
             new Color(1f, 0.69f, 0.32f, 0.96f), duration, warning);
-        GameObject inner = ScadrykEffects.CreateRingFallback(center, BellRefrainSafeRadius * 2f * scale,
-            new Color(0.58f, 1f, 0.87f, 0.96f), duration, warning);
+        GameObject inner = ScadrykEffects.ShelterBoundary(center, BellRefrainSafeRadius * 2f * scale, duration, warning);
         return (outer, inner);
     }
 

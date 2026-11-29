@@ -30,6 +30,9 @@ public sealed partial class ScadrykGameDirector
             ScadrykEnemyHealth.BellRefrainHint(3f) == "Vá ao centro ou saia do anel" &&
             ScadrykEnemyHealth.BellRefrainHint(6f) == "Fora do alcance",
             "toque de retorno atinge só a faixa e a legenda reconhece as duas zonas seguras");
+        Require(ScadrykEffects.ShelterDashVisible(0f) && ScadrykEffects.ShelterDashVisible(0.25f) &&
+            !ScadrykEffects.ShelterDashVisible(1f / 24f) && !ScadrykEffects.ShelterDashVisible(-1f / 24f),
+            "anel interno usa traços e lacunas para distinguir o abrigo sem depender da cor");
         Require(ScadrykEnemyHealth.ProjectileLaneContains(new Vector2(2f, 0.49f), Vector2.zero, Vector2.right, 3f, 0.5f) &&
             !ScadrykEnemyHealth.ProjectileLaneContains(new Vector2(2f, 0.51f), Vector2.zero, Vector2.right, 3f, 0.5f) &&
             ScadrykEnemyHealth.ProjectileLaneContains(new Vector2(3.45f, 0f), Vector2.zero, Vector2.right, 3f, 0.5f) &&
@@ -244,6 +247,8 @@ public sealed partial class ScadrykGameDirector
                         camera.transform.position = new Vector3(bell.x, bell.y, -10f);
                         camera.orthographicSize = 4.6f;
                         WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, "12-sino-do-recife.png"), "eco do sino do recife");
+                        DestroyImmediate(geometry.transform.Find("Reef bell echo — outer ring").gameObject);
+                        DestroyImmediate(geometry.transform.Find("Reef bell echo — shelter").gameObject);
                     }
                     camera.transform.position = new Vector3(RoomSpacing, 0f, -10f);
                     camera.orthographicSize = 15f;
@@ -280,6 +285,22 @@ public sealed partial class ScadrykGameDirector
                     DestroyImmediate(outer);
                     DestroyImmediate(inner);
                     DestroyImmediate(director.phaseGuardian.gameObject);
+                    Vector2 heraldPosition = director.roomCenter + Vector2.up * 1.1f;
+                    director.SpawnFinalBoss(heraldPosition);
+                    GameObject waveOuter = ScadrykEffects.CreateRingFallback(heraldPosition, ScadrykEnemyHealth.FinalWaveOuterDiameter,
+                        new Color(0.98f, 0.26f, 0.62f, 0.85f), 1.18f, true);
+                    GameObject shelter = ScadrykEffects.ShelterBoundary(heraldPosition, ScadrykEnemyHealth.FinalWaveSafeDiameter, 1.18f, true);
+                    waveOuter.transform.SetParent(geometry.transform, true);
+                    shelter.transform.SetParent(geometry.transform, true);
+                    Require(Mathf.Abs(ScadrykEffects.RingVisualDiameter(shelter) - ScadrykEnemyHealth.FinalWaveSafeDiameter) < 0.01f &&
+                        shelter.transform.Find("Danger warning contrast edge") == null,
+                        "abrigo do Arauto preserva o diâmetro e o contorno próprio dos traços");
+                    camera.transform.position = new Vector3(heraldPosition.x, heraldPosition.y, -10f);
+                    camera.orthographicSize = 7.1f;
+                    WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, "13-abrigo-do-arauto.png"), "anel de abrigo do Arauto");
+                    DestroyImmediate(waveOuter);
+                    DestroyImmediate(shelter);
+                    DestroyImmediate(director.finalBoss.gameObject);
                     director.witnessSprite = LoadSingleSprite("DrownedMemory", 280f);
                     director.BuildWitness(finalInterlude: true, restoreConversation: false);
                     director.BuildHeraldBell();

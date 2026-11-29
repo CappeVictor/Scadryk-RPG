@@ -20,6 +20,7 @@ public static class ScadrykEffects
     private static Sprite rootThornSprite;
     private static Sprite saltShardSprite;
     private static Sprite bellWaveSprite;
+    private static Sprite shelterBoundarySprite;
     private static Sprite playerSlashSprite;
     private static Sprite playerPulseSprite;
     private static Sprite softShadowSprite;
@@ -328,6 +329,43 @@ public static class ScadrykEffects
         return Vector3.Distance(line.GetPosition(0), line.GetPosition(line.positionCount / 2));
     }
 
+    internal static bool ShelterDashVisible(float turns)
+    {
+        float segment = Mathf.Repeat(turns * 12f + 0.5f, 1f);
+        return segment >= 0.14f && segment <= 0.86f;
+    }
+
+    internal static GameObject ShelterBoundary(Vector2 center, float diameter, float lifetime, bool warning)
+    {
+        if (shelterBoundarySprite == null)
+        {
+            const int size = 128;
+            const float radius = size * 0.5f;
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                Vector2 point = new Vector2(x + 0.5f - radius, y + 0.5f - radius);
+                float inset = radius - point.magnitude;
+                if (inset < 0f || inset > 5f ||
+                    !ShelterDashVisible(Mathf.Atan2(point.y, point.x) / (2f * Mathf.PI))) continue;
+                pixels[y * size + x] = inset >= 1.25f && inset <= 3.75f
+                    ? new Color32(255, 255, 255, 255) : new Color32(16, 24, 29, 255);
+            }
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "Dashed shelter boundary", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
+            };
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            shelterBoundarySprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f),
+                size, 0, SpriteMeshType.FullRect);
+        }
+        return CreateSpriteEffect(shelterBoundarySprite, center, Vector2.one * diameter,
+            new Color(0.63f, 1f, 0.88f, 0.98f), lifetime, "Shelter boundary", protectFromBudget: true,
+            dangerWarning: warning, drawDangerOutline: false);
+    }
+
     internal static GameObject CreateRingFallback(Vector2 center, float diameter, Color color, float lifetime, bool attackWarning)
     {
         color = ApplyReducedFlash(color, ShouldReduceEffectFlash(ScadrykSettings.ReduceFlash, attackWarning));
@@ -366,7 +404,7 @@ public static class ScadrykEffects
     }
 
     internal static GameObject CreateSpriteEffect(Sprite sprite, Vector2 position, Vector2 size, Color color, float lifetime,
-        string objectName, bool expand = false, bool protectFromBudget = false, bool dangerWarning = false)
+        string objectName, bool expand = false, bool protectFromBudget = false, bool dangerWarning = false, bool drawDangerOutline = true)
     {
         color = EffectFlashColor(color, ScadrykSettings.ReduceFlash, dangerWarning);
         var go = new GameObject(objectName);
@@ -379,7 +417,7 @@ public static class ScadrykEffects
         renderer.sortingOrder = 22;
         ScadrykTimedVisual timedVisual = go.AddComponent<ScadrykTimedVisual>();
         timedVisual.Initialize(lifetime, color, expand);
-        if (dangerWarning) timedVisual.MarkDangerWarning(color);
+        if (dangerWarning) timedVisual.MarkDangerWarning(color, drawOutline: drawDangerOutline);
         if (!protectFromBudget) RegisterSecondary(go);
         return go;
     }

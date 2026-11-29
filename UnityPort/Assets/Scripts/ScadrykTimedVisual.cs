@@ -35,7 +35,7 @@ public sealed class ScadrykTimedVisual : MonoBehaviour
     }
     public void SetSpin(float degreesPerSecond) => spinDegreesPerSecond = degreesPerSecond;
     internal void KeepUntilCleared() => keepUntilCleared = true;
-    internal void MarkDangerWarning(Color baseColor, bool widenShape = false)
+    internal void MarkDangerWarning(Color baseColor, bool widenShape = false, bool drawOutline = true)
     {
         dangerWarning = true;
         widenDangerWarning = widenShape || lineRenderer != null;
@@ -45,7 +45,7 @@ public sealed class ScadrykTimedVisual : MonoBehaviour
             baseDangerWarningLineStartWidth = lineRenderer.startWidth;
             baseDangerWarningLineEndWidth = lineRenderer.endWidth;
         }
-        EnsureDangerWarningOutline();
+        if (drawOutline) EnsureDangerWarningOutline();
         Color warningColor = ScadrykEffects.DangerWarningColor(initialColor);
         if (spriteRenderer != null) spriteRenderer.color = warningColor;
         if (lineRenderer != null)
