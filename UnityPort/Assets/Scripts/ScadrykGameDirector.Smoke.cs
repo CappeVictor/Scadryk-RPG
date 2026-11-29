@@ -14,6 +14,7 @@ public sealed partial class ScadrykGameDirector
             "nove salas com layouts distintos e um caminho até o portal");
         Require(RoomAnchorsAvoidCover() && SideRoutesAreDistinctAndNavigable() && SideRouteChallengesAreDistinctAndSafe(),
             "acesso aos sinais e aos desvios opcionais");
+        ValidateBuiltRoomRoutesInEditor();
         Require(EncounterCompositionHasExpectedPacing() && GuardianAttackIsPreviewedBeforeBoss(0) &&
             GuardianAttackIsPreviewedBeforeBoss(1) && GuardianAttackIsPreviewedBeforeBoss(2),
             "variedade de encontros e preparação para os guardiões");
@@ -81,6 +82,57 @@ public sealed partial class ScadrykGameDirector
         Debug.Log("SCADRYK_EDITOR_QA: PASS");
     }
 
+    private static void ValidateBuiltRoomRoutesInEditor()
+    {
+        var scene = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
+        try
+        {
+            var root = new GameObject("Scadryk route validation");
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, scene);
+            var director = root.AddComponent<ScadrykGameDirector>();
+            director.LoadMapArt();
+            for (int phase = 0; phase < PhaseNames.Length; phase++)
+            {
+                director.phaseIndex = phase;
+                var geometry = new GameObject(PhaseNames[phase]);
+                geometry.transform.SetParent(root.transform, false);
+                director.levelRoot = geometry;
+                director.DrawPhaseMap(geometry.transform);
+                Physics2D.SyncTransforms();
+                for (int room = 0; room < RoomsPerPhase; room++)
+                {
+                    director.roomIndex = room;
+                    director.roomCenter = Vector2.right * (room * RoomSpacing);
+                    director.BuildRoomAnchors(alreadyActivated: false, restoredMask: 0);
+                    string label = MapRoomLabel(phase, room);
+                    Require(director.ActiveRoomHasSealedBoundaries() &&
+                        director.ActiveRoomHasWalkableRoute(director.roomCenter),
+                        "colisores da sala levam da entrada à saída em " + label);
+                    foreach (GameObject anchor in director.roomAnchors)
+                    {
+                        if (anchor == null) continue;
+                        Require(director.ActiveRoomHasWalkableRoute(director.roomCenter, anchor.transform.position),
+                            "sinal alcançável em " + label + " · " + anchor.name);
+                    }
+                    int power = PowerGrantedBySecretAt(phase, room);
+                    if (power >= 0)
+                    {
+                        Vector2 seal = WorldSecretPosition(director.roomCenter, phase, room, power);
+                        Require(director.ActiveRoomHasWalkableRoute(director.roomCenter, seal),
+                            "selo opcional alcançável em " + label);
+                    }
+                    if (TryGetSideRoute(phase, room, out int side, out float entry, out float exit))
+                        Require(director.ActiveSideRouteIsConnected(side, entry, exit), "desvio conectado em " + label);
+                }
+                DestroyImmediate(geometry);
+            }
+        }
+        finally
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene);
+        }
+    }
+
     private static void CaptureCampaignMapsInEditor(string outputDirectory)
     {
         const int width = 1536, height = 640;
@@ -113,6 +165,22 @@ public sealed partial class ScadrykGameDirector
                 director.DrawPhaseMap(geometry.transform);
                 camera.backgroundColor = PhaseColors[phase] * 0.72f;
                 WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, names[phase]), PhaseNames[phase]);
+                int sidePower = PowerGrantedBySecretAt(phase, 1);
+                if (sidePower >= 0)
+                {
+                    director.roomIndex = 1;
+                    director.roomCenter = Vector2.right * RoomSpacing;
+                    director.levelRoot = geometry;
+                    director.PlaceWorldSecret(sidePower);
+                    Vector2 seal = director.worldSecret.transform.position;
+                    float side = Mathf.Sign(seal.y);
+                    camera.transform.position = new Vector3(seal.x, side * (RoomHalfHeight + 1.9f), -10f);
+                    camera.orthographicSize = 4.1f;
+                    string sealFile = sidePower == 0 ? "08-selo-na-bacia.png" : "09-selo-na-costa.png";
+                    WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, sealFile), "desvio e selo de " + PhaseNames[phase]);
+                    camera.transform.position = new Vector3(RoomSpacing, 0f, -10f);
+                    camera.orthographicSize = 15f;
+                }
                 director.roomIndex = RoomsPerPhase - 1;
                 director.roomCenter = Vector2.right * (director.roomIndex * RoomSpacing);
                 director.levelRoot = geometry;
@@ -298,6 +366,19 @@ public sealed partial class ScadrykGameDirector
 #endif
 
 #if DEBUG || UNITY_EDITOR || SCADRYK_SMOKE
+    private bool ActiveSideRouteIsConnected(int side, float entry, float exit)
+    {
+        float insideY = side * (RoomHalfHeight - 1f);
+        float outsideY = side * (RoomHalfHeight + 5.4f * 0.5f);
+        Vector2 entryInside = roomCenter + new Vector2(entry, insideY);
+        Vector2 entryOutside = roomCenter + new Vector2(entry, outsideY);
+        Vector2 exitOutside = roomCenter + new Vector2(exit, outsideY);
+        Vector2 exitInside = roomCenter + new Vector2(exit, insideY);
+        return ActiveRoomHasWalkableRoute(roomCenter, entryInside, entryOutside) &&
+            ActiveRoomHasWalkableRoute(roomCenter, entryOutside, exitOutside) &&
+            ActiveRoomHasWalkableRoute(roomCenter, exitOutside, exitInside);
+    }
+
     private static bool SmokeBindingResetIsolation()
     {
         const int keyboardCount = 12, gamepadCount = 7;
@@ -1771,8 +1852,7 @@ public sealed partial class ScadrykGameDirector
         }
         Vector2 saltRouteSeal = WorldSecretPosition(Vector2.zero, 1, 1, 0);
         Vector2 coastRouteSeal = WorldSecretPosition(Vector2.zero, 2, 1, 1);
-        if (Vector2.Distance(saltRouteSeal, new Vector2(0f, -9.3f)) > 0.001f ||
-            Vector2.Distance(coastRouteSeal, new Vector2(0f, 9.3f)) > 0.001f ||
+        if (saltRouteSeal.y >= -RoomHalfHeight || coastRouteSeal.y <= RoomHalfHeight ||
             !MapRoomRouteLabel(1, 1, false).EndsWith(" ◇", System.StringComparison.Ordinal) ||
             !MapRoomRouteLabel(1, 1, true).EndsWith(" ◆", System.StringComparison.Ordinal) ||
             !MapRoomRouteLabel(2, 1, true).EndsWith(" ◆", System.StringComparison.Ordinal) ||
@@ -2357,15 +2437,7 @@ public sealed partial class ScadrykGameDirector
             { SmokeFail("A geometria sólida ativa bloqueou a rota caminhável da sala " + (room + 1)); yield break; }
             if (roomIndex == 1 && TryGetSideRoute(phaseIndex, roomIndex, out int routeSide, out float routeEntry, out float routeExit))
             {
-                const float routeDepth = 5.4f;
-                float routeLaneY = routeSide * (RoomHalfHeight + routeDepth * 0.5f);
-                Vector2 entryInside = roomCenter + new Vector2(routeEntry, routeSide * (RoomHalfHeight - 1f));
-                Vector2 entryOutside = roomCenter + new Vector2(routeEntry, routeLaneY);
-                Vector2 exitOutside = roomCenter + new Vector2(routeExit, routeLaneY);
-                Vector2 exitInside = roomCenter + new Vector2(routeExit, routeSide * (RoomHalfHeight - 1f));
-                if (!ActiveRoomHasWalkableRoute(roomCenter, entryInside, entryOutside) ||
-                    !ActiveRoomHasWalkableRoute(roomCenter, entryOutside, exitOutside) ||
-                    !ActiveRoomHasWalkableRoute(roomCenter, exitOutside, exitInside))
+                if (!ActiveSideRouteIsConnected(routeSide, routeEntry, routeExit))
                 { SmokeFail("O desvio alternativo não conecta a sala, o corredor externo e o retorno na sala " + (room + 1)); yield break; }
                 Debug.Log("SCADRYK_SMOKE: entrada, corredor lateral e retorno navegáveis na sala " + (room + 1));
             }

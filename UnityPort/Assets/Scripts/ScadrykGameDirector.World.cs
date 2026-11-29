@@ -599,6 +599,11 @@ public sealed partial class ScadrykGameDirector
         bool savedReveal = !smokeRun && IsWorldSecretRevealed("Scadryk.", phaseIndex, roomIndex);
         bool smokeSessionReveal = smokeRun && player != null && player.HasPowerEcho(requiredPower);
         if (!ShouldBuildWorldSecret(smokeRun, savedReveal, smokeSessionReveal)) return;
+        PlaceWorldSecret(requiredPower);
+    }
+
+    private void PlaceWorldSecret(int requiredPower)
+    {
         Vector2 spot = WorldSecretPosition(roomCenter, phaseIndex, roomIndex, requiredPower);
         worldSecret = new GameObject("Hidden echo seal — power " + (requiredPower + 1));
         worldSecret.transform.SetParent(levelRoot.transform);
@@ -640,7 +645,7 @@ public sealed partial class ScadrykGameDirector
     internal static Vector2 WorldSecretPosition(Vector2 center, int phase, int room, int power)
     {
         if (TryGetSideRoute(phase, room, out int side, out _, out _))
-            return center + Vector2.up * (side * 9.3f);
+            return center + Vector2.up * (side * (RoomHalfHeight + 4.45f));
         return center + (power == 1 ? new Vector2(-7.2f, -4.1f) : new Vector2(7.2f, 4.15f));
     }
 
@@ -1300,7 +1305,8 @@ public sealed partial class ScadrykGameDirector
         int startY = Mathf.RoundToInt((start.y - center.y - minY) / step);
         int targetX = Mathf.RoundToInt((target.x - center.x - minX) / step);
         int targetY = Mathf.RoundToInt((target.y - center.y - minY) / step);
-        if (targetX < 0 || targetX >= columns || targetY < 0 || targetY >= rows ||
+        if (startX < 0 || startX >= columns || startY < 0 || startY >= rows ||
+            targetX < 0 || targetX >= columns || targetY < 0 || targetY >= rows ||
             blocked[startX, startY] || blocked[targetX, targetY]) return false;
 
         var visited = new bool[columns, rows];
