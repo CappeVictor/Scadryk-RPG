@@ -217,6 +217,28 @@ public sealed partial class ScadrykGameDirector
 
     internal static bool PortalCanBeEntered(bool portalExists, bool portalIsOpen) => portalExists && portalIsOpen;
     private bool RoomExitIsReady => PortalCanBeEntered(roomExit != null, roomExit != null && roomExit.IsOpen);
+    private const float ExitInteractionRange = 1.9f;
+
+    private bool TryGetTraversalPrompt(Vector2 position, out Vector2 target, out string action)
+    {
+        if (heraldBell != null && Vector2.Distance(position, heraldBell.transform.position) <= HeraldBellInteractionRange)
+        {
+            target = heraldBell.transform.position;
+            action = "TOCAR O SINO";
+            return true;
+        }
+        if (RoomExitIsReady && enemiesRemaining == 0 && anchorsActivated >= anchorsRequired &&
+            Vector2.Distance(position, exitPosition) <= ExitInteractionRange)
+        {
+            target = exitPosition;
+            action = phaseIndex == PhaseNames.Length - 1 && roomIndex == RoomsPerPhase - 1
+                ? "ENCERRAR A JORNADA" : "ATRAVESSAR O PORTAL";
+            return true;
+        }
+        target = Vector2.zero;
+        action = null;
+        return false;
+    }
 
     internal static float PortalDiameterFor(int phase, int room)
     {
@@ -439,7 +461,7 @@ public sealed partial class ScadrykGameDirector
                 "Interaja com o vestígio marcado (" + InputBinding(6) + ").", 2.5f);
             return;
         }
-        if (Vector2.Distance(playerPosition, exitPosition) > 1.9f) { ShowStatus("Aproxime-se da passagem para avançar.", 1.5f); return; }
+        if (Vector2.Distance(playerPosition, exitPosition) > ExitInteractionRange) { ShowStatus("Aproxime-se da passagem para avançar.", 1.5f); return; }
         if (!RoomExitIsReady)
         { ShowStatus("A passagem ainda está se abrindo.", 1.5f); return; }
         ClearRoomProjectiles();

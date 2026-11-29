@@ -4,7 +4,7 @@ public sealed partial class ScadrykGameDirector
 {
     private static readonly string[] MiniMapBiomeNames = { "Bosque", "Sal", "Costa" };
     private readonly GUIContent miniMapHeaderContent = new GUIContent();
-    private readonly GUIContent witnessPromptContent = new GUIContent();
+    private readonly GUIContent interactionPromptContent = new GUIContent();
     private readonly GUIContent finalBossStageContent = new GUIContent();
     private readonly GUIContent offscreenTargetContent = new GUIContent();
     private readonly GUIContent worldMapLegendContent = new GUIContent("TRÊS BIOMAS · NOVE SALAS · ↑/↓ DESVIO · ◇ PENDENTE · ◆ LIBERADO · SELADO = BLOQUEADO");
@@ -94,8 +94,8 @@ public sealed partial class ScadrykGameDirector
     private int cachedFinalBossDisplayStage = -1;
     private string cachedOffscreenTargetArrow;
     private string cachedOffscreenTargetLabel;
-    private string cachedWitnessInputMode;
-    private int cachedWitnessBindingRevision = -1;
+    private string cachedInteractionInputMode, cachedInteractionAction;
+    private int cachedInteractionBindingRevision = -1;
 
     private static GUIContent[] CreateMapRoomContents()
     {
@@ -287,7 +287,6 @@ public sealed partial class ScadrykGameDirector
             return;
         }
         DrawHud(); DrawMiniMap(); DrawGamepadAimMarker();
-        DrawWitnessPrompt();
         if (phaseGuardian != null) DrawPhaseGuardianTitle();
         if (finalBoss != null) DrawFinalBossBar();
         bool showStatus = Time.time < statusUntil;
@@ -341,7 +340,8 @@ public sealed partial class ScadrykGameDirector
         if (!showMemory && !transitioning)
         {
             Rect threatPanel = DrawThreatCaptions(footerTop);
-            DrawOffscreenTargetHint(footerTop, threatPanel);
+            if (!DrawWorldInteractionPrompt(footerTop, threatPanel))
+                DrawOffscreenTargetHint(footerTop, threatPanel);
         }
         if (transitionFade > 0f)
         {
@@ -861,25 +861,65 @@ public sealed partial class ScadrykGameDirector
         _ => "Ataque: pronto"
     };
 
-    private void DrawWitnessPrompt()
+    private bool DrawWorldInteractionPrompt(float footerTop, Rect threatPanel)
     {
-        if (witnessObject == null || player == null || Vector2.Distance(player.transform.position, witnessObject.transform.position) > 2.2f) return;
-        Camera sceneCamera = Camera.main;
-        if (sceneCamera == null) return;
-        Vector3 screen = sceneCamera.WorldToScreenPoint(witnessObject.transform.position + Vector3.up * 1.35f);
-        if (screen.z <= 0f) return;
-        Rect prompt = new Rect(screen.x - 130f, Screen.height - screen.y - 16f, 260f, 30f);
-        GUI.color = new Color(0.025f, 0.04f, 0.045f, 0.9f); GUI.DrawTexture(prompt, Texture2D.whiteTexture); GUI.color = Color.white;
-        if (cachedWitnessInputMode != sessionInputMode || cachedWitnessBindingRevision != ScadrykSettings.BindingRevision)
+        if (player == null) return false;
+        Vector2 playerPosition = player.transform.position;
+        Vector2 target;
+        string action;
+        if (witnessObject != null && Vector2.Distance(playerPosition, witnessObject.transform.position) <= WitnessInteractionRange)
         {
-            witnessPromptContent.text = WitnessPromptText();
-            cachedWitnessInputMode = sessionInputMode;
-            cachedWitnessBindingRevision = ScadrykSettings.BindingRevision;
+            target = witnessObject.transform.position;
+            action = "FALAR COM NIMA";
         }
-        GUI.Label(prompt, witnessPromptContent, centeredBodyStyle);
+        else if (!TryGetTraversalPrompt(playerPosition, out target, out action)) return false;
+
+        Camera sceneCamera = Camera.main;
+        if (sceneCamera == null) return false;
+        Vector3 screen = sceneCamera.WorldToScreenPoint(target + Vector2.up * 1.35f);
+        if (screen.z <= 0f) return false;
+        Rect prompt = InteractionPromptRect(Screen.width, Screen.height, ScadrykSettings.TextScale, footerTop,
+            new Vector2(screen.x, Screen.height - screen.y), threatPanel);
+        if (prompt.width <= 0f) return false;
+        GUI.color = new Color(0.025f, 0.04f, 0.045f, 0.9f); GUI.DrawTexture(prompt, Texture2D.whiteTexture); GUI.color = Color.white;
+        if (cachedInteractionAction != action || cachedInteractionInputMode != sessionInputMode ||
+            cachedInteractionBindingRevision != ScadrykSettings.BindingRevision)
+        {
+            interactionPromptContent.text = InteractionPromptText(action);
+            cachedInteractionAction = action;
+            cachedInteractionInputMode = sessionInputMode;
+            cachedInteractionBindingRevision = ScadrykSettings.BindingRevision;
+        }
+        int oldSize = centeredBodyStyle.fontSize;
+        centeredBodyStyle.fontSize = FitLabelFontSize(oldSize, centeredBodyStyle.CalcSize(interactionPromptContent).x, prompt.width - 12f);
+        GUI.Label(prompt, interactionPromptContent, centeredBodyStyle);
+        centeredBodyStyle.fontSize = oldSize;
+        return true;
     }
 
-    private string WitnessPromptText() => InputBinding(6) + "  ·  FALAR COM NIMA";
+    private string InteractionPromptText(string action) => InputBinding(6) + "  ·  " + action;
+
+    private static Rect InteractionPromptRect(float screenWidth, float screenHeight, float scale, float footerTop,
+        Vector2 target, Rect threatPanel)
+    {
+        const float height = 32f;
+        float width = Mathf.Min(310f, screenWidth - 16f);
+        float lowestTop = footerTop - height - 6f;
+        if (width < 24f || lowestTop < 8f) return Rect.zero;
+        Rect prompt = new Rect(Mathf.Clamp(target.x - width * 0.5f, 8f, screenWidth - width - 8f),
+            Mathf.Clamp(target.y - height, 8f, lowestTop), width, height);
+        Rect hud = HudPanelRect(screenWidth, screenHeight, scale);
+        Rect map = MiniMapPanelRect(screenWidth, screenHeight, scale);
+        bool mapVisible = MiniMapPanelFits(map, hud, screenWidth, screenHeight);
+        if (!prompt.Overlaps(hud) && (!mapVisible || !prompt.Overlaps(map)) && !prompt.Overlaps(threatPanel))
+            return prompt;
+        prompt.x = (screenWidth - width) * 0.5f;
+        prompt.y = lowestTop;
+        if (prompt.Overlaps(hud) && threatPanel.width <= 0f && (!mapVisible || map.yMin > hud.yMax))
+            prompt.y = Mathf.Min(lowestTop, HudObjectiveTop(scale));
+        return prompt.Overlaps(threatPanel) || (mapVisible && prompt.Overlaps(map)) ||
+            (prompt.Overlaps(hud) && prompt.yMin < HudObjectiveTop(scale)) ? Rect.zero : prompt;
+    }
 
     private void DrawPhaseGuardianTitle()
     {

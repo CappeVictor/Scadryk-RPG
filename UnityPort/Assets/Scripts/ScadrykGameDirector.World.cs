@@ -10,6 +10,8 @@ public sealed partial class ScadrykGameDirector
     private const float WorldSecretHintRadius = 3.2f;
     private const float WorldSecretRevealRadius = 4.2f;
     private const float ResonanceNearMissMargin = 1.1f;
+    private const float WitnessInteractionRange = 1.9f;
+    private const float HeraldBellInteractionRange = 1.8f;
 
     private void BuildRoomAnchors(bool alreadyActivated, int restoredMask)
     {
@@ -152,7 +154,7 @@ public sealed partial class ScadrykGameDirector
     public void TryInteract(Vector2 position)
     {
         if (IsPaused) return;
-        if (witnessObject != null && Vector2.Distance(position, witnessObject.transform.position) <= 1.9f)
+        if (witnessObject != null && Vector2.Distance(position, witnessObject.transform.position) <= WitnessInteractionRange)
         {
             string[] lines = phaseIndex == 1 ? BasinWitnessLines : CoastWitnessLines;
             ShowMemory(lines[witnessLine % lines.Length], 8f);
@@ -179,7 +181,7 @@ public sealed partial class ScadrykGameDirector
         }
         if (heraldBell != null)
         {
-            if (Vector2.Distance(position, heraldBell.transform.position) > 1.8f)
+            if (Vector2.Distance(position, heraldBell.transform.position) > HeraldBellInteractionRange)
             {
                 ShowStatus("O sino que desperta o Arauto fica no centro da arena.", 3f);
                 return;

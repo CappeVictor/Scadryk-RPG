@@ -1082,11 +1082,11 @@ public sealed partial class ScadrykGameDirector
         sessionInputMode = "keyboard_mouse";
         string keyboardPulseHint = ProgressHint(4, 0, 0);
         string keyboardInteractHint = ProgressHint(1, 0, 0);
-        string keyboardWitnessPrompt = WitnessPromptText();
+        string keyboardWitnessPrompt = InteractionPromptText("FALAR COM NIMA");
         sessionInputMode = "gamepad";
         string gamepadPulseHint = ProgressHint(4, 0, 0);
         string gamepadInteractHint = ProgressHint(1, 0, 0);
-        string gamepadWitnessPrompt = WitnessPromptText();
+        string gamepadWitnessPrompt = InteractionPromptText("FALAR COM NIMA");
         sessionInputMode = previousHintInputMode;
         string compactControls = CompactControlHintText("teclado/LS", "mouse/RS", "F", "Space", "Q", "E");
         if (!keyboardPulseHint.Contains("(" + ScadrykSettings.KeyName(ScadrykSettings.Key(2)) + ")") ||
@@ -1548,6 +1548,12 @@ public sealed partial class ScadrykGameDirector
         Rect wrappedStatus = StatusLabelRect(400f, 360f, 72f);
         Rect compactThreatWithStatus = ThreatCaptionPanelRect(400f, 360f, 1.5f, 2, wrappedStatus.yMin);
         Rect compactSingleThreat = ThreatCaptionPanelRect(400f, 360f, 1.5f, 1, wrappedStatus.yMin);
+        Rect compactInteraction = InteractionPromptRect(400f, 360f, 1.5f, wrappedStatus.yMin, new Vector2(200f, 152f), Rect.zero);
+        if (compactInteraction.width <= 0f || compactInteraction.yMin < HudObjectiveTop(1.5f) ||
+            compactInteraction.Overlaps(wrappedStatus) ||
+            InteractionPromptRect(400f, 360f, 1.5f, wrappedStatus.yMin, new Vector2(200f, 152f),
+                compactThreatWithStatus).width != 0f)
+        { SmokeFail("O comando de interação ocupa o rodapé, as recargas ou a legenda de perigo"); yield break; }
         Rect tallStatus = StatusLabelRect(700f, 600f, 72f);
         Rect compassAboveStatus = OffscreenTargetHintRect(700f, 600f, 1.5f, tallStatus.yMin);
         Rect compassAboveControls = OffscreenTargetHintRect(700f, 600f, 1.5f, 562f);
@@ -2459,6 +2465,8 @@ public sealed partial class ScadrykGameDirector
             { SmokeFail("A porta do portal aceitou um estado ausente ou ainda fechado"); yield break; }
             if (!activePortal.IsOpen)
             {
+                if (TryGetTraversalPrompt(exitPosition, out _, out _))
+                { SmokeFail("O comando de travessia apareceu antes de o portal abrir"); yield break; }
                 if (RoomExitIsReady || !ActiveObjectiveText(0).Contains("portal se abre"))
                 { SmokeFail("O HUD anunciou travessia enquanto o portal ainda se abria"); yield break; }
                 TryUseExit(exitPosition);
@@ -2468,6 +2476,11 @@ public sealed partial class ScadrykGameDirector
                 if (!PortalCanBeEntered(roomExit != null && activePortal != null, activePortal != null && activePortal.IsOpen))
                 { SmokeFail("O portal não concluiu a animação de abertura"); yield break; }
             }
+            if (TryGetTraversalPrompt(exitPosition + Vector2.left * (ExitInteractionRange + 0.01f), out _, out _) ||
+                !TryGetTraversalPrompt(exitPosition, out Vector2 interactionTarget, out string interactionAction) ||
+                interactionTarget != exitPosition ||
+                interactionAction != (room == 8 ? "ENCERRAR A JORNADA" : "ATRAVESSAR O PORTAL"))
+            { SmokeFail("O comando de travessia não corresponde ao alcance ou ao destino do portal"); yield break; }
             if (!RoomExitIsReady || !ActiveObjectiveText(0).StartsWith("Atravessar o portal"))
             { SmokeFail("O HUD não anunciou a travessia depois que o portal abriu"); yield break; }
             ScadrykEnemyProjectile.Launch(roomCenter + Vector2.up * 6f, Vector2.right, 0.1f, 1f, roomRoot: ActiveRoomRoot);
