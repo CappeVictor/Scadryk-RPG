@@ -277,17 +277,26 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         if (dead || (!isWindup && !starfallPending)) return false;
         Vector2 listener = player != null ? (Vector2)player.transform.position : attackOrigin;
         bool starfall = isFinalBoss && queuedFinalPattern == 1;
-        // During the windup a later-phase salvo also starts at the boss. Once it launches,
-        // or when only the mark is present, point the caption at the falling memory instead.
+        bool starfallProjectilesFirst = starfall && !starfallPending && plannedShotCount > 0;
+        bool starfallCircle = starfall && !starfallProjectilesFirst;
         Vector2 threat = starfallPending ? (Vector2)starfallWarning.transform.position :
-            starfall && queuedFinalStage == 1 ? attackTarget : attackOrigin;
-        label = ThreatDirectionArrow(listener, threat) + " " + lastAttackReadabilityLabel;
+            starfallCircle ? attackTarget : attackOrigin;
+        string attackLabel = lastAttackReadabilityLabel;
+        if (starfall)
+        {
+            string hint = starfallProjectilesFirst ? "projéteis da queda · saia da linha" :
+                FinalStarfallHits(listener, threat) ? "queda de memória · saia da marca" : "queda de memória · fora da marca";
+            attackLabel = "Arauto fase " + queuedFinalStage + " — " + hint;
+        }
+        label = ThreatDirectionArrow(listener, threat) + " " + attackLabel;
         if (isFinalBoss && queuedFinalPattern == 2)
             label += " · " + FinalWaveCounterplay(Vector2.Distance(listener, attackOrigin));
         else if (IsBoss && !isFinalBoss)
             label += " · " + (biomeIndex == 2 && !BellPulseContains(attackOrigin, listener)
                 ? "Fora do alcance" : GuardianCounterplay(biomeIndex));
-        secondsUntilImpact = Mathf.Max(0f, (starfallPending ? starfallImpactAt : windupEndsAt) - Time.time);
+        float impactAt = starfallPending ? starfallImpactAt :
+            windupEndsAt + (starfallCircle ? FinalStarfallImpactDelay : 0f);
+        secondsUntilImpact = Mathf.Max(0f, impactAt - Time.time);
         return !string.IsNullOrEmpty(label);
     }
 
@@ -703,7 +712,8 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     private void ResolveAttack()
     {
         isWindup = false;
-        if (IsBoss || combatRole != 3) ScadrykAudio.Play(ScadrykCue.Impact);
+        bool starfallCircleOnly = isFinalBoss && queuedFinalPattern == 1 && plannedShotCount == 0;
+        if (!starfallCircleOnly && (IsBoss || combatRole != 3)) ScadrykAudio.Play(ScadrykCue.Impact);
         windupEndsAt = 0f;
         nextAttackAt = Time.time + (IsBoss ? 2.3f : 2.6f);
         if (animator != null) animator.PlayAttack(attackDirection, IsBoss);
@@ -795,6 +805,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         starfallWarning.SetActive(false);
         Destroy(starfallWarning);
         starfallWarning = null;
+        ScadrykAudio.Play(ScadrykCue.Impact);
         ScadrykEffects.Voidburst(target, FinalStarfallVisualDiameter, 0.38f);
         if (player != null && FinalStarfallHits(player.transform.position, target))
             player.TakeDamage(23f, lastAttackReadabilityLabel);

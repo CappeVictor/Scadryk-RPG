@@ -2140,6 +2140,11 @@ public sealed partial class ScadrykGameDirector
                     previousPatternField.SetValue(finalBoss, -1);
                     beginBossAttack.Invoke(finalBoss, null);
                 }
+                AnnouncePattern(1, 1);
+                if (!finalBoss.TryGetWindupAttackLabel(out string firstStarfallCaption, out float firstStarfallSeconds) ||
+                    !firstStarfallCaption.Contains("fora da marca") ||
+                    Mathf.Abs(firstStarfallSeconds - ScadrykEnemyHealth.FinalStarfallWarningDuration(1)) > 0.02f)
+                { SmokeFail("A primeira queda de memória contou até a preparação em vez do impacto"); yield break; }
                 AnnouncePattern(1, 0);
                 if (!finalBoss.TryGetWindupAttackLabel(out string windupCaption, out float captionSecondsUntilImpact) ||
                     !windupCaption.Contains("Arauto fase 1") || !windupCaption.Contains("salva de Ecos") ||
@@ -2202,6 +2207,10 @@ public sealed partial class ScadrykGameDirector
                 float starfallProjectileWidth = ScadrykEnemyProjectile.HitboxDiameter(0.48f);
                 if ((int)queuedStageField.GetValue(finalBoss) != 2 || !SmokeAttackWarningsMatch((Vector2)finalBoss.transform.position, starfallForward, 10f, starfallProjectileWidth, 0.48f, 0))
                 { SmokeFail("A queda de estrelas da fase 2 não anuncia seu projétil lateral com a largura correta"); yield break; }
+                if (!finalBoss.TryGetWindupAttackLabel(out string sideProjectileCaption, out float secondsToProjectile) ||
+                    !sideProjectileCaption.Contains("projéteis da queda") ||
+                    Mathf.Abs(secondsToProjectile - ScadrykEnemyHealth.FinalBossWindupDuration(2)) > 0.02f)
+                { SmokeFail("A legenda da segunda fase não priorizou o projétil que chega antes do círculo"); yield break; }
                 GameObject starfallMarker = (GameObject)starfallWarningField.GetValue(finalBoss);
                 finalBoss.enabled = false;
                 yield return new WaitForSeconds(ScadrykEnemyHealth.FinalStarfallWarningDuration(2) + 0.1f);
@@ -2213,7 +2222,7 @@ public sealed partial class ScadrykGameDirector
                 { SmokeFail("A queda de estrelas da fase 2 não correspondeu ao aviso ou excedeu seu alcance"); yield break; }
                 ClearSmokeProjectiles();
                 if (!finalBoss.TryGetWindupAttackLabel(out string starfallCaption, out float secondsToStarfall) ||
-                    !starfallCaption.Contains("queda de memória") || secondsToStarfall <= 0f ||
+                    !starfallCaption.Contains("queda de memória") || !starfallCaption.Contains("fora da marca") || secondsToStarfall <= 0f ||
                     secondsToStarfall > ScadrykEnemyHealth.FinalStarfallImpactDelay + 0.001f)
                 { SmokeFail("A legenda perdeu a queda de memória antes do impacto no círculo"); yield break; }
                 yield return new WaitForSeconds(ScadrykEnemyHealth.FinalStarfallImpactDelay + 0.1f);
