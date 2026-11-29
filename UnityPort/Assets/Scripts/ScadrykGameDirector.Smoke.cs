@@ -560,6 +560,9 @@ public sealed partial class ScadrykGameDirector
             ScadrykCombatRules.ApplyHealing(40f, float.PositiveInfinity, 10f) != 0f)
         { SmokeFail("Cura ultrapassa o limite de vida, aceita entrada inválida ou preserva uma vida corrompida"); yield break; }
         Debug.Log("SCADRYK_SMOKE: cura é finita, positiva e limitada à vida máxima");
+        if (!SmokeSupportPulseUsesAnnouncedOrigin())
+        { SmokeFail("O Tecelão curou fora do círculo anunciado ou deixou a cura sem confirmação visual"); yield break; }
+        Debug.Log("SCADRYK_SMOKE: o Tecelão cura no círculo anunciado mesmo após deslocamento");
         if (!SmokeCoverBlocksOnlyWhenSolid())
         { SmokeFail("Cobertura não bloqueia poderes direcionais ou gatilhos bloqueiam poderes circulares"); yield break; }
         Debug.Log("SCADRYK_SMOKE: cobertura interrompe golpes direcionais, não o Estouro circular, e gatilhos não bloqueiam");
@@ -804,6 +807,7 @@ public sealed partial class ScadrykGameDirector
             audio.CueClipName(ScadrykCue.VerdantCrescentImpact) != "Verdant crescent impact" ||
             audio.CueClipName(ScadrykCue.SaltburstImpact) != "Saltburst impact" ||
             audio.CueClipName(ScadrykCue.TidebreakerImpact) != "Tidebreaker impact" ||
+            audio.CueClipName(ScadrykCue.SupportHeal) != "Weaver heal confirmed" ||
             Mathf.Abs(audio.CueDuration(ScadrykCue.VerdantCrescentImpact) - 0.25f) > 0.01f ||
             Mathf.Abs(audio.CueDuration(ScadrykCue.SaltburstImpact) - 0.32f) > 0.01f ||
             Mathf.Abs(audio.CueDuration(ScadrykCue.TidebreakerImpact) - 0.38f) > 0.01f ||
@@ -2630,6 +2634,49 @@ public sealed partial class ScadrykGameDirector
         foreach (ScadrykTimedVisual visual in FindObjectsByType<ScadrykTimedVisual>())
             if (visual != null && visual.gameObject.name == objectName) count++;
         return count;
+    }
+
+    private bool SmokeSupportPulseUsesAnnouncedOrigin()
+    {
+        const System.Reflection.BindingFlags privateInstance =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var originField = typeof(ScadrykEnemyHealth).GetField("attackOrigin", privateInstance);
+        var resolve = typeof(ScadrykEnemyHealth).GetMethod("ResolveSupportPulse", privateInstance);
+        if (originField == null || resolve == null) return false;
+
+        Vector2 origin = roomCenter + Vector2.up * 28f;
+        var weaver = MakeProbe(origin + Vector2.right * 4f, 3);
+        var inside = MakeProbe(origin + Vector2.right * 0.75f, 0);
+        var outside = MakeProbe(origin + Vector2.right * 5f, 0);
+        var healthy = MakeProbe(origin + Vector2.left, 0);
+        try
+        {
+            inside.TakeDamage(40f);
+            outside.TakeDamage(40f);
+            Physics2D.SyncTransforms();
+            originField.SetValue(weaver, origin);
+            int signalsBefore = SmokeEffectCount("Weaver healed ally");
+            resolve.Invoke(weaver, null);
+            return inside.Health == 75f && outside.Health == 60f && healthy.Health == 100f &&
+                SmokeEffectCount("Weaver healed ally") == signalsBefore + 1;
+        }
+        finally
+        {
+            foreach (ScadrykEnemyHealth probe in new[] { weaver, inside, outside, healthy })
+            {
+                probe.gameObject.SetActive(false);
+                Destroy(probe.gameObject);
+            }
+        }
+
+        ScadrykEnemyHealth MakeProbe(Vector2 position, int role)
+        {
+            var probe = new GameObject("Smoke-only Weaver pulse probe");
+            probe.transform.position = position;
+            var enemy = probe.AddComponent<ScadrykEnemyHealth>();
+            enemy.Configure(100f, 0f, false, 2, null, role);
+            return enemy;
+        }
     }
 
     private bool SmokeCoverBlocksOnlyWhenSolid()

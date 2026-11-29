@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-public enum ScadrykCue { Sword, Dash, Pulse, Power, Warning, Impact, Hurt, Portal, Victory, Memory, LaneWarning, VolleyWarning, AreaWarning, SupportWarning, FinalBossWarning, PlayerStrike, PlayerFinisher, PlayerPowerImpact, CoastalCurrent, EchoReleased, FinalVolleyWarning, FinalStarfallWarning, FinalWaveWarning, SaltCrosswind, NimaFarewell, VerdantCrescentImpact, SaltburstImpact, TidebreakerImpact }
+public enum ScadrykCue { Sword, Dash, Pulse, Power, Warning, Impact, Hurt, Portal, Victory, Memory, LaneWarning, VolleyWarning, AreaWarning, SupportWarning, FinalBossWarning, PlayerStrike, PlayerFinisher, PlayerPowerImpact, CoastalCurrent, EchoReleased, FinalVolleyWarning, FinalStarfallWarning, FinalWaveWarning, SaltCrosswind, NimaFarewell, VerdantCrescentImpact, SaltburstImpact, TidebreakerImpact, SupportHeal }
 
 /// <summary>Original, lightweight synthesized motifs and combat signals; no external audio assets.</summary>
 public sealed class ScadrykAudio : MonoBehaviour
@@ -73,13 +73,14 @@ public sealed class ScadrykAudio : MonoBehaviour
             MakeCue("Void herald warning", 146.83f, 0.58f, 0.34f), MakeCue("Nara strike confirmed", 880f, 0.1f, 0.24f),
             MakeCue("Nara finisher confirmed", 660f, 0.2f, 0.36f), MakeCue("Nara power impact", 760f, 0.18f, 0.42f),
             MakeCue("Coastal cross-current", 310f, 0.32f, 0.16f), MakeEchoReleaseCue(),
-            MakeWarningMotif("Herald remembered volley", new[] { 392f, 294f, 220f }, 0.12f, 0.055f, 0.26f),
-            MakeWarningMotif("Herald falling memory", new[] { 196f, 392f, 587f }, 0.16f, 0.045f, 0.24f),
-            MakeWarningMotif("Herald void wave", new[] { 110f, 110f, 165f }, 0.17f, 0.075f, 0.28f),
+            MakeNoteMotif("Herald remembered volley", new[] { 392f, 294f, 220f }, 0.12f, 0.055f, 0.26f),
+            MakeNoteMotif("Herald falling memory", new[] { 196f, 392f, 587f }, 0.16f, 0.045f, 0.24f),
+            MakeNoteMotif("Herald void wave", new[] { 110f, 110f, 165f }, 0.17f, 0.075f, 0.28f),
             MakeCue("Salt grains in the crosswind", 238f, 0.42f, 0.13f), MakeNimaFarewellCue(),
             MakePowerImpactCue("Verdant crescent impact", 440f, 0),
             MakePowerImpactCue("Saltburst impact", 246.94f, 1),
-            MakePowerImpactCue("Tidebreaker impact", 146.83f, 2)
+            MakePowerImpactCue("Tidebreaker impact", 146.83f, 2),
+            MakeNoteMotif("Weaver heal confirmed", new[] { 523.25f, 783.99f }, 0.105f, 0.02f, 0.2f)
         };
         ApplyOutputVolumes();
     }
@@ -444,7 +445,7 @@ public sealed class ScadrykAudio : MonoBehaviour
         return clip;
     }
 
-    private static AudioClip MakeWarningMotif(string name, float[] frequencies, float noteDuration, float gap, float strength)
+    private static AudioClip MakeNoteMotif(string name, float[] frequencies, float noteDuration, float gap, float strength)
     {
         int noteCount = frequencies != null ? frequencies.Length : 0;
         if (noteCount == 0) return MakeCue(name, 146.83f, 0.28f, strength);

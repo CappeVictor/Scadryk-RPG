@@ -284,6 +284,12 @@ public static class ScadrykEffects
         ring.name = "Salt exposure hit";
     }
 
+    internal static void SupportHealConfirmation(Vector2 position)
+    {
+        GameObject ring = Ring(position, 1.15f, new Color(0.63f, 1f, 0.78f, 0.85f), 0.32f);
+        ring.name = "Weaver healed ally";
+    }
+
     internal static GameObject[] SupportPulseSignal(Vector2 center, Color color, float lifetime, bool attackWarning)
     {
         return new[]

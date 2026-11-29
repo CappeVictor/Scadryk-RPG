@@ -703,7 +703,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     private void ResolveAttack()
     {
         isWindup = false;
-        ScadrykAudio.Play(ScadrykCue.Impact);
+        if (IsBoss || combatRole != 3) ScadrykAudio.Play(ScadrykCue.Impact);
         windupEndsAt = 0f;
         nextAttackAt = Time.time + (IsBoss ? 2.3f : 2.6f);
         if (animator != null) animator.PlayAttack(attackDirection, IsBoss);
@@ -882,13 +882,18 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         }
         SupportPulseHits.Clear();
         int hitCount = Physics2D.OverlapCircle(attackOrigin, SupportPulseRadius, supportPulseFilter, SupportPulseHits);
+        int healedAllies = 0;
         for (int i = 0; i < hitCount; i++)
         {
             Collider2D hit = SupportPulseHits[i];
-            if (hit == null) continue;
-            if (hit.TryGetComponent<ScadrykEnemyHealth>(out var ally) && ally != this && !ally.dead &&
-                SupportPulseWouldHeal(ally.health, ally.maxHealth, Vector2.Distance(transform.position, ally.transform.position))) ally.Heal(15f);
+            if (hit == null || !hit.TryGetComponent<ScadrykEnemyHealth>(out var ally) || ally == this || ally.dead) continue;
+            Vector2 allyPosition = ally.transform.position;
+            if (!SupportPulseWouldHeal(ally.health, ally.maxHealth, Vector2.Distance(attackOrigin, allyPosition))) continue;
+            ally.Heal(15f);
+            if (healedAllies < 3) ScadrykEffects.SupportHealConfirmation(allyPosition);
+            healedAllies++;
         }
+        if (healedAllies > 0) ScadrykAudio.Play(ScadrykCue.SupportHeal);
     }
 
     private bool HasInjuredSupportTarget()
