@@ -125,10 +125,14 @@ public sealed partial class ScadrykGameDirector
 
     private string RecentAttackReadabilityLabels()
     {
+        float now = Time.time;
+        string confirmedSource = player != null ? player.RecentDamageSource(now, 1.15f) : null;
+        if (!string.IsNullOrEmpty(confirmedSource)) return confirmedSource;
+
         var labels = new List<string>();
-        foreach (ScadrykEnemyHealth enemy in FindObjectsByType<ScadrykEnemyHealth>())
+        foreach (ScadrykEnemyHealth enemy in activeEnemies)
         {
-            if (enemy == null || !enemy.TryGetRecentAttackLabel(Time.time, out string label) || labels.Contains(label)) continue;
+            if (enemy == null || !enemy.TryGetRecentAttackLabel(now, out string label) || labels.Contains(label)) continue;
             labels.Add(label);
         }
         if (labels.Count == 0) return "não identificado";

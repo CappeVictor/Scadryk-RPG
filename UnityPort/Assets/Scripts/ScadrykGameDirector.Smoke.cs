@@ -2057,9 +2057,11 @@ public sealed partial class ScadrykGameDirector
                 smokeRestoreFinalGuardianForRestart = true;
                 float clockBeforeDeath = roomActiveSeconds;
                 float availabilityBeforeDeath = roomPowerAvailableSeconds[2];
-                player.TakeDamage(player.MaxHealth + 1f);
-                if (!player.IsDying)
-                { SmokeFail("O dano de teste não iniciou a derrota"); yield break; }
+                const string confirmedHit = "Arauto — golpe de teste";
+                player.TakeDamage(player.MaxHealth + 1f, confirmedHit);
+                if (!player.IsDying || RecentAttackReadabilityLabels() != confirmedHit ||
+                    player.RecentDamageSource(Time.time + 1.16f, 1.15f) != null)
+                { SmokeFail("O dano de teste não iniciou a derrota ou a origem recente não foi registrada corretamente"); yield break; }
                 float deathRestartDeadline = Time.time + 3f;
                 while (player.IsDying && Time.time < deathRestartDeadline)
                 {
@@ -2070,7 +2072,8 @@ public sealed partial class ScadrykGameDirector
                 }
                 smokeRestoreFinalGuardianForRestart = false;
                 if (player.Health <= 0f || roomHitsTaken != 1 || finalBoss != null || resumeFinalGuardianInterlude || enemiesRemaining != 1 ||
-                    memoryText != GuardianMemories[PhaseNames.Length - 1] || memoryUntil <= Time.time)
+                    memoryText != GuardianMemories[PhaseNames.Length - 1] || memoryUntil <= Time.time ||
+                    player.RecentDamageSource(Time.time, 1.15f) != null || player.LastDamageSource != confirmedHit)
                 { SmokeFail("Morrer diante do Arauto não retomou a última lembrança com a arena reconstruída e o chefe aguardando"); yield break; }
                 if (worldSecret != null || !player.HasPowerEcho(2))
                 { SmokeFail("Morrer diante do Arauto restaurou o selo já liberado ou perdeu sua melhoria"); yield break; }

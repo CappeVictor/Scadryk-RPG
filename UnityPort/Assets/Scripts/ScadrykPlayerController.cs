@@ -45,6 +45,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     private bool isDying;
     private Coroutine pendingRespawn;
     private string lastDamageSource;
+    private float lastDamageAt = float.NegativeInfinity;
     private float invulnerableUntil;
     private float rootedUntil;
     private float saltCrustUntil;
@@ -98,6 +99,11 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     public float Health => health;
     internal bool IsDying => isDying;
     internal string LastDamageSource => lastDamageSource;
+    internal string RecentDamageSource(float now, float maximumAge)
+    {
+        float age = now - lastDamageAt;
+        return age >= 0f && age <= maximumAge ? lastDamageSource : null;
+    }
     public float MaxHealth => maxHealth;
     public float ShockwaveRadius => shockwaveRadius;
     public float Health01 => maxHealth <= 0f ? 0f : Mathf.Clamp01(health / maxHealth);
@@ -662,6 +668,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         if (!ScadrykCombatRules.IsValidDamageAmount(amount) || isDying || Time.time < invulnerableUntil ||
             (director != null && director.IsPaused)) return false;
         lastDamageSource = NormalizeDamageSourceLabel(sourceLabel);
+        lastDamageAt = Time.time;
         if (director != null) director.RecordPlayerHitTaken();
         health -= amount;
         ScadrykAudio.Play(ScadrykCue.Hurt);
@@ -747,6 +754,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         dashVelocityApplied = false;
         keyboardAttackArmed = gamepadAttackArmed = false;
         health = maxHealth;
+        lastDamageAt = float.NegativeInfinity;
         rootedUntil = 0f;
         saltCrustUntil = impactKnockbackUntil = 0f;
         impactKnockbackVelocity = Vector2.zero;
