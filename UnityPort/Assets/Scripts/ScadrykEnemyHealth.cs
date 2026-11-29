@@ -193,6 +193,13 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     public int DisplayStage => !isFinalBoss ? 0 : isWindup ? queuedFinalStage : FinalStage;
     public int BiomeIndex => biomeIndex;
 
+    internal bool ContributesToCombatMusic(Vector2 playerPosition)
+    {
+        float musicRange = attackRange + 0.8f;
+        return !dead && (IsFinalBoss || isWindup || starfallImpactAt > 0f ||
+            ((Vector2)transform.position - playerPosition).sqrMagnitude <= musicRange * musicRange);
+    }
+
     internal static ScadrykCue WarningCueFor(int biome, bool boss, bool finalBoss, int role)
     {
         if (finalBoss) return FinalBossPatternWarningCue(0);

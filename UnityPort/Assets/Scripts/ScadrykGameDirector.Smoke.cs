@@ -854,6 +854,13 @@ public sealed partial class ScadrykGameDirector
             ScadrykCue.PlayerFinisher == ScadrykCue.Sword)
         { SmokeFail("Cues de perigo, música de combate ou sinais de impacto não distinguem os estados previstos"); yield break; }
         Debug.Log("SCADRYK_SMOKE: música escala em combate, recua em pausa e abre espaço para avisos de perigo");
+        Vector2 interruptedMusic = ScadrykAudio.MusicCrossfadeEnvelopes(1f, 0f, 0.4f);
+        Vector2 reversedMusic = new Vector2(interruptedMusic.y, interruptedMusic.x);
+        Vector2 reversedMid = ScadrykAudio.MusicCrossfadeEnvelopes(reversedMusic.x, reversedMusic.y, 0.5f);
+        if (Vector2.Distance(ScadrykAudio.MusicCrossfadeEnvelopes(reversedMusic.x, reversedMusic.y, 0f), reversedMusic) > 0.001f ||
+            Mathf.Abs(reversedMid.magnitude - 1f) > 0.001f || reversedMid.y <= reversedMusic.y ||
+            Vector2.Distance(ScadrykAudio.MusicCrossfadeEnvelopes(interruptedMusic.x, 0f, 1f), Vector2.up) > 0.001f)
+        { SmokeFail("Reverter ou interromper a trilha provoca salto de ganho ou perde o novo destino"); yield break; }
         Debug.Log("SCADRYK_SMOKE: cada padrão do Arauto tem cue próprio; avisos sobrepostos perdem volume e têm teto de quatro vozes");
         var warningDeadlineField = typeof(ScadrykAudio).GetField("warningVoiceEndsAt",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
@@ -2833,6 +2840,8 @@ public sealed partial class ScadrykGameDirector
             Physics2D.SyncTransforms();
             bool rangedUsesClearSide = !ScadrykEnemyHealth.HasClearCrystalShot(origin, target) &&
                 ranged.FindClearCrystalSidestep(target, Vector2.right) == Vector2.down;
+            bool musicFollowsNearbyThreat = ranged.ContributesToCombatMusic(target) &&
+                !ranged.ContributesToCombatMusic(origin + Vector2.right * 9f);
             cover.transform.position = coverPosition;
             collider.isTrigger = true;
             Physics2D.SyncTransforms();
@@ -2849,7 +2858,8 @@ public sealed partial class ScadrykGameDirector
             Vector2 clearWarning = ScadrykCombatRules.ClipWarningLineEnd(origin, target, 0.34f);
             bool clearWarningKeepsFullLength = (clearWarning - target).sqrMagnitude < 0.001f;
             return blocksWhenSolid && warningStopsBeforeNearestCover && thrustVisualAndHitLaneStopAtCover && coverStopsDirectionalPowers &&
-                projectileEdgeMeetsCover && rangedUsesClearSide && ScadrykEnemyHealth.HasClearCrystalShot(origin, target) &&
+                projectileEdgeMeetsCover && rangedUsesClearSide && musicFollowsNearbyThreat &&
+                ScadrykEnemyHealth.HasClearCrystalShot(origin, target) &&
                 ignoresTrigger && warningIgnoresTrigger && powersIgnoreTrigger && openLineRemainsClear && clearWarningKeepsFullLength;
         }
         finally

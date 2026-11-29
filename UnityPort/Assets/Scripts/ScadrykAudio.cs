@@ -176,21 +176,18 @@ public sealed class ScadrykAudio : MonoBehaviour
         AudioClip target = biomeLoops[index];
         if (musicTransition != null)
         {
+            if (transitionMusic.clip == target) return;
             StopCoroutine(musicTransition);
             musicTransition = null;
-            if (transitionEnvelope > musicEnvelope)
+            if (music.clip == target)
             {
-                AudioSource previous = music;
-                music = transitionMusic;
-                transitionMusic = previous;
-                transitionMusic.Stop();
-                musicEnvelope = 1f;
+                SwapMusicChannels();
+                musicTransition = StartCoroutine(CrossfadeMusic());
+                return;
             }
-            else
-            {
-                transitionMusic.Stop();
-                musicEnvelope = 1f;
-            }
+
+            if (transitionEnvelope > musicEnvelope) SwapMusicChannels();
+            transitionMusic.Stop();
             transitionEnvelope = 0f;
         }
 
@@ -209,27 +206,43 @@ public sealed class ScadrykAudio : MonoBehaviour
         }
 
         transitionMusic.clip = target;
-        transitionMusic.Play();
         transitionEnvelope = 0f;
+        ApplyOutputVolumes();
+        transitionMusic.Play();
         musicTransition = StartCoroutine(CrossfadeMusic());
+    }
+
+    private void SwapMusicChannels()
+    {
+        (music, transitionMusic) = (transitionMusic, music);
+        (musicEnvelope, transitionEnvelope) = (transitionEnvelope, musicEnvelope);
+    }
+
+    internal static Vector2 MusicCrossfadeEnvelopes(float outgoing, float incoming, float progress)
+    {
+        float blend = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(progress));
+        float startAngle = Mathf.Atan2(incoming, outgoing);
+        float angle = Mathf.Lerp(startAngle, Mathf.PI * 0.5f, blend);
+        float magnitude = Mathf.Lerp(new Vector2(outgoing, incoming).magnitude, 1f, blend);
+        return new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * magnitude;
     }
 
     private IEnumerator CrossfadeMusic()
     {
+        float outgoingAtStart = musicEnvelope;
+        float incomingAtStart = transitionEnvelope;
         float elapsed = 0f;
         while (elapsed < ContextFadeDuration)
         {
             elapsed += Time.unscaledDeltaTime;
-            float blend = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / ContextFadeDuration));
-            musicEnvelope = Mathf.Cos(blend * Mathf.PI * 0.5f);
-            transitionEnvelope = Mathf.Sin(blend * Mathf.PI * 0.5f);
+            Vector2 envelopes = MusicCrossfadeEnvelopes(outgoingAtStart, incomingAtStart, elapsed / ContextFadeDuration);
+            musicEnvelope = envelopes.x;
+            transitionEnvelope = envelopes.y;
             yield return null;
         }
 
         music.Stop();
-        AudioSource previous = music;
-        music = transitionMusic;
-        transitionMusic = previous;
+        SwapMusicChannels();
         musicEnvelope = 1f;
         transitionEnvelope = 0f;
         musicTransition = null;

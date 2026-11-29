@@ -203,8 +203,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
     {
         ScadrykSettings.TickDeferredSave();
         ApplyPauseTimeScale();
-        if (audio != null) audio.SetCombatIntensity(ScadrykAudio.CombatIntensityFor(activeEnemies.Count,
-            phaseGuardian != null || finalBoss != null, IsPaused));
+        UpdateCombatMusic();
         AccumulateActivePlay(Time.deltaTime);
         if (ShouldAccumulateProgressHint(IsPaused, enemiesRemaining, anchorsActivated, anchorsRequired, statusUntil, Time.time))
             progressHintSeconds += Time.deltaTime;
@@ -318,6 +317,27 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
                 : "Ataque difícil registrado: " + attackPatterns, 4f);
         }
         ApplyPauseTimeScale();
+    }
+
+    private void UpdateCombatMusic()
+    {
+        if (audio == null) return;
+        if (player == null || player.IsDying || IsPaused)
+        {
+            audio.SetCombatIntensity(0f);
+            return;
+        }
+
+        Vector2 playerPosition = player.transform.position;
+        int nearbyEnemies = 0;
+        bool bossEncounter = false;
+        foreach (ScadrykEnemyHealth enemy in activeEnemies)
+        {
+            if (enemy == null || !enemy.ContributesToCombatMusic(playerPosition)) continue;
+            nearbyEnemies++;
+            bossEncounter |= enemy.IsBoss;
+        }
+        audio.SetCombatIntensity(ScadrykAudio.CombatIntensityFor(nearbyEnemies, bossEncounter, false));
     }
 
     private void ApplyPauseTimeScale()
