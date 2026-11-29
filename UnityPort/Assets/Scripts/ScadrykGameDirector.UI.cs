@@ -50,6 +50,8 @@ public sealed partial class ScadrykGameDirector
     private readonly GUIContent hudRoomContent = new GUIContent();
     private readonly GUIContent hudHealthContent = new GUIContent();
     private readonly GUIContent hudEnemyContent = new GUIContent();
+    private readonly GUIContent hudOffenseContent = new GUIContent();
+    private string cachedOffenseLabel, cachedTerrainLabel;
     private readonly GUIContent hudObjectiveContent = new GUIContent();
     private readonly GUIContent[] hudAbilityContents = { new GUIContent(), new GUIContent(), new GUIContent() };
     private readonly string[] hudAbilityBindings = new string[3];
@@ -823,9 +825,17 @@ public sealed partial class ScadrykGameDirector
         }
         GUI.Label(new Rect(28, 98f + extra * 23f, textWidth, 19f + extra * 10f), hudEnemyContent, smallStyle);
         var offense = player != null ? player.CurrentOffensiveState : ScadrykPlayerController.OffensiveState.Ready;
+        string offenseLabel = HudOffensiveLabel(offense);
+        string terrainLabel = player != null ? HudTerrainLabel(player.ActiveTerrain, player.IsRooted, player.HasSaltCrust) : null;
+        if (offenseLabel != cachedOffenseLabel || terrainLabel != cachedTerrainLabel)
+        {
+            hudOffenseContent.text = terrainLabel == null ? offenseLabel : offenseLabel + "  ·  " + terrainLabel;
+            cachedOffenseLabel = offenseLabel;
+            cachedTerrainLabel = terrainLabel;
+        }
         float offenseRowHeight = HudOffenseRowHeight(ScadrykSettings.TextScale);
         GUI.color = offense == ScadrykPlayerController.OffensiveState.Ready ? Color.white : new Color(1f, 0.88f, 0.60f);
-        GUI.Label(new Rect(28f, 117f + extra * 37f, textWidth, offenseRowHeight), HudOffensiveLabel(offense), smallStyle);
+        GUI.Label(new Rect(28f, 117f + extra * 37f, textWidth, offenseRowHeight), hudOffenseContent, smallStyle);
         for (int i = 0; i < 3; i++)
         {
             bool learned = player != null && player.HasAbility(i);
@@ -860,6 +870,15 @@ public sealed partial class ScadrykGameDirector
         ScadrykPlayerController.OffensiveState.Dodging => "Ataque: após a esquiva",
         _ => "Ataque: pronto"
     };
+
+    internal static string HudTerrainLabel(ScadrykPlayerController.TerrainContact terrain, bool rooted, bool saltCrust)
+    {
+        if (rooted) return "Raízes";
+        if (saltCrust) return "Crosta de sal";
+        if ((terrain & ScadrykPlayerController.TerrainContact.CoastalCurrent) != 0) return "Corrente";
+        if ((terrain & ScadrykPlayerController.TerrainContact.SaltWind) != 0) return "Vento de sal";
+        return (terrain & ScadrykPlayerController.TerrainContact.ShallowWater) != 0 ? "Água rasa" : null;
+    }
 
     private bool DrawWorldInteractionPrompt(float footerTop, Rect threatPanel)
     {

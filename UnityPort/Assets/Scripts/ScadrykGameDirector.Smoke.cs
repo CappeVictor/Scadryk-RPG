@@ -1631,6 +1631,14 @@ public sealed partial class ScadrykGameDirector
             HudOffensiveLabel(ScadrykPlayerController.OffensiveStateAt(2.1f, false, 2.1f, 2.05f)) != "Ataque: pronto" ||
             compactThreatCaption.yMin < HudObjectiveTop(1.5f))
         { SmokeFail("O HUD de ataque divergiu do estado de combate ou ficou sob o aviso de ameaça"); yield break; }
+        var smokeTerrain = ScadrykPlayerController.TerrainContact.ShallowWater | ScadrykPlayerController.TerrainContact.CoastalCurrent;
+        if (HudTerrainLabel(smokeTerrain, true, true) != "Raízes" ||
+            HudTerrainLabel(smokeTerrain, false, true) != "Crosta de sal" ||
+            HudTerrainLabel(smokeTerrain, false, false) != "Corrente" ||
+            HudTerrainLabel(ScadrykPlayerController.TerrainContact.SaltWind, false, false) != "Vento de sal" ||
+            HudTerrainLabel(ScadrykPlayerController.TerrainContact.ShallowWater, false, false) != "Água rasa" ||
+            HudTerrainLabel(ScadrykPlayerController.TerrainContact.None, false, false) != null)
+        { SmokeFail("O HUD ocultou o efeito de movimento ativo ou manteve texto em chão livre"); yield break; }
         if (HudHealthLabel(68.2f, 100f) != "VIDA 69/100" ||
             HudHealthLabel(0f, 100f) != "VIDA 0/100" ||
             HudHealthLabel(140f, 100f) != "VIDA 100/100" ||

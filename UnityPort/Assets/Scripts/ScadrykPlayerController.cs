@@ -91,9 +91,14 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     private Vector3 lastMousePosition;
     private bool usingGamepadAim;
     private bool hasIndependentGamepadAim;
+    [System.Flags]
+    internal enum TerrainContact { None = 0, ShallowWater = 1, SaltWind = 2, CoastalCurrent = 4 }
     private readonly HashSet<ScadrykTerrainZone> terrainZones = new HashSet<ScadrykTerrainZone>();
     private float terrainSpeedScale = 1f;
     private Vector2 terrainFlowVelocity;
+    internal TerrainContact ActiveTerrain { get; private set; }
+    internal bool IsRooted => Time.time < rootedUntil;
+    internal bool HasSaltCrust => Time.time < saltCrustUntil;
 
     public Vector2 Facing => facing;
     public float Health => health;
@@ -222,9 +227,9 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         if (!CanMeasureActivePlay(isDying, paused)) { BodyVelocity = Vector2.zero; return; }
         if (director != null)
         {
-            if (IsInCoastalCurrent()) director.RecordCoastalCurrentExposure(Time.fixedDeltaTime);
-            if (IsInShallowWater()) director.RecordShallowWaterExposure(Time.fixedDeltaTime);
-            if (IsInSaltCrosswind()) director.RecordSaltCrosswindExposure(Time.fixedDeltaTime);
+            if ((ActiveTerrain & TerrainContact.CoastalCurrent) != 0) director.RecordCoastalCurrentExposure(Time.fixedDeltaTime);
+            if ((ActiveTerrain & TerrainContact.ShallowWater) != 0) director.RecordShallowWaterExposure(Time.fixedDeltaTime);
+            if ((ActiveTerrain & TerrainContact.SaltWind) != 0) director.RecordSaltCrosswindExposure(Time.fixedDeltaTime);
         }
         if (Time.time < dashEndsAt)
         {
@@ -238,7 +243,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
             BodyVelocity = impactKnockbackVelocity;
             return;
         }
-        float rootScale = Time.time < rootedUntil ? 0.52f : Time.time < saltCrustUntil ? SaltCrustSlowScale : 1f;
+        float rootScale = IsRooted ? 0.52f : HasSaltCrust ? SaltCrustSlowScale : 1f;
         Vector2 targetVelocity = ResolveTerrainTargetVelocity(moveInput, moveSpeed, terrainSpeedScale, terrainFlowVelocity, rootScale);
         BodyVelocity = dashVelocityApplied ? targetVelocity :
             Vector2.MoveTowards(BodyVelocity, targetVelocity, acceleration * Time.fixedDeltaTime);
@@ -268,33 +273,20 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     {
         terrainSpeedScale = 1f;
         terrainFlowVelocity = Vector2.zero;
+        ActiveTerrain = TerrainContact.None;
         foreach (ScadrykTerrainZone zone in terrainZones)
         {
             if (zone == null) continue;
             terrainSpeedScale = Mathf.Min(terrainSpeedScale, zone.MovementScale);
             terrainFlowVelocity = ScadrykTerrainZone.CombineFlow(terrainFlowVelocity, zone.FlowVelocity);
+            ActiveTerrain |= zone.HintKey switch
+            {
+                ScadrykTerrainZone.ShallowWaterKey => TerrainContact.ShallowWater,
+                ScadrykTerrainZone.SaltDriftKey => TerrainContact.SaltWind,
+                ScadrykTerrainZone.CoastalCurrentKey => TerrainContact.CoastalCurrent,
+                _ => TerrainContact.None
+            };
         }
-    }
-
-    private bool IsInCoastalCurrent()
-    {
-        foreach (ScadrykTerrainZone zone in terrainZones)
-            if (zone != null && zone.HintKey == ScadrykTerrainZone.CoastalCurrentKey) return true;
-        return false;
-    }
-
-    private bool IsInShallowWater()
-    {
-        foreach (ScadrykTerrainZone zone in terrainZones)
-            if (zone != null && zone.HintKey == ScadrykTerrainZone.ShallowWaterKey) return true;
-        return false;
-    }
-
-    private bool IsInSaltCrosswind()
-    {
-        foreach (ScadrykTerrainZone zone in terrainZones)
-            if (zone != null && zone.HintKey == ScadrykTerrainZone.SaltDriftKey) return true;
-        return false;
     }
 
     internal static Vector2 ResolveTerrainTargetVelocity(Vector2 input, float speed, float terrainScale, Vector2 flow, float rootedScale = 1f) =>
@@ -792,8 +784,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         lastBasicAttackStep = -1;
         basicAttackComboUntil = 0f;
         terrainZones.Clear();
-        terrainSpeedScale = 1f;
-        terrainFlowVelocity = Vector2.zero;
+        RefreshTerrainSpeed();
         isDying = false;
         invulnerableUntil = Time.time + 1f;
         transform.position = position;
