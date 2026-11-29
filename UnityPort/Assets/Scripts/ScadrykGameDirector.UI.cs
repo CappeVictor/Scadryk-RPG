@@ -10,6 +10,8 @@ public sealed partial class ScadrykGameDirector
     private bool titleCheckpointLoaded, titleHasCheckpoint;
     private readonly GUIContent offscreenTargetContent = new GUIContent();
     private readonly GUIContent worldMapLegendContent = new GUIContent("TRÊS BIOMAS · NOVE SALAS · ↑/↓ DESVIO · ◇ PENDENTE · ◆ LIBERADO · SELADO = BLOQUEADO");
+    private readonly GUIContent worldMapTargetContent = new GUIContent();
+    private string worldMapTargetLabel, worldMapTargetArrow;
     private readonly GUIContent[] mapRoomContents = CreateMapRoomContents();
     private readonly bool[] mapRoomSecretFlags = new bool[PhaseNames.Length * RoomsPerPhase];
     private readonly bool[] mapRoomContentInitialized = new bool[PhaseNames.Length * RoomsPerPhase];
@@ -1568,20 +1570,50 @@ public sealed partial class ScadrykGameDirector
             }
         }
 
-        RefreshHudObjectiveCache();
-        float objectiveWidth = panel.width - 32f;
-        worldMapObjectiveStyle.fontSize = Mathf.RoundToInt(11f * Mathf.Clamp(ScadrykSettings.TextScale, 1f, 1.5f));
-        float measuredObjectiveWidth = worldMapObjectiveStyle.CalcSize(hudObjectiveContent).x;
-        if (measuredObjectiveWidth > objectiveWidth && measuredObjectiveWidth > 0f)
-            worldMapObjectiveStyle.fontSize = Mathf.Max(9, Mathf.FloorToInt(worldMapObjectiveStyle.fontSize * objectiveWidth / measuredObjectiveWidth));
-        float objectiveHeight = Mathf.Max(22f, worldMapObjectiveStyle.lineHeight + 2f);
-        GUI.Label(new Rect(panel.x + 16f, panel.yMax - 55f, objectiveWidth, objectiveHeight), hudObjectiveContent, worldMapObjectiveStyle);
+        DrawWorldMapObjective(panel);
         worldMapInstructionStyle.fontSize = smallStyle.fontSize;
         float footerHeight = Mathf.Max(18f, worldMapInstructionStyle.lineHeight + 2f);
-        GUI.Label(new Rect(panel.x + 16f, panel.yMax - 29f, panel.width - 32f, footerHeight),
+        GUI.Label(new Rect(panel.x + 16f, panel.yMax - 27f, panel.width - 32f, footerHeight),
             "M · L3 · Esc · Start para voltar", worldMapInstructionStyle);
         GUI.color = Color.white;
     }
+
+    private void DrawWorldMapObjective(Rect panel)
+    {
+        RefreshHudObjectiveCache();
+        float objectiveWidth = panel.width - 32f;
+        Rect targetRect = new Rect(panel.x + 16f, panel.yMax - 79f, objectiveWidth, 18f);
+        Rect objectiveRect = WorldMapObjectiveRect(panel);
+        if (TryGetMiniMapTarget(out Vector2 target, out string label))
+        {
+            Vector2 origin = player != null ? (Vector2)player.transform.position : roomCenter;
+            string arrow = ScadrykEnemyHealth.ThreatDirectionArrow(origin, target);
+            label = WorldMapTargetLabel(label, RoomExitIsReady);
+            if (worldMapTargetLabel != label || worldMapTargetArrow != arrow)
+            {
+                worldMapTargetLabel = label;
+                worldMapTargetArrow = arrow;
+                worldMapTargetContent.text = arrow + "  " + label;
+            }
+            GUI.color = new Color(0.62f, 0.96f, 0.89f);
+            GUI.Label(targetRect, worldMapTargetContent, worldMapStateStyle);
+            GUI.color = Color.white;
+        }
+
+        worldMapObjectiveStyle.fontSize = Mathf.RoundToInt(11f * Mathf.Clamp(ScadrykSettings.TextScale, 1f, 1.5f));
+        while (worldMapObjectiveStyle.fontSize > 11 && worldMapObjectiveStyle.CalcHeight(hudObjectiveContent, objectiveWidth) > objectiveRect.height)
+            worldMapObjectiveStyle.fontSize--;
+        GUI.Label(objectiveRect, hudObjectiveContent, worldMapObjectiveStyle);
+    }
+
+    private static Rect WorldMapObjectiveRect(Rect panel) => new Rect(panel.x + 16f, panel.yMax - 59f, panel.width - 32f, 31f);
+
+    private static string WorldMapTargetLabel(string label, bool exitReady) => label switch
+    {
+        "PORTAL" or "PORTAL COLOSSAL" when !exitReady => "PORTAL ABRINDO",
+        "CHEGADA DO ARAUTO" => "AFASTE-SE DA MARCA",
+        _ => label
+    };
 
     private static void DrawWorldMapSideRoute(Rect card, int side, int roomState, bool hasSeal,
         bool sealFound, bool sealAvailable, Color biomeAccent)
@@ -1656,10 +1688,11 @@ public sealed partial class ScadrykGameDirector
         const float worstCaseRowsTop = 68f; // Legend at 150% text scale.
         float rowHeight = WorldMapRowHeight(panel.height, worstCaseRowsTop);
         float finalCardBottom = panel.y + worstCaseRowsTop + (PhaseNames.Length - 1) * rowHeight + rowHeight - 2f;
-        float objectiveTop = panel.yMax - 55f;
-        float footerBottom = panel.yMax - 11f;
+        Rect objective = WorldMapObjectiveRect(panel);
+        float targetTop = panel.yMax - 79f;
+        float footerTop = panel.yMax - 27f;
         return screenWidth >= 160f && screenHeight >= 180f && cardWidth > 0f &&
-            finalCardBottom <= objectiveTop && objectiveTop + 22f <= panel.yMax - 29f && footerBottom <= panel.yMax;
+            finalCardBottom <= targetTop && targetTop + 18f <= objective.y && objective.yMax <= footerTop;
     }
 
     private static bool OverlayLayoutFits(float screenWidth, float screenHeight)
@@ -1793,7 +1826,7 @@ public sealed partial class ScadrykGameDirector
         openingBodyStyle = new GUIStyle(centeredBodyStyle);
         worldMapRoomStyle = new GUIStyle(centeredBodyStyle) { fontSize = Mathf.RoundToInt(10f * scale), wordWrap = true, fontStyle = FontStyle.Bold };
         worldMapStateStyle = new GUIStyle(smallStyle) { fontSize = Mathf.RoundToInt(9f * scale), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-        worldMapObjectiveStyle = new GUIStyle(centeredBodyStyle) { fontSize = Mathf.RoundToInt(11f * scale), wordWrap = false };
+        worldMapObjectiveStyle = new GUIStyle(centeredBodyStyle) { fontSize = Mathf.RoundToInt(11f * scale), wordWrap = true };
         worldMapInstructionStyle = new GUIStyle(smallStyle) { alignment = TextAnchor.MiddleCenter };
         controlHintStyle = new GUIStyle(smallStyle) { alignment = TextAnchor.MiddleCenter };
         offscreenTargetStyle = new GUIStyle(centeredBodyStyle) { fontSize = Mathf.RoundToInt(13f * scale), fontStyle = FontStyle.Bold };

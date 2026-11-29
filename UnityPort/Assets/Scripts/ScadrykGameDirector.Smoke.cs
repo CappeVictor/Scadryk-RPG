@@ -108,6 +108,12 @@ public sealed partial class ScadrykGameDirector
             CheckpointSummary(1, 1, exitUnlocked: true, anchorMask: 3).EndsWith("Portal aberto") &&
             CheckpointSummary(2, 2, true, true, endingMemoryRead: false).EndsWith("lembrança final pendente"),
             "menu inicial mostra a retomada do portal, dos sinais e da lembrança final");
+        Require(WorldMapLayoutFits(400f, 360f) && WorldMapLayoutFits(700f, 600f) &&
+            WorldMapTargetLabel("PORTAL COLOSSAL", false) == "PORTAL ABRINDO" &&
+            WorldMapTargetLabel("PORTAL COLOSSAL", true) == "PORTAL COLOSSAL" &&
+            WorldMapTargetLabel("CHEGADA DO ARAUTO", false) == "AFASTE-SE DA MARCA" &&
+            WorldMapTargetLabel("SINO DO RECIFE", false) == "SINO DO RECIFE",
+            "mapa reserva espaço para o alvo e diferencia portal em abertura de marca perigosa");
         string[] args = System.Environment.GetCommandLineArgs();
         int mapCapture = System.Array.IndexOf(args, "-scadryk-map-captures");
         if (mapCapture >= 0)
