@@ -84,6 +84,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     private readonly RaycastHit2D[] steeringHits = new RaycastHit2D[SteeringHitCapacity];
     private readonly GameObject[] attackWarnings = new GameObject[AttackWarningCapacity];
     private int attackWarningCount;
+    private ulong attackWarningVoice;
     private GameObject starfallWarning;
     private float starfallImpactAt;
     internal static float AreaPulseDiameter => AreaPulseRadius * 2f;
@@ -642,6 +643,8 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
 
     private void ClearAttackWarnings()
     {
+        ScadrykAudio.StopWarning(attackWarningVoice);
+        attackWarningVoice = 0;
         attackWarningCount = ClearTrackedAttackWarnings(attackWarnings, attackWarningCount);
         starfallWarning = null;
         starfallImpactAt = 0f;
@@ -678,7 +681,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         ClearAttackWarnings();
         queuedBellRefrain = IsBoss && biomeIndex == 2 && ShouldUseBellRefrain(Health01, resolvedBellPulses);
         ScadrykCue cue = queuedBellRefrain ? ScadrykCue.BellRefrainWarning : WarningCueFor(biomeIndex, IsBoss, false, combatRole);
-        ScadrykAudio.PlayWarningFrom(cue, transform.position.x, attackTarget.x);
+        attackWarningVoice = ScadrykAudio.PlayWarningFrom(cue, transform.position.x, attackTarget.x);
         lastAttackStartedAt = Time.time;
         lastAttackReadabilityLabel = queuedBellRefrain ? "Vigia do Coro — toque de retorno" :
             AttackReadabilityLabel(biomeIndex, IsBoss, false, combatRole, queuedFinalPattern, queuedFinalStage);
@@ -733,7 +736,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         queuedFinalPattern = SelectFinalBossPattern(stage, finalAttackIndex, previousFinalPattern);
         previousFinalPattern = queuedFinalPattern;
         lastAttackReadabilityLabel = AttackReadabilityLabel(biomeIndex, IsBoss, true, combatRole, queuedFinalPattern, queuedFinalStage);
-        ScadrykAudio.PlayWarningFrom(FinalBossPatternWarningCue(queuedFinalPattern), transform.position.x, attackTarget.x);
+        attackWarningVoice = ScadrykAudio.PlayWarningFrom(FinalBossPatternWarningCue(queuedFinalPattern), transform.position.x, attackTarget.x);
         lastAttackStartedAt = Time.time;
         float windup = FinalBossWindupDuration(stage);
         CaptureAttackGeometry();

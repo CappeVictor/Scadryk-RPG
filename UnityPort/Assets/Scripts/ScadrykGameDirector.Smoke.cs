@@ -76,6 +76,12 @@ public sealed partial class ScadrykGameDirector
             Mathf.Abs(ScadrykAudio.WarningCueVolumeScale(3) - 0.4f) < 0.001f &&
             Mathf.Abs(ScadrykAudio.WarningCueVolumeScale(0) - 0.8f) < 0.001f,
             "avisos compartilham o ganho e a mixagem acompanha o volume escolhido");
+        ulong[] activeWarningVoices = { 0, 12, 14, 0 };
+        Require(ScadrykAudio.FindWarningVoice(activeWarningVoices, 12) == 1 &&
+            ScadrykAudio.FindWarningVoice(activeWarningVoices, 14) == 2 &&
+            ScadrykAudio.FindWarningVoice(activeWarningVoices, 0) == -1 &&
+            ScadrykAudio.FindWarningVoice(activeWarningVoices, 11) == -1,
+            "cancelamento sonoro endereça somente o aviso do ataque interrompido");
         Require(!ScadrykPlayerController.ResolveGamepadAimDevice(true, true, false, false, true, false, true, false) &&
             ScadrykPlayerController.ResolveGamepadAimDevice(false, false, true, true, false, true, false, false) &&
             !ScadrykPlayerController.ResolveGamepadAimDevice(false, false, false, false, true, false, true, true) &&
@@ -1365,9 +1371,19 @@ public sealed partial class ScadrykGameDirector
         ApplyPauseTimeScale();
         bool resumedSound = !audio.WarningsPaused;
         audio.ClearWarningCues();
+        ulong laneWarning = ScadrykAudio.PlayWarningFrom(ScadrykCue.LaneWarning, -3f, 0f);
+        ulong arrowWarning = ScadrykAudio.PlayWarningFrom(ScadrykCue.VolleyWarning, 3f, 0f);
+        ScadrykAudio.StopWarning(laneWarning);
+        bool onlyLaneStopped = laneWarning != 0 && arrowWarning != 0 && warningDeadlines[0] == 0f && warningDeadlines[1] > Time.time;
+        ulong replacementWarning = ScadrykAudio.PlayWarningFrom(ScadrykCue.AreaWarning, 0f, 0f);
+        ScadrykAudio.StopWarning(laneWarning);
+        bool replacementSurvived = replacementWarning != 0 && warningDeadlines[0] > Time.time && warningDeadlines[1] > Time.time;
+        audio.ClearWarningCues();
         ScadrykSettings.WarningVolume = previousWarningVolume;
         if (!pausedSoundPreserved || !resumedSound || System.Array.Exists(warningDeadlines, end => end != 0f))
         { SmokeFail("Pausar perdeu o aviso sonoro ou limpar a sala deixou um aviso ativo"); yield break; }
+        if (!onlyLaneStopped || !replacementSurvived)
+        { SmokeFail("Cancelar o aviso interrompeu outra voz ou uma voz recém-reutilizada"); yield break; }
         Debug.Log("SCADRYK_SMOKE: impactos do Crescente, Estouro e Rompante usam assinaturas sonoras distintas");
         if (Vector2.Distance(ScadrykPlayerController.NormalizeGamepadAimStick(new Vector2(0.4f, 0.3f)), new Vector2(0.4f, -0.3f)) > 0.001f ||
             Vector2.Distance(ScadrykPlayerController.NormalizeGamepadAimStick(Vector2.up), Vector2.down) > 0.001f)

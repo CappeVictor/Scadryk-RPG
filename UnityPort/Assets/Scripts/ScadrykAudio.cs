@@ -12,6 +12,8 @@ public sealed class ScadrykAudio : MonoBehaviour
     private readonly AudioSource[] warningVoices = new AudioSource[MaxConcurrentWarningCues];
     private readonly float[] warningVoiceEndsAt = new float[MaxConcurrentWarningCues];
     private readonly float[] warningVoiceGains = new float[MaxConcurrentWarningCues];
+    private readonly ulong[] warningVoiceTokens = new ulong[MaxConcurrentWarningCues];
+    private static ulong nextWarningToken;
     internal bool WarningsPaused { get; private set; }
     private Coroutine musicTransition;
     private float musicEnvelope = 1f, transitionEnvelope, combatEnvelope, combatTarget;
@@ -148,6 +150,7 @@ public sealed class ScadrykAudio : MonoBehaviour
         {
             warningVoices[voice].Stop();
             warningVoiceEndsAt[voice] = 0f;
+            warningVoiceTokens[voice] = 0;
         }
         warningDuckUntil = 0f;
     }
@@ -273,8 +276,28 @@ public sealed class ScadrykAudio : MonoBehaviour
 
     public static void Play(ScadrykCue cue) => Play(cue, 0f);
 
-    internal static void PlayWarningFrom(ScadrykCue cue, float threatX, float listenerX) =>
+    internal static ulong PlayWarningFrom(ScadrykCue cue, float threatX, float listenerX) =>
         Play(cue, WarningStereoPan(threatX - listenerX));
+
+    internal static int FindWarningVoice(ulong[] tokens, ulong token) =>
+        token == 0 ? -1 : System.Array.IndexOf(tokens, token);
+
+    internal static void StopWarning(ulong token)
+    {
+        ScadrykAudio output = instance;
+        if (output == null || token == 0) return;
+        int voice = FindWarningVoice(output.warningVoiceTokens, token);
+        float now = Time.time;
+        if (voice < 0 || output.warningVoiceEndsAt[voice] <= now) return;
+
+        output.warningVoices[voice].Stop();
+        output.warningVoiceEndsAt[voice] = 0f;
+        output.warningVoiceTokens[voice] = 0;
+        float lastWarningEnd = 0f;
+        foreach (float endsAt in output.warningVoiceEndsAt)
+            if (endsAt > now) lastWarningEnd = Mathf.Max(lastWarningEnd, endsAt);
+        output.warningDuckUntil = lastWarningEnd > 0f ? lastWarningEnd + 0.12f : 0f;
+    }
 
     internal static float WarningStereoPan(float horizontalOffset)
     {
@@ -283,21 +306,23 @@ public sealed class ScadrykAudio : MonoBehaviour
         return 0f;
     }
 
-    private static void Play(ScadrykCue cue, float warningPan)
+    private static ulong Play(ScadrykCue cue, float warningPan)
     {
-        if (instance == null || instance.effects == null) return;
+        if (instance == null || instance.effects == null) return 0;
         int index = (int)cue;
-        if (index < 0 || index >= instance.cueClips.Length || Time.unscaledTime < instance.nextCueAt[index]) return;
+        if (index < 0 || index >= instance.cueClips.Length || Time.unscaledTime < instance.nextCueAt[index]) return 0;
         bool warning = IsWarningCue(cue);
-        if (warning && !instance.TryPlayWarning(instance.cueClips[index], warningPan)) return;
+        ulong token = warning ? instance.TryPlayWarning(instance.cueClips[index], warningPan) : 0;
+        if (warning && token == 0) return 0;
         if (!warning) instance.effects.PlayOneShot(instance.cueClips[index]);
         instance.nextCueAt[index] = Time.unscaledTime + (cue == ScadrykCue.Impact || warning ? 0.13f : 0.04f);
+        return token;
     }
 
-    private bool TryPlayWarning(AudioClip clip, float pan)
+    private ulong TryPlayWarning(AudioClip clip, float pan)
     {
         float level = ScadrykSettings.WarningVolume;
-        if (WarningsPaused || level <= 0f) return false;
+        if (WarningsPaused || level <= 0f) return 0;
         float now = Time.time;
         int overlapping = 0, available = -1;
         for (int voice = 0; voice < warningVoices.Length; voice++)
@@ -305,7 +330,7 @@ public sealed class ScadrykAudio : MonoBehaviour
             if (warningVoiceEndsAt[voice] > now) overlapping++;
             else if (available < 0) available = voice;
         }
-        if (!CanPlayWarningCue(overlapping)) return false;
+        if (!CanPlayWarningCue(overlapping)) return 0;
         AudioSource output = warningVoices[available];
         warningVoiceGains[available] = WarningCueVolumeScale(overlapping);
         output.volume = OutputVolume(level, 0.65f, warningVoiceGains[available]);
@@ -314,7 +339,8 @@ public sealed class ScadrykAudio : MonoBehaviour
         output.Play();
         warningVoiceEndsAt[available] = now + clip.length;
         warningDuckUntil = Mathf.Max(warningDuckUntil, warningVoiceEndsAt[available] + 0.12f);
-        return true;
+        warningVoiceTokens[available] = ++nextWarningToken;
+        return warningVoiceTokens[available];
     }
 
     private static bool IsWarningCue(ScadrykCue cue) => cue is ScadrykCue.Warning or ScadrykCue.LaneWarning or ScadrykCue.VolleyWarning or
