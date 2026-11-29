@@ -18,6 +18,18 @@ public sealed partial class ScadrykGameDirector
         Require(EncounterCompositionHasExpectedPacing() && GuardianAttackIsPreviewedBeforeBoss(0) &&
             GuardianAttackIsPreviewedBeforeBoss(1) && GuardianAttackIsPreviewedBeforeBoss(2),
             "variedade de encontros e preparação para os guardiões");
+        Require(!ScadrykEnemyHealth.ShouldUseBellRefrain(0.2f, 0) &&
+            !ScadrykEnemyHealth.ShouldUseBellRefrain(0.66f, 1) &&
+            ScadrykEnemyHealth.ShouldUseBellRefrain(0.65f, 1) &&
+            !ScadrykEnemyHealth.ShouldUseBellRefrain(0.3f, 2) &&
+            ScadrykEnemyHealth.ShouldUseBellRefrain(0.3f, 3),
+            "Vigia ensina o círculo antes de passar a alternar com o toque de retorno");
+        Require(!ScadrykEnemyHealth.BellRefrainHits(ScadrykEnemyHealth.BellRefrainSafeRadius) &&
+            ScadrykEnemyHealth.BellRefrainHits(3f) && !ScadrykEnemyHealth.BellRefrainHits(ScadrykEnemyHealth.BellPulseRadius) &&
+            ScadrykEnemyHealth.BellRefrainHint(1f) == "Centro seguro" &&
+            ScadrykEnemyHealth.BellRefrainHint(3f) == "Vá ao centro ou saia do anel" &&
+            ScadrykEnemyHealth.BellRefrainHint(6f) == "Fora do alcance",
+            "toque de retorno atinge só a faixa e a legenda reconhece as duas zonas seguras");
         Require(ScadrykEnemyHealth.ProjectileLaneContains(new Vector2(2f, 0.49f), Vector2.zero, Vector2.right, 3f, 0.5f) &&
             !ScadrykEnemyHealth.ProjectileLaneContains(new Vector2(2f, 0.51f), Vector2.zero, Vector2.right, 3f, 0.5f) &&
             ScadrykEnemyHealth.ProjectileLaneContains(new Vector2(3.45f, 0f), Vector2.zero, Vector2.right, 3f, 0.5f) &&
@@ -233,6 +245,22 @@ public sealed partial class ScadrykGameDirector
                 }
                 else if (phase == PhaseNames.Length - 1)
                 {
+                    director.phaseEnemySprites = new Sprite[PhaseNames.Length];
+                    director.phaseEnemySprites[phase] = LoadSingleSprite("BellWraith", 1200f);
+                    director.SpawnRoomEnemies();
+                    Vector2 origin = director.phaseGuardian.transform.position;
+                    var (outer, inner) = ScadrykEnemyHealth.CreateBellRefrainRings(origin, 1.3f, true);
+                    outer.transform.SetParent(geometry.transform, true);
+                    inner.transform.SetParent(geometry.transform, true);
+                    Require(Mathf.Abs(ScadrykEffects.RingVisualDiameter(outer) - ScadrykEnemyHealth.BellPulseDiameter) < 0.01f &&
+                        Mathf.Abs(ScadrykEffects.RingVisualDiameter(inner) - ScadrykEnemyHealth.BellRefrainSafeRadius * 2f) < 0.01f,
+                        "anéis do toque de retorno coincidem com os limites de dano");
+                    camera.transform.position = new Vector3(origin.x, origin.y, -10f);
+                    camera.orthographicSize = 6.1f;
+                    WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, "11-toque-de-retorno.png"), "toque de retorno do Vigia do Coro");
+                    DestroyImmediate(outer);
+                    DestroyImmediate(inner);
+                    DestroyImmediate(director.phaseGuardian.gameObject);
                     director.witnessSprite = LoadSingleSprite("DrownedMemory", 280f);
                     director.BuildWitness(finalInterlude: true, restoreConversation: false);
                     director.BuildHeraldBell();
@@ -635,7 +663,7 @@ public sealed partial class ScadrykGameDirector
         Debug.Log("SCADRYK_SMOKE: objetivo ativo avança de combate para sinais e travessia do portal");
         if (GuardianCombatObjective(0) != "Derrote a Raiz-Mor. Saia da faixa." ||
             GuardianCombatObjective(1) != "Derrote a Vigia do Sal. Passe entre as linhas." ||
-            GuardianCombatObjective(2) != "Derrote o Vigia do Coro. Saia do círculo.")
+            GuardianCombatObjective(2) != "Derrote o Vigia do Coro. Leia as marcas do sino.")
         { SmokeFail("Os objetivos dos guardiões perderam as instruções de faixa, salva ou pulso"); yield break; }
         if (FirstRoomCombatInstruction(FirstRoomCombatLesson(0, 0, 1, false, false, false), "F", "B") !=
                 "Aproxime-se, mire no Eco e ataque (F)." ||
@@ -1238,6 +1266,7 @@ public sealed partial class ScadrykGameDirector
             !audio.HasCue(supportCue) || !audio.HasCue(ScadrykCue.FinalBossWarning) ||
             !audio.HasCue(ScadrykCue.FinalVolleyWarning) || !audio.HasCue(ScadrykCue.FinalStarfallWarning) ||
             !audio.HasCue(ScadrykCue.FinalWaveWarning) || !audio.HasCue(ScadrykCue.Memory) ||
+            audio.CueClipName(ScadrykCue.BellRefrainWarning) != "Chorus guardian returning bell" ||
             audio.CueClipName(ScadrykCue.FinalVolleyWarning) != "Herald remembered volley" ||
             audio.CueClipName(ScadrykCue.FinalStarfallWarning) != "Herald falling memory" ||
             audio.CueClipName(ScadrykCue.FinalWaveWarning) != "Herald void wave" ||

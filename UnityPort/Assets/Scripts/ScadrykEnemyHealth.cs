@@ -33,6 +33,8 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     internal const float SaltPulseRadius = 3.65f;
     internal const float CoastalPulseRadius = 2.8f;
     internal const float BellPulseRadius = 5.3f;
+    internal const float BellRefrainSafeRadius = 2.05f;
+    private const float BellRefrainHealth = 0.65f;
     internal const float SupportPulseRadius = 2.5f;
     internal static float SupportPulseInnerDiameter => SupportPulseRadius * 0.9f;
     internal const float OpeningAttackSpacing = 0.85f;
@@ -112,6 +114,11 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     internal static float ForestPulseRootDuration => 0.65f;
     internal static bool BellPulseContains(Vector2 origin, Vector2 target) =>
         Vector2.Distance(origin, target) <= BellPulseRadius;
+    internal static bool ShouldUseBellRefrain(float healthFraction, int resolvedPulses) =>
+        healthFraction <= BellRefrainHealth && resolvedPulses > 0 && resolvedPulses % 2 == 1;
+    internal static bool BellRefrainHits(float distance) => distance > BellRefrainSafeRadius && distance < BellPulseRadius;
+    internal static string BellRefrainHint(float distance) => distance <= BellRefrainSafeRadius ? "Centro seguro" :
+        distance >= BellPulseRadius ? "Fora do alcance" : "Vá ao centro ou saia do anel";
     internal static bool SupportPulseContains(Vector2 origin, Vector2 target) =>
         Vector2.Distance(origin, target) <= SupportPulseRadius;
     internal static bool SupportPulseWouldHeal(float allyHealth, float allyMaxHealth, float distance) =>
@@ -167,6 +174,8 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     private bool pendingFinalStageBreather;
     private float finalStageBreatherUntil;
     private float finalProjectilesUntil;
+    private int resolvedBellPulses;
+    private bool queuedBellRefrain;
     private int combatRole;
     private Color roleTint = Color.white;
     private float animationPhase;
@@ -322,7 +331,8 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
             return RootLaneCanHit(listener, rootLaneStart, rootLaneEnd, rootLaneWidth) ?
                 GuardianCounterplay(0) : "Fora da faixa";
         if (biomeIndex == 2)
-            return BellPulseContains(attackOrigin, listener) ? GuardianCounterplay(2) : "Fora do alcance";
+            return queuedBellRefrain ? BellRefrainHint(Vector2.Distance(attackOrigin, listener)) :
+                BellPulseContains(attackOrigin, listener) ? GuardianCounterplay(2) : "Fora do alcance";
 
         float contactRadius = ScadrykEnemyProjectile.HitboxRadius(CrystalShardScale) + PlayerCollisionRadius(player);
         for (int i = 0; i < plannedShotCount; i++)
@@ -666,10 +676,14 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
             return;
         }
         ClearAttackWarnings();
-        ScadrykAudio.PlayWarningFrom(WarningCueFor(biomeIndex, IsBoss, false, combatRole), transform.position.x, attackTarget.x);
+        queuedBellRefrain = IsBoss && biomeIndex == 2 && ShouldUseBellRefrain(Health01, resolvedBellPulses);
+        ScadrykCue cue = queuedBellRefrain ? ScadrykCue.BellRefrainWarning : WarningCueFor(biomeIndex, IsBoss, false, combatRole);
+        ScadrykAudio.PlayWarningFrom(cue, transform.position.x, attackTarget.x);
         lastAttackStartedAt = Time.time;
-        lastAttackReadabilityLabel = AttackReadabilityLabel(biomeIndex, IsBoss, false, combatRole, queuedFinalPattern, queuedFinalStage);
-        float windup = AttackWindupDuration(IsBoss, biomeIndex, combatRole);
+        lastAttackReadabilityLabel = queuedBellRefrain ? "Vigia do Coro — toque de retorno" :
+            AttackReadabilityLabel(biomeIndex, IsBoss, false, combatRole, queuedFinalPattern, queuedFinalStage);
+        float windup = queuedBellRefrain ? ApplyExtendedAttackWarning(1.3f, ScadrykSettings.ExtendedAttackWarnings) :
+            AttackWindupDuration(IsBoss, biomeIndex, combatRole);
         CaptureAttackGeometry();
         if (animator != null) animator.PlayWindup(attackDirection, windup);
         isWindup = true;
@@ -685,6 +699,12 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         }
         else if (!IsBoss && combatRole == 2)
             TrackAttackWarning(ScadrykEffects.Ring(origin, AreaPulseDiameterForBiome(biomeIndex), warning, windup, true));
+        else if (queuedBellRefrain)
+        {
+            var (outer, inner) = CreateBellRefrainRings(origin, windup, true);
+            TrackAttackWarning(outer);
+            TrackAttackWarning(inner);
+        }
         else if (IsBoss && biomeIndex == 2)
             TrackAttackWarning(ScadrykEffects.Ring(origin, BellPulseDiameter, warning, windup, true));
         else if (IsBoss ? biomeIndex == 1 : combatRole == 1)
@@ -1076,10 +1096,27 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
 
     private void ResolveBellPulse()
     {
+        resolvedBellPulses++;
+        if (queuedBellRefrain)
+        {
+            CreateBellRefrainRings(attackOrigin, 0.32f, false);
+            if (BellRefrainHits(Vector2.Distance(attackOrigin, player.transform.position)))
+                player.TakeDamage(21f, lastAttackReadabilityLabel);
+            return;
+        }
         ScadrykEffects.Ring(attackOrigin, BellPulseDiameter, new Color(0.34f, 0.9f, 1f, 0.96f), 0.32f);
         ScadrykEffects.Burst(attackOrigin, new Color(0.24f, 0.72f, 0.94f, 0.24f), BellPulseRadius * 1.5f);
         if (BellPulseContains(attackOrigin, player.transform.position))
             player.TakeDamage(21f, lastAttackReadabilityLabel);
+    }
+
+    internal static (GameObject outer, GameObject inner) CreateBellRefrainRings(Vector2 center, float duration, bool warning)
+    {
+        GameObject outer = ScadrykEffects.CreateRingFallback(center, BellPulseDiameter,
+            new Color(1f, 0.69f, 0.32f, 0.96f), duration, warning);
+        GameObject inner = ScadrykEffects.CreateRingFallback(center, BellRefrainSafeRadius * 2f,
+            new Color(0.58f, 1f, 0.87f, 0.96f), duration, warning);
+        return (outer, inner);
     }
 
     private static Vector2 Rotate(Vector2 vector, float radians)
