@@ -1438,11 +1438,16 @@ public sealed partial class ScadrykGameDirector
         { SmokeFail("O mapa geral perde estados de progresso ou sai da janela compacta"); yield break; }
         Debug.Log("SCADRYK_SMOKE: mapa separa bioma selado, sala adiante, atual e já concluída em duas resoluções");
         if (OffscreenTargetArrow(new Vector2(0.5f, 0.5f)) != null ||
+            OffscreenTargetArrow(new Vector2(0f, 1f)) != null ||
             OffscreenTargetArrow(new Vector2(1.2f, 0.5f)) != "→" ||
             OffscreenTargetArrow(new Vector2(-0.2f, 0.5f)) != "←" ||
             OffscreenTargetArrow(new Vector2(0.5f, 1.2f)) != "↑" ||
-            OffscreenTargetArrow(new Vector2(0.5f, -0.2f)) != "↓")
-        { SmokeFail("A bússola de tela não reconhece alvo visível nem as quatro direções fora da câmera"); yield break; }
+            OffscreenTargetArrow(new Vector2(0.5f, -0.2f)) != "↓" ||
+            OffscreenTargetArrow(new Vector2(1.1f, 1.8f)) != "↗" ||
+            OffscreenTargetArrow(new Vector2(-0.1f, 1.2f)) != "↖" ||
+            OffscreenTargetArrow(new Vector2(1.1f, -0.2f)) != "↘" ||
+            OffscreenTargetArrow(new Vector2(-0.1f, -0.2f)) != "↙")
+        { SmokeFail("A bússola de tela não reconhece alvo visível ou direção fora da câmera"); yield break; }
         Debug.Log("SCADRYK_SMOKE: direção para alvo fora da câmera aponta para o quadrante correto");
         if (!MiniMapPortalLabelFits(new Rect(0f, 0f, 75f, 57f), 1f) ||
             !MiniMapPortalLabelFits(new Rect(0f, 0f, 90f, 67f), 1.5f))
@@ -1508,6 +1513,13 @@ public sealed partial class ScadrykGameDirector
         Rect narrowLegend = MiniMapLegendRect(narrowMap, 1.5f);
         Rect shortStatus = StatusLabelRect(400f, 360f, 24f);
         Rect wrappedStatus = StatusLabelRect(400f, 360f, 72f);
+        Rect tallStatus = StatusLabelRect(700f, 600f, 72f);
+        Rect compassAboveStatus = OffscreenTargetHintRect(700f, 600f, 1.5f, tallStatus.yMin);
+        Rect compassAboveControls = OffscreenTargetHintRect(700f, 600f, 1.5f, 562f);
+        if (compassAboveStatus.width <= 0f || compassAboveStatus.yMax > tallStatus.yMin - 6f ||
+            compassAboveControls.yMax > 556f || compassAboveControls.yMin <= compassAboveStatus.yMin ||
+            OffscreenTargetHintRect(400f, 360f, 1.5f, wrappedStatus.yMin).width != 0f)
+        { SmokeFail("A bússola some com a mensagem ou ocupa espaço de outro painel em janela compacta"); yield break; }
         var threatCaptionContent = new GUIContent();
         string longestCompactThreatText = ThreatCaptionText("Arauto fase 3 — queda de memória · saia da marca", 14);
         int compactThreatFontSize = ThreatCaptionFontSizeToFit(1.5f,

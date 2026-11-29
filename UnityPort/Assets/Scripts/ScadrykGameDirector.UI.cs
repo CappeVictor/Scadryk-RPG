@@ -279,19 +279,21 @@ public sealed partial class ScadrykGameDirector
         if (showOptions) { DrawOptions(); return; }
         if (memoryModal) { DrawMemoryModal(); return; }
         if (showTitle || isPaused || victory) { DrawOverlay(); return; }
-        DrawHud(); DrawMiniMap(); DrawOffscreenTargetHint(); DrawGamepadAimMarker();
+        DrawHud(); DrawMiniMap(); DrawGamepadAimMarker();
         DrawWitnessPrompt();
         if (phaseGuardian != null) DrawPhaseGuardianTitle();
         if (finalBoss != null) DrawFinalBossBar();
         DrawThreatCaptions();
         bool showStatus = Time.time < statusUntil;
         bool showMemory = Time.time < memoryUntil && !transitioning;
+        float footerTop = Screen.height - 8f;
         if (showStatus)
         {
             float statusWidth = Mathf.Max(0f, Screen.width - 30f);
             RefreshMeasureContent(statusMeasureContent, ref cachedStatusMeasureText, statusMessage);
             float statusTextHeight = statusStyle.CalcHeight(statusMeasureContent, Mathf.Max(32f, statusWidth - 20f));
             Rect statusRect = StatusLabelRect(Screen.width, Screen.height, statusTextHeight);
+            footerTop = statusRect.yMin;
             GUI.color = new Color(0.025f, 0.04f, 0.045f, 0.88f);
             GUI.DrawTexture(statusRect, Texture2D.whiteTexture);
             GUI.color = Color.white;
@@ -321,6 +323,7 @@ public sealed partial class ScadrykGameDirector
                 ? controlHintStyle.CalcHeight(controlHintMeasureContent, hintWidth)
                 : 30f;
             Rect controlHintRect = new Rect(14f, Screen.height - hintHeight - 8f, hintWidth, hintHeight);
+            footerTop = controlHintRect.yMin;
             if (!compactControlHint)
             {
                 float measuredControlHintWidth = controlHintStyle.CalcSize(controlHintMeasureContent).x;
@@ -329,6 +332,7 @@ public sealed partial class ScadrykGameDirector
             }
             GUI.Label(controlHintRect, controlHint, controlHintStyle);
         }
+        if (!showMemory && !transitioning) DrawOffscreenTargetHint(footerTop);
         if (transitionFade > 0f)
         {
             GUI.color = new Color(0f, 0f, 0f, transitionFade);
@@ -934,9 +938,9 @@ public sealed partial class ScadrykGameDirector
         GUI.color = Color.white;
     }
 
-    private void DrawOffscreenTargetHint()
+    private void DrawOffscreenTargetHint(float footerTop)
     {
-        if (player == null || Time.time < statusUntil || Time.time < memoryUntil ||
+        if (player == null ||
             !TryGetMiniMapTarget(out Vector2 target, out string label)) return;
         Camera sceneCamera = Camera.main;
         if (sceneCamera == null) return;
@@ -945,8 +949,8 @@ public sealed partial class ScadrykGameDirector
         string arrow = OffscreenTargetArrow(new Vector2(viewport.x, viewport.y));
         if (arrow == null) return;
 
-        float width = Mathf.Min(280f, Screen.width - 32f);
-        Rect hint = new Rect((Screen.width - width) * 0.5f, Screen.height - 74f, width, 28f);
+        Rect hint = OffscreenTargetHintRect(Screen.width, Screen.height, ScadrykSettings.TextScale, footerTop);
+        if (hint.width <= 0f) return;
         GUI.color = new Color(0.025f, 0.04f, 0.045f, 0.9f);
         GUI.DrawTexture(hint, Texture2D.whiteTexture);
         GUI.color = new Color(0.28f, 0.88f, 1f, 1f);
@@ -962,10 +966,23 @@ public sealed partial class ScadrykGameDirector
 
     internal static string OffscreenTargetArrow(Vector2 viewportPosition)
     {
-        if (viewportPosition.x >= 0f && viewportPosition.x <= 1f && viewportPosition.y >= 0f && viewportPosition.y <= 1f) return null;
-        Vector2 offset = viewportPosition - new Vector2(0.5f, 0.5f);
-        if (Mathf.Abs(offset.x) > Mathf.Abs(offset.y)) return offset.x >= 0f ? "→" : "←";
-        return offset.y >= 0f ? "↑" : "↓";
+        if (viewportPosition.x < 0f)
+            return viewportPosition.y < 0f ? "↙" : viewportPosition.y > 1f ? "↖" : "←";
+        if (viewportPosition.x > 1f)
+            return viewportPosition.y < 0f ? "↘" : viewportPosition.y > 1f ? "↗" : "→";
+        if (viewportPosition.y < 0f) return "↓";
+        return viewportPosition.y > 1f ? "↑" : null;
+    }
+
+    internal static Rect OffscreenTargetHintRect(float screenWidth, float screenHeight, float scale, float footerTop)
+    {
+        float width = Mathf.Clamp(screenWidth - 32f, 0f, 280f);
+        Rect hint = new Rect((screenWidth - width) * 0.5f, footerTop - 34f, width, 28f);
+        Rect hud = HudPanelRect(screenWidth, screenHeight, scale);
+        Rect map = MiniMapPanelRect(screenWidth, screenHeight, scale);
+        if (hint.yMin < 8f || hint.Overlaps(hud) ||
+            (MiniMapPanelFits(map, hud, screenWidth, screenHeight) && hint.Overlaps(map))) return Rect.zero;
+        return hint;
     }
 
     internal static Rect MiniMapPositionMarkerRect(Rect roomCell, Vector2 roomOffset, float textScale)
