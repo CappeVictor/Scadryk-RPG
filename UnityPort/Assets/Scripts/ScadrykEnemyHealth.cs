@@ -166,6 +166,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     private string lastAttackReadabilityLabel;
     private bool pendingFinalStageBreather;
     private float finalStageBreatherUntil;
+    private float finalProjectilesUntil;
     private int combatRole;
     private Color roleTint = Color.white;
     private float animationPhase;
@@ -190,7 +191,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     public float Exposure01 => !IsExposed ? 0f : Mathf.Clamp01((exposedUntil - Time.time) / Mathf.Max(0.05f, exposureDuration));
     public bool IsKnockedBack => !dead && Time.time < knockbackUntil;
     public int FinalStage => !isFinalBoss ? 0 : Health01 > 0.7f ? 1 : Health01 > 0.35f ? 2 : 3;
-    public int DisplayStage => !isFinalBoss ? 0 : isWindup ? queuedFinalStage : FinalStage;
+    public int DisplayStage => !isFinalBoss ? 0 : isWindup || pendingFinalStageBreather ? queuedFinalStage : FinalStage;
     public int BiomeIndex => biomeIndex;
     internal bool HasActiveWindup => !dead && isWindup && Time.time < windupEndsAt;
 
@@ -433,6 +434,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         }
 
         if (starfallImpactAt > 0f && Time.time >= starfallImpactAt) ResolveStarfall();
+        TryBeginFinalStageBreather();
 
         Vector2 delta = (Vector2)player.transform.position - body.position;
         float distance = delta.magnitude;
@@ -460,7 +462,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         }
 
         if (windupEndsAt > 0f && Time.time >= windupEndsAt) ResolveAttack();
-        if (Time.time < finalStageBreatherUntil) { BodyVelocity = Vector2.zero; return; }
+        if (pendingFinalStageBreather || Time.time < finalStageBreatherUntil) { BodyVelocity = Vector2.zero; return; }
         if (Time.time < recoveryUntil) { BodyVelocity = Vector2.zero; return; }
         if (Time.time >= nextAttackAt && distance <= attackRange && !shotBlocked)
         {
@@ -759,7 +761,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         if (isFinalBoss)
         {
             ResolveFinalBossAttack();
-            if (pendingFinalStageBreather) BeginFinalStageBreather();
+            TryBeginFinalStageBreather();
             return;
         }
 
@@ -819,18 +821,26 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         for (int i = 0; i < plannedShotCount; i++)
         {
             var shot = plannedShots[i];
-            ScadrykEnemyProjectile.Launch(shot.start, shot.direction, speed, damage, sprite, color, scale, shotName,
+            var projectile = ScadrykEnemyProjectile.Launch(shot.start, shot.direction, speed, damage, sprite, color, scale, shotName,
                 shot.travel, hitEffectBiome: impactBiome, roomRoot: room, sourceLabel: lastAttackReadabilityLabel);
+            if (isFinalBoss && projectile != null)
+                finalProjectilesUntil = Mathf.Max(finalProjectilesUntil, Time.time + shot.travel / speed);
         }
     }
 
-    private void BeginFinalStageBreather()
+    internal static bool FinalStageCanBegin(bool windingUp, float starfallAt, float projectilesUntil, float now) =>
+        !windingUp && starfallAt <= 0f && now >= projectilesUntil;
+
+    private void TryBeginFinalStageBreather()
     {
+        if (!pendingFinalStageBreather || !FinalStageCanBegin(isWindup, starfallImpactAt, finalProjectilesUntil, Time.time))
+            return;
         pendingFinalStageBreather = false;
         finalStageBreatherUntil = Mathf.Max(finalStageBreatherUntil, Time.time + FinalStageBreatherDuration);
         recoveryUntil = Mathf.Max(recoveryUntil, finalStageBreatherUntil);
         nextAttackAt = Mathf.Max(nextAttackAt, Time.time + FinalStageAttackDelay);
         BodyVelocity = Vector2.zero;
+        if (director != null) director.ShowBossStage(FinalStage);
     }
 
     private void ResolveStarfall()
@@ -977,7 +987,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
             windupEndsAt = 0f;
             nextAttackAt = staggerUntil + 0.8f;
             if (animator != null) animator.CancelWindup();
-            if (isFinalBoss && pendingFinalStageBreather) BeginFinalStageBreather();
+            TryBeginFinalStageBreather();
         }
     }
 
@@ -1075,9 +1085,8 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         health -= IncomingDamageForExposure(amount, IsExposed);
         if (isFinalBoss && health > 0f && FinalStage != previousStage)
         {
-            if (isWindup) pendingFinalStageBreather = true;
-            else BeginFinalStageBreather();
-            if (director != null) director.ShowBossStage(FinalStage);
+            pendingFinalStageBreather = true;
+            TryBeginFinalStageBreather();
         }
         if (animator != null) animator.PlayHit(player != null ?
             AnnouncedAttackDirection(player.transform.position, transform.position) : Vector2.up);

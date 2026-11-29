@@ -27,6 +27,11 @@ public sealed partial class ScadrykGameDirector
             !ScadrykEnemyHealth.FinalWaveHitsAtDistance(ScadrykEnemyHealth.FinalWaveOuterRadius) &&
             ScadrykEnemyHealth.FinalWaveHitsAtDistance(4f),
             "áreas da queda de memória e da onda do Arauto");
+        Require(!ScadrykEnemyHealth.FinalStageCanBegin(true, 0f, 0f, 5f) &&
+            !ScadrykEnemyHealth.FinalStageCanBegin(false, 4.9f, 0f, 5f) &&
+            !ScadrykEnemyHealth.FinalStageCanBegin(false, 0f, 5.01f, 5f) &&
+            ScadrykEnemyHealth.FinalStageCanBegin(false, 0f, 5f, 5f),
+            "mudança de fase espera a preparação, o impacto da queda e o fim dos projéteis");
         Require(ShouldResumeFinalGuardianInterlude(2, 2, true, false) && ShouldRestoreFinalBossDefeat(2, 2, true) &&
             !ShouldResumeFinalGuardianInterlude(2, 2, true, true) && !PortalCanBeEntered(true, false) &&
             PortalCanBeEntered(true, true) && PortalDiameterFor(2, 2) > PortalDiameterFor(1, 2) * 2f,
@@ -2590,11 +2595,12 @@ public sealed partial class ScadrykGameDirector
                 var starfallWarningField = bossType.GetField("starfallWarning", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var stageBreatherPendingField = bossType.GetField("pendingFinalStageBreather", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var stageBreatherUntilField = bossType.GetField("finalStageBreatherUntil", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var projectilesUntilField = bossType.GetField("finalProjectilesUntil", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var nextBossAttackField = bossType.GetField("nextAttackAt", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var beginBossAttack = bossType.GetMethod("BeginFinalBossAttack", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var resolveBossAttack = bossType.GetMethod("ResolveAttack", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 if (queuedStageField == null || attackIndexField == null || previousPatternField == null || attackTargetField == null || starfallWarningField == null || stageBreatherPendingField == null ||
-                    stageBreatherUntilField == null || nextBossAttackField == null || beginBossAttack == null || resolveBossAttack == null)
+                    stageBreatherUntilField == null || projectilesUntilField == null || nextBossAttackField == null || beginBossAttack == null || resolveBossAttack == null)
                 { SmokeFail("Não foi possível preparar a checagem de fase do Arauto"); yield break; }
                 foreach (ScadrykEnemyProjectile projectile in FindObjectsByType<ScadrykEnemyProjectile>())
                     if (projectile != null) { projectile.gameObject.SetActive(false); Destroy(projectile.gameObject); }
@@ -2623,17 +2629,13 @@ public sealed partial class ScadrykGameDirector
                     captionSecondsUntilImpact <= 0f || captionSecondsUntilImpact > 1.36f)
                 { SmokeFail("A legenda textual do Arauto não identificou o golpe durante a preparação"); yield break; }
                 int announcedStage = (int)queuedStageField.GetValue(finalBoss);
+                GameObject previousTransitionPulse = BossStagePulse;
                 finalBoss.TakeDamage(400f);
-                GameObject transitionPulse = BossStagePulse;
-                ScadrykTimedVisual transitionSignal = transitionPulse != null ? transitionPulse.GetComponent<ScadrykTimedVisual>() : null;
-                bool transitionPulseReadable = transitionPulse != null && transitionPulse.activeInHierarchy && transitionSignal != null &&
-                    !transitionSignal.IsDangerWarning && Mathf.Abs(ScadrykEffects.RingVisualDiameter(transitionPulse) - 5.2f) < 0.02f &&
-                    Vector2.Distance(transitionPulse.transform.position, finalBoss.transform.position) < 0.02f;
                 float volleyWidth = ScadrykEnemyProjectile.HitboxDiameter(0.58f);
                 if (announcedStage != 1 || finalBoss.FinalStage != 2 || finalBoss.DisplayStage != 1 ||
                     !SmokeAttackWarningsMatch(bossProbeOrigin, volleyForward, 7.2f, volleyWidth, 0.19f, 1) ||
-                    !(bool)stageBreatherPendingField.GetValue(finalBoss) || !transitionPulseReadable)
-                { SmokeFail("A transição não preservou o ataque anunciado ou o pulso inofensivo ficou ilegível"); yield break; }
+                    !(bool)stageBreatherPendingField.GetValue(finalBoss) || BossStagePulse != previousTransitionPulse)
+                { SmokeFail("A transição não preservou o ataque anunciado ou adiantou o pulso inofensivo"); yield break; }
                 finalBoss.transform.position = bossProbeOrigin + Vector2.up;
                 Physics2D.SyncTransforms();
                 resolveBossAttack.Invoke(finalBoss, null);
@@ -2641,22 +2643,21 @@ public sealed partial class ScadrykGameDirector
                 Physics2D.SyncTransforms();
                 if (finalBoss.TryGetWindupAttackLabel(out _))
                 { SmokeFail("A legenda textual do Arauto permaneceu ativa após o impacto do golpe"); yield break; }
-                bool transitionBreatherApplied = !(bool)stageBreatherPendingField.GetValue(finalBoss) &&
-                    (float)stageBreatherUntilField.GetValue(finalBoss) >= Time.time + ScadrykEnemyHealth.FinalStageBreatherDuration - 0.01f &&
-                    (float)nextBossAttackField.GetValue(finalBoss) >= Time.time + ScadrykEnemyHealth.FinalStageAttackDelay - 0.01f;
-                int announcedVolleyCount = 0;
+                int announcedVolleyCount = SmokeProjectileCount("Arauto — remembered volley");
                 bool volleyRangeMatchesWarning = SmokeProjectileRangeMatches("Arauto — remembered volley", expectedVolleyRange, bossProbeOrigin, 0.75f);
-                foreach (ScadrykEnemyProjectile projectile in FindObjectsByType<ScadrykEnemyProjectile>())
-                {
-                    if (projectile == null) continue;
-                    if (projectile.gameObject.name == "Arauto — remembered volley")
-                    {
-                        announcedVolleyCount++;
-                    }
-                    projectile.gameObject.SetActive(false);
-                    Destroy(projectile.gameObject);
-                }
-                if (announcedVolleyCount != 3 || !volleyRangeMatchesWarning || !transitionBreatherApplied)
+                float volleyEndsAt = (float)projectilesUntilField.GetValue(finalBoss);
+                if (finalBoss.DisplayStage != 1 || BossStagePulse != previousTransitionPulse || volleyEndsAt <= Time.time)
+                { SmokeFail("A nova fase foi anunciada enquanto a salva anterior ainda podia atingir Nara"); yield break; }
+                yield return new WaitForSeconds(volleyEndsAt - Time.time + 0.04f);
+                GameObject transitionPulse = BossStagePulse;
+                ScadrykTimedVisual transitionSignal = transitionPulse != null ? transitionPulse.GetComponent<ScadrykTimedVisual>() : null;
+                bool transitionPulseReadable = transitionPulse != null && transitionPulse.activeInHierarchy && transitionSignal != null &&
+                    !transitionSignal.IsDangerWarning && Mathf.Abs(ScadrykEffects.RingVisualDiameter(transitionPulse) - 5.2f) < 0.02f;
+                bool transitionBreatherApplied = !(bool)stageBreatherPendingField.GetValue(finalBoss) &&
+                    (float)stageBreatherUntilField.GetValue(finalBoss) >= volleyEndsAt + ScadrykEnemyHealth.FinalStageBreatherDuration - 0.01f &&
+                    (float)nextBossAttackField.GetValue(finalBoss) >= volleyEndsAt + ScadrykEnemyHealth.FinalStageAttackDelay - 0.01f;
+                if (announcedVolleyCount != 3 || !volleyRangeMatchesWarning || !transitionBreatherApplied || !transitionPulseReadable ||
+                    SmokeProjectileCount("Arauto — remembered volley") != 0)
                 { SmokeFail("A salva anunciada excedeu o aviso ou a transição não abriu a pausa segura após o golpe"); yield break; }
                 if (finalBoss.DisplayStage != 2)
                 { SmokeFail("A barra do Arauto não avançou após resolver a salva anunciada na fase anterior"); yield break; }
@@ -2700,6 +2701,7 @@ public sealed partial class ScadrykGameDirector
                 yield return new WaitForSeconds(ScadrykEnemyHealth.FinalStarfallImpactDelay + 0.1f);
                 if ((starfallMarker != null && starfallMarker.activeInHierarchy) || finalBoss.TryGetWindupAttackLabel(out _))
                 { SmokeFail("O círculo ou a legenda da queda de memória permaneceu após o impacto"); yield break; }
+                yield return new WaitForSeconds(Mathf.Max(0f, (float)projectilesUntilField.GetValue(finalBoss) - Time.time) + 0.04f);
                 finalBoss.transform.position = bossProbeOrigin;
                 Physics2D.SyncTransforms();
                 ClearSmokeAttackWarnings();
