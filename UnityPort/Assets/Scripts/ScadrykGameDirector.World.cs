@@ -6,6 +6,7 @@ public sealed partial class ScadrykGameDirector
     private SpriteRenderer witnessRenderer;
     private SpriteRenderer witnessReflectionRenderer;
     private Transform witnessVisualTransform;
+    private readonly Sprite[] sideRouteGroundSprites = new Sprite[3];
     private int activatedAnchorMask;
     private const float WorldSecretHintRadius = 3.2f;
     private const float WorldSecretRevealRadius = 4.2f;
@@ -362,7 +363,8 @@ public sealed partial class ScadrykGameDirector
             _ => "Buoy lee path"
         };
 
-        MakeBox(parent, routeName + " floor", center, new Vector2(width, routeDepth), floor * 0.98f, false, -9);
+        MakeBox(parent, routeName + " floor", center, new Vector2(width, routeDepth), floor * 0.98f, false, -10);
+        DrawSideRouteGround(parent, routeName, center, new Vector2(width, routeDepth), side, wall);
         MakeBox(parent, routeName + " outer rail", center + Vector2.up * (side * routeDepth * 0.5f),
             new Vector2(width, 0.36f), wall, true, 0);
         MakeBox(parent, routeName + " west end", new Vector2(roomX + minimumX, centerY),
@@ -386,6 +388,44 @@ public sealed partial class ScadrykGameDirector
         MakeDecoration(parent, routeName + " exit glow", new Vector2(roomX + exit, side * (RoomHalfHeight + 0.45f)),
             new Vector2(0.9f, 0.9f), new Color(PhaseAccentColors[phaseIndex].r, PhaseAccentColors[phaseIndex].g,
                 PhaseAccentColors[phaseIndex].b, 0.32f), true, -8);
+
+        if (environmentSprites == null || environmentSprites.Length <= 14) return;
+        int edgeProp = phaseIndex switch { 0 => 2, 1 => 8, _ => 14 };
+        string landmark = phaseIndex switch { 0 => "Causeway reeds", 1 => "Shelf crystals", _ => "Leeward lantern buoy" };
+        Vector2 outerEdge = center + Vector2.up * (side * (routeDepth * 0.5f - 0.95f));
+        PlaceProp(parent, edgeProp, landmark, outerEdge + Vector2.left * (width * 0.34f),
+            1.25f, false, Vector2.zero, Vector2.zero);
+        PlaceProp(parent, edgeProp, landmark, outerEdge + Vector2.right * (width * 0.34f),
+            1.1f, false, Vector2.zero, Vector2.zero);
+    }
+
+    private void DrawSideRouteGround(Transform parent, string routeName, Vector2 center, Vector2 size, int side, Color tint)
+    {
+        Sprite source = phaseCenterGroundSprites != null ? phaseCenterGroundSprites[phaseIndex] : null;
+        if (source == null) return;
+        Sprite routeSprite = sideRouteGroundSprites[phaseIndex];
+        if (routeSprite == null)
+        {
+            Rect sheet = source.rect;
+            float width = sheet.width * size.x / (RoomSpacing + 0.2f);
+            float height = sheet.height * size.y / RoomHeight;
+            float bottom = side > 0 ? sheet.yMax - height : sheet.yMin;
+            var crop = new Rect(sheet.center.x - width * 0.5f, bottom, width, height);
+            routeSprite = Sprite.Create(source.texture, crop, new Vector2(0.5f, 0.5f), source.pixelsPerUnit, 0, SpriteMeshType.FullRect);
+            sideRouteGroundSprites[phaseIndex] = routeSprite;
+        }
+
+        var ground = new GameObject(routeName + " painted ground");
+        ground.transform.SetParent(parent, false);
+        ground.transform.position = center;
+        ground.transform.localScale = new Vector3(size.x / routeSprite.bounds.size.x, size.y / routeSprite.bounds.size.y, 1f);
+        var renderer = ground.AddComponent<SpriteRenderer>();
+        renderer.sprite = routeSprite;
+        renderer.sortingOrder = -9;
+        renderer.flipX = GroundFlipX(1);
+        // Reflect the adjacent edge so the painted seam meets the same landmarks.
+        renderer.flipY = true;
+        renderer.color = Color.Lerp(Color.white, tint, 0.14f);
     }
 
     private void DrawSideRouteChallenge(Transform parent, float roomX, int side)
@@ -432,9 +472,9 @@ public sealed partial class ScadrykGameDirector
             marker.transform.SetParent(parent);
             marker.transform.position = center + across * ((i - 2) * 0.43f);
             marker.transform.rotation = Quaternion.Euler(0f, 0f, angle);
-            MakeCurrentFoamStroke(marker.transform, "Arrow stem", Vector2.zero, foam, 0f);
-            MakeCurrentFoamStroke(marker.transform, "Arrow upper barb", new Vector2(0.16f, 0.12f), foam, -38f);
-            MakeCurrentFoamStroke(marker.transform, "Arrow lower barb", new Vector2(0.16f, -0.12f), foam, 38f);
+            MakeCurrentFoamStroke(marker.transform, "Arrow stem", Vector2.zero, foam, 0f, outlined: true);
+            MakeCurrentFoamStroke(marker.transform, "Arrow upper barb", new Vector2(0.16f, 0.12f), foam, -38f, outlined: true);
+            MakeCurrentFoamStroke(marker.transform, "Arrow lower barb", new Vector2(0.16f, -0.12f), foam, 38f, outlined: true);
             marker.AddComponent<ScadrykAmbientProp>().ConfigureFlow(0.42f, i / 5f);
         }
     }
@@ -845,8 +885,8 @@ public sealed partial class ScadrykGameDirector
             marker.transform.SetParent(parent);
             marker.transform.position = head;
             marker.transform.rotation = Quaternion.Euler(0f, 0f, 24f);
-            MakeCurrentFoamStroke(marker.transform, "Upper salt streak", new Vector2(0.16f, 0.17f), saltLight, -34f);
-            MakeCurrentFoamStroke(marker.transform, "Lower salt streak", new Vector2(0.16f, -0.17f), saltLight, 34f);
+            MakeCurrentFoamStroke(marker.transform, "Upper salt streak", new Vector2(0.16f, 0.17f), saltLight, -34f, outlined: true);
+            MakeCurrentFoamStroke(marker.transform, "Lower salt streak", new Vector2(0.16f, -0.17f), saltLight, 34f, outlined: true);
             marker.AddComponent<ScadrykAmbientProp>().ConfigureFlow(0.42f, arrow / 4f);
         }
 
@@ -901,7 +941,7 @@ public sealed partial class ScadrykGameDirector
             "A corrente do recife empurra para leste. Atravesse com a esquiva ou avance contra o fluxo.", ScadrykTerrainZone.CoastalCurrentKey, ScadrykCue.CoastalCurrent);
     }
 
-    private static void MakeCurrentFoamStroke(Transform parent, string name, Vector2 localPosition, Color color, float rotation)
+    private static void MakeCurrentFoamStroke(Transform parent, string name, Vector2 localPosition, Color color, float rotation, bool outlined = false)
     {
         var stroke = new GameObject(name);
         stroke.transform.SetParent(parent, false);
@@ -912,6 +952,16 @@ public sealed partial class ScadrykGameDirector
         renderer.sprite = SquareSprite;
         renderer.color = color;
         renderer.sortingOrder = -7;
+        if (outlined)
+        {
+            var outline = new GameObject("Flow mark contrast edge");
+            outline.transform.SetParent(stroke.transform, false);
+            outline.transform.localScale = new Vector3(1.08f, 2.2f, 1f);
+            var edge = outline.AddComponent<SpriteRenderer>();
+            edge.sprite = renderer.sprite;
+            edge.color = new Color(0.04f, 0.04f, 0.03f, 0.58f);
+            edge.sortingOrder = -8;
+        }
     }
 
     private void DrawPhaseProps(Transform parent, int room, float x)
