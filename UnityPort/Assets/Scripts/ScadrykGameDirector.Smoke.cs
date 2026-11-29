@@ -5,6 +5,41 @@ using UnityEngine;
 
 public sealed partial class ScadrykGameDirector
 {
+#if UNITY_EDITOR
+    public static void ValidateCampaignRulesInEditor()
+    {
+        Require(UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEditor.SceneAsset>("Assets/Scenes/ScadrykDemo.unity") != null,
+            "cena inicial do projeto");
+        Require(PhaseNames.Length == 3 && RoomGoals.Length == 9 && RoomObstacleLayoutsAreDistinctAndOpen(),
+            "nove salas com layouts distintos e um caminho até o portal");
+        Require(RoomAnchorsAvoidCover() && SideRoutesAreDistinctAndNavigable() && SideRouteChallengesAreDistinctAndSafe(),
+            "acesso aos sinais e aos desvios opcionais");
+        Require(EncounterCompositionHasExpectedPacing() && GuardianAttackIsPreviewedBeforeBoss(0) &&
+            GuardianAttackIsPreviewedBeforeBoss(1) && GuardianAttackIsPreviewedBeforeBoss(2),
+            "variedade de encontros e preparação para os guardiões");
+        Require(PowerGrantedBySecretAt(1, 1) == 0 && PowerGrantedBySecretAt(2, 1) == 1 && PowerGrantedBySecretAt(2, 2) == 2 &&
+            ShouldRestoreAbility(0, 0, true) && ShouldRestoreAbility(1, 1, true) && ShouldRestoreAbility(2, 2, true),
+            "poderes disponíveis ao vencer o guardião e selos correspondentes");
+        Require(ScadrykEnemyHealth.FinalStarfallHits(Vector2.right * 1.7f, Vector2.zero) &&
+            !ScadrykEnemyHealth.FinalStarfallHits(Vector2.right * 1.8f, Vector2.zero) &&
+            !ScadrykEnemyHealth.FinalWaveHitsAtDistance(ScadrykEnemyHealth.FinalWaveSafeRadius) &&
+            !ScadrykEnemyHealth.FinalWaveHitsAtDistance(ScadrykEnemyHealth.FinalWaveOuterRadius) &&
+            ScadrykEnemyHealth.FinalWaveHitsAtDistance(4f),
+            "áreas da queda de memória e da onda do Arauto");
+        Require(ShouldResumeFinalGuardianInterlude(2, 2, true, false) && ShouldRestoreFinalBossDefeat(2, 2, true) &&
+            !ShouldResumeFinalGuardianInterlude(2, 2, true, true) && !PortalCanBeEntered(true, false) &&
+            PortalCanBeEntered(true, true) && PortalDiameterFor(2, 2) > PortalDiameterFor(1, 2) * 2f,
+            "retomada do confronto final e travessia colossal");
+        Debug.Log("SCADRYK_EDITOR_QA: PASS");
+    }
+
+    private static void Require(bool passed, string check)
+    {
+        if (!passed) throw new System.InvalidOperationException("SCADRYK_EDITOR_QA: FAIL " + check);
+        Debug.Log("SCADRYK_EDITOR_QA: OK " + check);
+    }
+#endif
+
 #if DEBUG || UNITY_EDITOR || SCADRYK_SMOKE
     private static bool SmokeBindingResetIsolation()
     {

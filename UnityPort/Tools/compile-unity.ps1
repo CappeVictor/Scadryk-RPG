@@ -24,6 +24,7 @@ $editorArguments = @(
     '-batchmode',
     '-quit',
     '-projectPath', ('"{0}"' -f $projectRoot),
+    '-executeMethod', 'ScadrykGameDirector.ValidateCampaignRulesInEditor',
     '-logFile', ('"{0}"' -f $logPath)
 )
 $unityProcess = Start-Process -FilePath $UnityEditorPath -ArgumentList $editorArguments -WindowStyle Hidden -Wait -PassThru
@@ -36,6 +37,11 @@ $compilerErrors = Select-String -LiteralPath $logPath -Pattern '\berror CS\d+:' 
 if ($unityExitCode -ne 0 -or $compilerErrors) {
     throw "Compilação do Unity falhou (código $unityExitCode). Consulte o log: $logPath"
 }
+if (!(Select-String -LiteralPath $logPath -Pattern '^SCADRYK_EDITOR_QA: PASS$' -Quiet)) {
+    throw "A validação de campanha do Editor não registrou conclusão. Consulte o log: $logPath"
+}
 
 Write-Host "Scripts e projeto importados pelo Editor sem abrir a cena em Play Mode."
+Select-String -LiteralPath $logPath -Pattern '^SCADRYK_EDITOR_QA: OK ' |
+    ForEach-Object { Write-Host $_.Line }
 Write-Host "Log: $logPath"
