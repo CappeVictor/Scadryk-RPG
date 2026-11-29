@@ -484,6 +484,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         Vector2 footprint = ScadrykEffects.PlayerSlashFootprint(range);
         int hitCount = CollectAttackHits(transform.position, footprint.x + footprint.y);
         bool hitEnemy = false;
+        bool exposureFeedback = false;
         for (int i = 0; i < hitCount; i++)
         {
             Collider2D hit = attackHits[i];
@@ -491,7 +492,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
             if (!hit.TryGetComponent<ScadrykEnemyHealth>(out var enemy) || enemy.Health <= 0f) continue;
             if (!WithinVisualFootprint(enemy.transform.position, transform.position, direction, ScadrykEffects.PlayerSlashForwardOffset, footprint, EnemyCollisionRadius(enemy))) continue;
             if (ScadrykCombatRules.WorldBlocks(transform.position, enemy.transform.position)) continue;
-            enemy.TakeDamage(damage);
+            exposureFeedback = ApplyAttackDamage(enemy, damage, exposureFeedback);
             if (finisher) enemy.ApplyBasicFinisherStagger(transform.position, direction);
             if (!hitEnemy)
                 ScadrykEffects.Burst(enemy.transform.position, new Color(1f, 0.84f, 0.46f, 0.68f), finisher ? 0.85f : 0.56f);
@@ -545,10 +546,12 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         ScadrykEffects.PlayerPulse(transform.position, shockwaveRadius);
         ShakeCamera(0.055f);
         int hitCount = CollectAttackHits(transform.position, shockwaveRadius);
+        bool exposureFeedback = false;
         for (int i = 0; i < hitCount; i++)
         {
             Collider2D hit = attackHits[i];
-            if (hit != null && hit.TryGetComponent<ScadrykEnemyHealth>(out var enemy)) enemy.TakeDamage(shockwaveDamage);
+            if (hit != null && hit.TryGetComponent<ScadrykEnemyHealth>(out var enemy))
+                exposureFeedback = ApplyAttackDamage(enemy, shockwaveDamage, exposureFeedback);
         }
     }
 
@@ -613,6 +616,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         if (animator != null) animator.PlayActionImpact(direction, AbilityRecoveryFor(index));
         ShakeCamera(index == 2 ? 0.12f : 0.075f);
         int hitCount = CollectAttackHits(origin, radius);
+        bool exposureFeedback = false;
         for (int i = 0; i < hitCount; i++)
         {
             Collider2D hit = attackHits[i];
@@ -622,11 +626,20 @@ public sealed class ScadrykPlayerController : MonoBehaviour
             float enemyRadius = EnemyCollisionRadius(enemy);
             if ((index == 0 || index == 2) && !AbilityFootprintContainsPoint(index, enemy.transform.position, origin, direction, enemyRadius)) continue;
             if (AbilityPathIsBlocked(index, origin, enemy.transform.position)) continue;
-            enemy.TakeDamage(damage);
+            exposureFeedback = ApplyAttackDamage(enemy, damage, exposureFeedback);
             if (index == 0) enemy.ApplyCrescentControl();
             else if (index == 1) enemy.ApplySaltExposure(HasPowerEcho(index));
             else enemy.ApplyTidePush(toEnemy, HasPowerEcho(index));
         }
+    }
+
+    internal static bool ApplyAttackDamage(ScadrykEnemyHealth enemy, float damage, bool exposureFeedback)
+    {
+        bool showExposureHit = !exposureFeedback && enemy.Health > 0f && enemy.IsExposed && ScadrykCombatRules.IsValidDamageAmount(damage);
+        Vector2 position = enemy.transform.position;
+        enemy.TakeDamage(damage);
+        if (showExposureHit) ScadrykEffects.SaltExposureHit(position);
+        return exposureFeedback || showExposureHit;
     }
 
     private int CollectAttackHits(Vector2 origin, float radius)

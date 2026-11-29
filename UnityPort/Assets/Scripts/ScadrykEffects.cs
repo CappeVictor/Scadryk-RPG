@@ -278,6 +278,12 @@ public static class ScadrykEffects
         return CreateRingFallback(center, diameter, color, lifetime, attackWarning);
     }
 
+    internal static void SaltExposureHit(Vector2 position)
+    {
+        GameObject ring = Ring(position, 1.45f, new Color(1f, 0.75f, 0.38f, 0.85f), 0.25f);
+        ring.name = "Salt exposure hit";
+    }
+
     internal static GameObject[] SupportPulseSignal(Vector2 center, Color color, float lifetime, bool attackWarning)
     {
         return new[]

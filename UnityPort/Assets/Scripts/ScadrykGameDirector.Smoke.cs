@@ -2311,6 +2311,13 @@ public sealed partial class ScadrykGameDirector
                     float exposureAfterWait = testHealth.Exposure01;
                     if (exposureBeforeWait <= 0f || exposureBeforeWait > 1f || exposureAfterWait < 0f || exposureAfterWait >= exposureBeforeWait)
                     { SmokeFail("Estouro não manteve um contador de vulnerabilidade limitado e decrescente"); yield break; }
+                    float beforeCombo = testHealth.Health;
+                    int beforeComboSignals = SmokeEffectCount("Salt exposure hit");
+                    bool feedback = ScadrykPlayerController.ApplyAttackDamage(testHealth, 20f, false);
+                    ScadrykPlayerController.ApplyAttackDamage(testHealth, 20f, feedback);
+                    if (!feedback || Mathf.Abs(beforeCombo - testHealth.Health - 52f) > 0.01f ||
+                        SmokeEffectCount("Salt exposure hit") != beforeComboSignals + 1)
+                    { SmokeFail("A combinação com Estouro não confirmou o bônus de dano uma única vez por ataque"); yield break; }
                 }
                 Debug.Log("SCADRYK_SMOKE: poder " + (phaseIndex + 1) + " causou dano e aplicou seu efeito tático");
                 Destroy(testTarget);
