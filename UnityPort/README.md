@@ -223,7 +223,7 @@ A tabela mostra os comandos padrão; ataque, esquiva, Pulso, poderes, interaçã
 
 ## Progressão e mapa
 
-Na primeira sala do Bosque, o objetivo do HUD ensina a se aproximar, mirar e acertar o primeiro Eco. Depois do primeiro corte que acertar, ele indica como esquivar dos golpes marcados se a pessoa ainda não usou a esquiva. Os comandos acompanham o dispositivo ativo e o remapeamento. Vencer o Eco mostra a saída, mesmo que a pessoa pule as dicas.
+Na primeira sala do Bosque, o objetivo do HUD ensina a se aproximar, mirar e acertar o primeiro Eco. Na revisão de desenvolvimento `a4ad2db`, a instrução de esquiva aparece no momento em que o Eco anuncia um golpe, inclusive antes do primeiro acerto de Nara. Em janela baixa, a própria legenda de perigo mostra o comando. Uma esquiva fora da preparação mantém a dica disponível para o próximo aviso. Os comandos acompanham o dispositivo ativo e o remapeamento. Vencer o Eco mostra a saída, mesmo que a pessoa pule as dicas.
 
 Ao entrar nas arenas dos guardiões, o objetivo antecipa como reagir. Contra a Raiz-Mor, saia da faixa de raízes. Na salva da Vigia do Sal, passe entre as linhas. Contra o Vigia do Coro, saia do anel. A legenda de ameaça repete a instrução durante a preparação do golpe.
 
