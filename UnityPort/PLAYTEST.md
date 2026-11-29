@@ -24,7 +24,7 @@ Convide ao menos duas pessoas por nível de experiência (seis sessões) antes d
 5. Observe em silêncio. Registre a sala e o contexto do golpe confuso imediatamente; se o participante usar a marcação configurada, associe a linha do CSV à descrição dele sem tentar adivinhar a causa.
 6. Depois de cada guardião, observe se a pessoa experimenta o novo poder por conta própria. Registre o alvo/contexto, se usou um poder para preparar outro golpe e se percebeu o efeito anunciado. Depois da sessão, peça que descreva a função de cada poder sem sugerir a resposta.
 7. Encerre quando a campanha terminar ou quando a pessoa escolher parar. Registre sala final, tempo total, mortes, motivo de parada e se conseguiu retomar do save; não pressione para continuar após frustração.
-8. Em uma das duas sessões de cada nível, peça para salvar e sair ao título depois de derrotar um guardião e antes de cruzar o portal. Ao continuar, confirme que o poder e a passagem permanecem e que o guardião não reaparece. Deixe a outra sessão sem essa interrupção para observar o fluxo contínuo.
+8. Em uma das duas sessões de cada nível, peça para salvar e sair ao título depois de derrotar um guardião e antes de cruzar o portal. Ao continuar, confirme que o poder e a passagem permanecem e que o guardião não reaparece. Deixe a outra sessão sem essa interrupção para observar o fluxo contínuo. Em uma verificação separada do fluxo contínuo, feche a build com a lembrança final aberta logo depois de derrotar o Arauto. Reabra e confirme que **Continuar jornada** mostra a lembrança. Feche o painel, encerre e reabra novamente. Confirme que o portal colossal continua disponível e a lembrança fica no Caderno. Atravesse o portal e confira o epílogo.
 
 ### Resumo da sessão
 
