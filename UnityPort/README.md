@@ -199,7 +199,7 @@ A primeira jornada começa com uma abertura narrativa; combate e cronômetro fic
 
 ### Música e sinais sonoros
 
-Há trilhas sintetizadas próprias para os três biomas e para o confronto final, com transição cruzada de 1,25 s. Uma camada rítmica cresce conforme mais Ecos entram no encontro e diminui quando a sala é limpa ou pausada. Ações de Nara, avisos, impactos, dano, portais e memórias têm sinais originais; os três poderes também têm preparação e impactos distintos. A mixagem, inclusive o ducking dos avisos, ainda precisa de avaliação auditiva em gameplay. Os sinais visuais de perigo continuam ativos mesmo com o volume zerado.
+Há trilhas sintetizadas próprias para os três biomas e para o confronto final, com transição cruzada de 1,25 s. Na revisão de desenvolvimento `2f88a2f`, a camada rítmica cresce conforme os Ecos se aproximam ou preparam ataques. Ela diminui quando Nara se afasta, cai ou pausa. A chegada do Arauto aciona a intensidade máxima. Se a trilha voltar ao bioma anterior durante uma transição, os dois canais mantêm o volume daquele instante e invertem a transição sem recomeçar a faixa. Ações de Nara, avisos, impactos, dano, portais e memórias têm sinais originais; os três poderes também têm preparação e impactos distintos. A mixagem, inclusive o ducking dos avisos, ainda precisa de avaliação auditiva em gameplay. Os sinais visuais de perigo continuam ativos mesmo com o volume zerado.
 
 ## Controles
 
