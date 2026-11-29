@@ -18,6 +18,12 @@ public sealed partial class ScadrykGameDirector
         Require(EncounterCompositionHasExpectedPacing() && GuardianAttackIsPreviewedBeforeBoss(0) &&
             GuardianAttackIsPreviewedBeforeBoss(1) && GuardianAttackIsPreviewedBeforeBoss(2),
             "variedade de encontros e preparação para os guardiões");
+        Require(ScadrykEnemyHealth.ProjectileLaneContains(new Vector2(2f, 0.49f), Vector2.zero, Vector2.right, 3f, 0.5f) &&
+            !ScadrykEnemyHealth.ProjectileLaneContains(new Vector2(2f, 0.51f), Vector2.zero, Vector2.right, 3f, 0.5f) &&
+            ScadrykEnemyHealth.ProjectileLaneContains(new Vector2(3.45f, 0f), Vector2.zero, Vector2.right, 3f, 0.5f) &&
+            !ScadrykEnemyHealth.ProjectileLaneContains(new Vector2(3.51f, 0f), Vector2.zero, Vector2.right, 3f, 0.5f) &&
+            !ScadrykEnemyHealth.ProjectileLaneContains(new Vector2(-0.51f, 0f), Vector2.zero, Vector2.right, 3f, 0.5f),
+            "legenda do Vigia usa a largura de contato e o alcance das trajetórias");
         Require(PowerGrantedBySecretAt(1, 1) == 0 && PowerGrantedBySecretAt(2, 1) == 1 && PowerGrantedBySecretAt(2, 2) == 2 &&
             ShouldRestoreAbility(0, 0, true) && ShouldRestoreAbility(1, 1, true) && ShouldRestoreAbility(2, 2, true),
             "poderes disponíveis ao vencer o guardião e selos correspondentes");

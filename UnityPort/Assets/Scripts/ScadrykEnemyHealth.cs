@@ -301,8 +301,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         if (isFinalBoss && queuedFinalPattern == 2)
             label += " · " + FinalWaveCounterplay(Vector2.Distance(listener, attackOrigin));
         else if (IsBoss && !isFinalBoss)
-            label += " · " + (biomeIndex == 2 && !BellPulseContains(attackOrigin, listener)
-                ? "Fora do alcance" : GuardianCounterplay(biomeIndex));
+            label += " · " + GuardianPositionHint(listener);
         float impactAt = starfallPending ? starfallImpactAt :
             windupEndsAt + (starfallCircle ? FinalStarfallImpactDelay : 0f);
         secondsUntilImpact = Mathf.Max(0f, impactAt - Time.time);
@@ -316,6 +315,31 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         2 => "Saia do círculo",
         _ => string.Empty
     };
+
+    private string GuardianPositionHint(Vector2 listener)
+    {
+        if (biomeIndex == 0)
+            return RootLaneCanHit(listener, rootLaneStart, rootLaneEnd, rootLaneWidth) ?
+                GuardianCounterplay(0) : "Fora da faixa";
+        if (biomeIndex == 2)
+            return BellPulseContains(attackOrigin, listener) ? GuardianCounterplay(2) : "Fora do alcance";
+
+        float contactRadius = ScadrykEnemyProjectile.HitboxRadius(CrystalShardScale) + PlayerCollisionRadius(player);
+        for (int i = 0; i < plannedShotCount; i++)
+        {
+            var shot = plannedShots[i];
+            if (ProjectileLaneContains(listener, shot.start, shot.direction, shot.travel, contactRadius))
+                return GuardianCounterplay(1);
+        }
+        return "Fora das linhas";
+    }
+
+    internal static bool ProjectileLaneContains(Vector2 listener, Vector2 start, Vector2 direction, float travel, float radius)
+    {
+        Vector2 offset = listener - start;
+        float along = Mathf.Clamp(Vector2.Dot(offset, direction), 0f, travel);
+        return (offset - direction * along).sqrMagnitude <= radius * radius;
+    }
 
     internal static string ThreatDirectionArrow(Vector2 from, Vector2 threat)
     {
@@ -892,8 +916,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
         Sprite laneSprite = biomeIndex == 0 ? ScadrykEffects.RootThrustSprite :
             biomeIndex == 1 ? ScadrykEffects.SaltShardSprite : ScadrykEffects.TidebreakerSprite;
         ScadrykEffects.GroundLane((start + end) * 0.5f, lane / visibleLength, visibleLength, rootLaneWidth, laneColor, 0.3f, laneSprite);
-        if (RootLaneHits(player.transform.position, start, end, rootLaneWidth) &&
-            !ScadrykCombatRules.WorldBlocks(start, player.transform.position))
+        if (RootLaneCanHit(player.transform.position, start, end, rootLaneWidth))
         {
             bool hit = player.TakeDamage(IsBoss ? 21f : 13f, lastAttackReadabilityLabel);
             if (hit)
@@ -1065,6 +1088,9 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
     }
 
     internal static float RootLaneVisualWidth(float attackWidth, float playerRadius) => attackWidth + playerRadius * 2f;
+
+    private static bool RootLaneCanHit(Vector2 target, Vector2 start, Vector2 end, float width) =>
+        RootLaneHits(target, start, end, width) && !ScadrykCombatRules.WorldBlocks(start, target);
 
     internal static bool RootLaneHits(Vector2 target, Vector2 start, Vector2 end, float warnedWidth)
     {
