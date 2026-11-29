@@ -30,7 +30,58 @@ public sealed partial class ScadrykGameDirector
             !ShouldResumeFinalGuardianInterlude(2, 2, true, true) && !PortalCanBeEntered(true, false) &&
             PortalCanBeEntered(true, true) && PortalDiameterFor(2, 2) > PortalDiameterFor(1, 2) * 2f,
             "retomada do confronto final e travessia colossal");
+        ValidateCombatCoverInEditor();
         Debug.Log("SCADRYK_EDITOR_QA: PASS");
+    }
+
+    private static void ValidateCombatCoverInEditor()
+    {
+        Vector2 origin = new Vector2(100f, 100f);
+        Vector2 target = origin + Vector2.right * 4f;
+        Vector2 coverPosition = origin + Vector2.right * 2f;
+        var cover = new GameObject("Scadryk Editor QA cover") { hideFlags = HideFlags.HideAndDontSave };
+        GameObject ring = null;
+        try
+        {
+            cover.transform.position = coverPosition;
+            var collider = cover.AddComponent<BoxCollider2D>();
+            collider.size = new Vector2(0.4f, 1f);
+            Physics2D.SyncTransforms();
+            Vector2 end = ScadrykCombatRules.ClipWarningLineEnd(origin, target, 0.4f);
+            Require(Mathf.Abs(end.x - (origin.x + 1.6f)) < 0.02f &&
+                ScadrykEnemyHealth.RootLaneHits(end - Vector2.right * 0.05f, origin, end, 0.4f) &&
+                !ScadrykEnemyHealth.RootLaneHits(end + Vector2.right * 0.05f, origin, end, 0.4f) &&
+                ScadrykPlayerController.AbilityPathIsBlocked(0, origin, target) &&
+                !ScadrykPlayerController.AbilityPathIsBlocked(1, origin, target) &&
+                ScadrykPlayerController.AbilityPathIsBlocked(2, origin, target),
+                "parede sólida limita o aviso, a investida e os poderes direcionais");
+
+            cover.transform.position = coverPosition + Vector2.up * 0.62f;
+            Physics2D.SyncTransforms();
+            Require(!ScadrykCombatRules.WorldBlocks(origin, target) &&
+                !ScadrykEnemyHealth.HasClearCrystalShot(origin, target),
+                "projétil respeita a borda da cobertura mesmo com linha central livre");
+            collider.isTrigger = true;
+            Physics2D.SyncTransforms();
+            Require(ScadrykEnemyHealth.HasClearCrystalShot(origin, target) &&
+                !ScadrykPlayerController.AbilityPathIsBlocked(0, origin, target),
+                "gatilhos de terreno preservam a linha de tiro");
+
+            ring = ScadrykEffects.CreateRingFallback(origin, 3.5f, Color.cyan, 1f, true);
+            ring.hideFlags = HideFlags.HideAndDontSave;
+            var line = ring.GetComponent<LineRenderer>();
+            var outline = ring.transform.Find("Danger warning contrast edge")?.GetComponent<LineRenderer>();
+            Require(Mathf.Abs(ScadrykEffects.RingVisualDiameter(ring) - 3.5f) < 0.01f &&
+                outline != null && outline.startWidth > line.startWidth && outline.sortingOrder < line.sortingOrder &&
+                outline.positionCount == line.positionCount,
+                "o anel de perigo mantém o diâmetro e um contorno escuro");
+        }
+        finally
+        {
+            if (ring != null) DestroyImmediate(ring);
+            DestroyImmediate(cover);
+            Physics2D.SyncTransforms();
+        }
     }
 
     private static void Require(bool passed, string check)
