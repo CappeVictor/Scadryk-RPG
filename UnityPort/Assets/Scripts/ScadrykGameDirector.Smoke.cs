@@ -55,6 +55,12 @@ public sealed partial class ScadrykGameDirector
             ScadrykPlayerController.FootstepProgress(Vector2.left, Vector2.right) == 0f &&
             Mathf.Abs(ScadrykPlayerController.FootstepProgress(Vector2.right * 0.15f, Vector2.right) - 0.15f) < 0.001f,
             "passos seguem o deslocamento na direção do movimento e a superfície");
+        Require(Mathf.Abs(ScadrykAudio.BlendWarningMixEnvelope(0f, ScadrykSettings.DefaultEffectsVolume, 0.06f) - 1f) < 0.001f &&
+            Mathf.Abs(ScadrykAudio.BlendWarningMixEnvelope(0f, ScadrykSettings.DefaultEffectsVolume * 0.5f, 0.06f) - 0.5f) < 0.001f &&
+            Mathf.Abs(ScadrykAudio.BlendWarningMixEnvelope(1f, 0f, 0.24f) - 0.5f) < 0.001f &&
+            Mathf.Abs(ScadrykAudio.WarningCueVolumeScale(3) - 0.4f) < 0.001f &&
+            Mathf.Abs(ScadrykAudio.WarningCueVolumeScale(0) - 0.8f) < 0.001f,
+            "avisos compartilham o ganho e a mixagem acompanha o volume escolhido");
         Require(!ScadrykPlayerController.ResolveGamepadAimDevice(true, true, false, false, true, false, true, false) &&
             ScadrykPlayerController.ResolveGamepadAimDevice(false, false, true, true, false, true, false, false) &&
             !ScadrykPlayerController.ResolveGamepadAimDevice(false, false, false, false, true, false, true, true) &&
@@ -1215,9 +1221,10 @@ public sealed partial class ScadrykGameDirector
             Mathf.Abs(ScadrykAudio.BlendCombatIntensity(0f, 1f, 0.425f) - 0.5f) > 0.001f ||
             Mathf.Abs(ScadrykAudio.BlendCombatIntensity(1f, 0f, 0.425f) - 0.5f) > 0.001f ||
             Mathf.Abs(ScadrykAudio.WarningMusicDuckLevel - 0.62f) > 0.001f ||
-            Mathf.Abs(ScadrykAudio.BlendWarningMusicEnvelope(1f, true, 0.12f) - 0.62f) > 0.001f ||
-            Mathf.Abs(ScadrykAudio.BlendWarningMusicEnvelope(0.62f, false, 0.12f) - 0.87f) > 0.001f ||
-            Mathf.Abs(ScadrykAudio.BlendWarningMusicEnvelope(0.62f, false, 0.48f) - 1f) > 0.001f ||
+            Mathf.Abs(ScadrykAudio.WarningEffectsDuckLevel - 0.72f) > 0.001f ||
+            Mathf.Abs(ScadrykAudio.BlendWarningMixEnvelope(0f, ScadrykSettings.DefaultEffectsVolume, 0.06f) - 1f) > 0.001f ||
+            Mathf.Abs(ScadrykAudio.BlendWarningMixEnvelope(1f, 0f, 0.12f) - 0.75f) > 0.001f ||
+            Mathf.Abs(ScadrykAudio.BlendWarningMixEnvelope(1f, 0f, 0.48f)) > 0.001f ||
             Mathf.Abs(ScadrykAudio.WarningCueVolumeScale(0) - 0.8f) > 0.001f ||
             ScadrykAudio.WarningStereoPan(-4f) >= 0f || ScadrykAudio.WarningStereoPan(4f) <= 0f ||
             Mathf.Abs(ScadrykAudio.WarningStereoPan(-4f) + ScadrykAudio.WarningStereoPan(4f)) > 0.001f ||

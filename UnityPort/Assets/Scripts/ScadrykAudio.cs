@@ -15,10 +15,11 @@ public sealed class ScadrykAudio : MonoBehaviour
     internal bool WarningsPaused { get; private set; }
     private Coroutine musicTransition;
     private float musicEnvelope = 1f, transitionEnvelope, combatEnvelope, combatTarget;
-    private float warningMusicEnvelope = 1f, warningMusicDuckUntil;
+    private float warningMixEnvelope, warningDuckUntil;
     private const float ContextFadeDuration = 1.25f;
     private const float CombatIntensityFadeDuration = 0.85f;
     internal const float WarningMusicDuckLevel = 0.62f;
+    internal const float WarningEffectsDuckLevel = 0.72f;
     internal const int MaxConcurrentWarningCues = 4;
     private const float WarningPan = 0.45f;
     private const float WarningCenterWidth = 1.25f;
@@ -54,6 +55,7 @@ public sealed class ScadrykAudio : MonoBehaviour
             AudioSource source = gameObject.AddComponent<AudioSource>();
             source.playOnAwake = false;
             source.spatialBlend = 0f;
+            source.priority = 32;
             warningVoices[voice] = source;
         }
         biomeLoops = new[] {
@@ -91,8 +93,9 @@ public sealed class ScadrykAudio : MonoBehaviour
     private void Update()
     {
         combatEnvelope = BlendCombatIntensity(combatEnvelope, combatTarget, Time.unscaledDeltaTime);
-        warningMusicEnvelope = BlendWarningMusicEnvelope(warningMusicEnvelope,
-            !WarningsPaused && ScadrykSettings.WarningVolume > 0f && Time.time < warningMusicDuckUntil, Time.unscaledDeltaTime);
+        float warningVolume = ScadrykSettings.WarningVolume;
+        warningMixEnvelope = BlendWarningMixEnvelope(warningMixEnvelope,
+            WarningsPaused || Time.time >= warningDuckUntil ? 0f : warningVolume, Time.unscaledDeltaTime);
         ApplyOutputVolumes();
         if (combatMusic != null)
         {
@@ -105,14 +108,25 @@ public sealed class ScadrykAudio : MonoBehaviour
     {
         float musicVolume = ScadrykSettings.MusicVolume;
         float effectsVolume = ScadrykSettings.EffectsVolume;
+        float warningMusicEnvelope = Mathf.Lerp(1f, WarningMusicDuckLevel, warningMixEnvelope);
         if (music != null) music.volume = OutputVolume(musicVolume, 0.34f, musicEnvelope * warningMusicEnvelope);
         if (transitionMusic != null) transitionMusic.volume = OutputVolume(musicVolume, 0.34f, transitionEnvelope * warningMusicEnvelope);
         if (combatMusic != null) combatMusic.volume = OutputVolume(musicVolume, 0.11f, combatEnvelope * warningMusicEnvelope);
-        float effectGain = OutputVolume(effectsVolume, 0.65f, 1f);
+        float effectGain = OutputVolume(effectsVolume, 0.65f, Mathf.Lerp(1f, WarningEffectsDuckLevel, warningMixEnvelope));
         if (effects != null) effects.volume = effectGain;
+
+        float now = Time.time;
+        int activeWarnings = 0;
+        for (int voice = 0; voice < warningVoices.Length; voice++)
+            if (warningVoiceEndsAt[voice] > now) activeWarnings++;
+        float targetGain = WarningCueVolumeScale(activeWarnings - 1);
         float warningGain = OutputVolume(ScadrykSettings.WarningVolume, 0.65f, 1f);
         for (int voice = 0; voice < warningVoices.Length; voice++)
+        {
+            if (warningVoiceEndsAt[voice] <= now) continue;
+            warningVoiceGains[voice] = Mathf.MoveTowards(warningVoiceGains[voice], targetGain, 9f * Time.unscaledDeltaTime);
             warningVoices[voice].volume = warningGain * warningVoiceGains[voice];
+        }
     }
 
     internal void SetWarningsPaused(bool paused)
@@ -134,7 +148,7 @@ public sealed class ScadrykAudio : MonoBehaviour
             warningVoices[voice].Stop();
             warningVoiceEndsAt[voice] = 0f;
         }
-        warningMusicDuckUntil = 0f;
+        warningDuckUntil = 0f;
     }
 
     internal static float OutputVolume(float setting, float channelGain, float envelope) =>
@@ -159,11 +173,13 @@ public sealed class ScadrykAudio : MonoBehaviour
     internal static ScadrykCue FootstepCueFor(int biome, bool wet) =>
         wet ? ScadrykCue.WetFootstep : biome == 1 ? ScadrykCue.SaltFootstep : ScadrykCue.DryFootstep;
 
-    internal static float BlendWarningMusicEnvelope(float current, bool warningActive, float deltaTime) =>
-        Mathf.MoveTowards(current, warningActive ? WarningMusicDuckLevel : 1f,
-            Mathf.Max(0f, deltaTime) / (warningActive ? 0.12f : 0.48f));
+    internal static float BlendWarningMixEnvelope(float current, float warningVolume, float deltaTime)
+    {
+        float target = Mathf.Clamp01(warningVolume / ScadrykSettings.DefaultEffectsVolume);
+        return Mathf.MoveTowards(current, target, Mathf.Max(0f, deltaTime) / (target > current ? 0.06f : 0.48f));
+    }
 
-    internal static float WarningCueVolumeScale(int overlappingWarnings) => 0.8f / Mathf.Max(1, overlappingWarnings + 1);
+    internal static float WarningCueVolumeScale(int overlappingWarnings) => 0.8f / Mathf.Sqrt(Mathf.Max(1, overlappingWarnings + 1));
     internal static bool CanPlayWarningCue(int overlappingWarnings) => overlappingWarnings < MaxConcurrentWarningCues;
     internal string BiomeLoopName(int biome) => biomeLoops != null && biome >= 0 && biome < biomeLoops.Length && biomeLoops[biome] != null
         ? biomeLoops[biome].name : string.Empty;
@@ -296,7 +312,7 @@ public sealed class ScadrykAudio : MonoBehaviour
         output.clip = clip;
         output.Play();
         warningVoiceEndsAt[available] = now + clip.length;
-        warningMusicDuckUntil = Mathf.Max(warningMusicDuckUntil, warningVoiceEndsAt[available] + 0.12f);
+        warningDuckUntil = Mathf.Max(warningDuckUntil, warningVoiceEndsAt[available] + 0.12f);
         return true;
     }
 
