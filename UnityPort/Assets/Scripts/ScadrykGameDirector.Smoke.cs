@@ -1518,6 +1518,8 @@ public sealed partial class ScadrykGameDirector
         Rect narrowLegend = MiniMapLegendRect(narrowMap, 1.5f);
         Rect shortStatus = StatusLabelRect(400f, 360f, 24f);
         Rect wrappedStatus = StatusLabelRect(400f, 360f, 72f);
+        Rect compactThreatWithStatus = ThreatCaptionPanelRect(400f, 360f, 1.5f, 2, wrappedStatus.yMin);
+        Rect compactSingleThreat = ThreatCaptionPanelRect(400f, 360f, 1.5f, 1, wrappedStatus.yMin);
         Rect tallStatus = StatusLabelRect(700f, 600f, 72f);
         Rect compassAboveStatus = OffscreenTargetHintRect(700f, 600f, 1.5f, tallStatus.yMin);
         Rect compassAboveControls = OffscreenTargetHintRect(700f, 600f, 1.5f, 562f);
@@ -1526,9 +1528,8 @@ public sealed partial class ScadrykGameDirector
             OffscreenTargetHintRect(400f, 360f, 1.5f, wrappedStatus.yMin).width != 0f)
         { SmokeFail("A bússola some com a mensagem ou ocupa espaço de outro painel em janela compacta"); yield break; }
         var threatCaptionContent = new GUIContent();
-        string longestCompactThreatText = ThreatCaptionText("Arauto fase 3 — queda de memória · saia da marca", 14);
-        int compactThreatFontSize = ThreatCaptionFontSizeToFit(1.5f,
-            (compactThreatCaption.height - 6f) * 0.5f, compactThreatCaption.width - 16f, longestCompactThreatText.Length);
+        int compactPreferredThreatSize = ThreatCaptionFontSize(1.5f, (compactThreatCaption.height - 6f) * 0.5f);
+        int compactThreatFontSize = ThreatCaptionFontSizeToFit(compactPreferredThreatSize, compactThreatCaption.width - 16f, 420f);
         string cachedThreatCaptionLabel = null;
         RefreshThreatCaptionContent(threatCaptionContent, ref cachedThreatCaptionLabel, "Arauto fase 3 — onda de vazio", 0.81f);
         string firstThreatCaptionText = threatCaptionContent.text;
@@ -1604,10 +1605,11 @@ public sealed partial class ScadrykGameDirector
             narrowThreatCaption.xMax > 692f || narrowThreatCaption.yMax > 592f || narrowThreatCaption.Overlaps(narrowHud) ||
             narrowThreatCaption.Overlaps(narrowMap) || narrowThreatCaption.yMax > 556f ||
             compactThreatCaption.xMin < 28f || compactThreatCaption.yMin < 196f ||
-            compactThreatCaption.yMax > compactHud.yMax - 10f || compactThreatCaption.xMax > compactHud.xMax - 8f ||
-            ThreatCaptionFontSize(1.5f, (compactThreatCaption.height - 6f) * 0.5f) > 14 ||
-            compactThreatFontSize < 9 || compactThreatFontSize > 14 ||
-            compactThreatFontSize * longestCompactThreatText.Length * 0.52f > compactThreatCaption.width - 16f + 0.001f ||
+            compactThreatCaption.yMax <= compactHud.yMax || compactThreatCaption.xMax > compactHud.xMax - 8f ||
+            compactThreatWithStatus.Overlaps(wrappedStatus) || compactThreatWithStatus.height >= compactThreatCaption.height ||
+            compactSingleThreat.height <= 28f || compactSingleThreat.Overlaps(wrappedStatus) ||
+            compactPreferredThreatSize < 18 || compactThreatFontSize < 9 || compactThreatFontSize >= compactPreferredThreatSize ||
+            compactThreatFontSize * 420f / compactPreferredThreatSize > compactThreatCaption.width - 16f + 0.001f ||
             !unchangedCaptionReusesText || ThreatCaptionTenthsUntilImpact(0.71f) != 8 ||
             orderedThreatFirst != "Atirador — estilhaço" || orderedThreatSecond != "Ressonador — pulso" ||
             Mathf.Abs(orderedThreatFirstImpact - 0.2f) > 0.001f || Mathf.Abs(orderedThreatSecondImpact - 0.8f) > 0.001f ||

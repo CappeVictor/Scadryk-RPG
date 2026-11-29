@@ -283,7 +283,6 @@ public sealed partial class ScadrykGameDirector
         DrawWitnessPrompt();
         if (phaseGuardian != null) DrawPhaseGuardianTitle();
         if (finalBoss != null) DrawFinalBossBar();
-        DrawThreatCaptions();
         bool showStatus = Time.time < statusUntil;
         bool showMemory = Time.time < memoryUntil && !transitioning;
         float footerTop = Screen.height - 8f;
@@ -332,7 +331,11 @@ public sealed partial class ScadrykGameDirector
             }
             GUI.Label(controlHintRect, controlHint, controlHintStyle);
         }
-        if (!showMemory && !transitioning) DrawOffscreenTargetHint(footerTop);
+        if (!showMemory && !transitioning)
+        {
+            Rect threatPanel = DrawThreatCaptions(footerTop);
+            DrawOffscreenTargetHint(footerTop, threatPanel);
+        }
         if (transitionFade > 0f)
         {
             GUI.color = new Color(0f, 0f, 0f, transitionFade);
@@ -343,7 +346,7 @@ public sealed partial class ScadrykGameDirector
         }
     }
 
-    private void DrawThreatCaptions()
+    private Rect DrawThreatCaptions(float footerTop)
     {
         string first = null;
         string second = null;
@@ -379,7 +382,7 @@ public sealed partial class ScadrykGameDirector
             exposureCaptionContent.text = cachedExposureCaptionLabel;
         }
         bool showExposure = exposedCount > 0 && second == null;
-        if (first == null && !showExposure) return;
+        if (first == null && !showExposure) return Rect.zero;
         if (first == null)
             exposureCaptionContent.text = cachedExposureCaptionLabel;
         else
@@ -388,7 +391,13 @@ public sealed partial class ScadrykGameDirector
             RefreshThreatCaptionContent(threatCaptionSecondContent, ref cachedThreatCaptionSecondLabel, second, secondImpact);
 
         int captionCount = (first != null && (second != null || showExposure)) ? 2 : 1;
-        Rect panel = ThreatCaptionPanelRect(Screen.width, Screen.height, ScadrykSettings.TextScale, captionCount);
+        Rect panel = ThreatCaptionPanelRect(Screen.width, Screen.height, ScadrykSettings.TextScale, captionCount, footerTop);
+        if (first != null && showExposure && panel.height < 42f)
+        {
+            captionCount = 1;
+            panel = ThreatCaptionPanelRect(Screen.width, Screen.height, ScadrykSettings.TextScale, captionCount, footerTop);
+        }
+        if (panel.width <= 16f || panel.height <= 6f) return Rect.zero;
         GUI.color = new Color(0.035f, 0.025f, 0.035f, 0.9f);
         GUI.DrawTexture(panel, Texture2D.whiteTexture);
         GUI.color = new Color(1f, 0.72f, 0.38f, 1f);
@@ -397,18 +406,23 @@ public sealed partial class ScadrykGameDirector
 
         float rowHeight = (panel.height - 6f) / captionCount;
         int oldSize = centeredBodyStyle.fontSize;
+        bool oldWrap = centeredBodyStyle.wordWrap;
         GUIContent firstContent = first == null ? exposureCaptionContent : threatCaptionFirstContent;
         GUIContent secondContent = second == null ? exposureCaptionContent : threatCaptionSecondContent;
-        int longestCaption = Mathf.Max(firstContent.text != null ? firstContent.text.Length : 0,
-            captionCount == 2 && secondContent.text != null ? secondContent.text.Length : 0);
-        centeredBodyStyle.fontSize = ThreatCaptionFontSizeToFit(ScadrykSettings.TextScale, rowHeight,
-            panel.width - 16f, longestCaption);
+        centeredBodyStyle.wordWrap = false;
+        int preferredSize = ThreatCaptionFontSize(ScadrykSettings.TextScale, rowHeight);
+        centeredBodyStyle.fontSize = preferredSize;
+        float measuredWidth = centeredBodyStyle.CalcSize(firstContent).x;
+        if (captionCount == 2) measuredWidth = Mathf.Max(measuredWidth, centeredBodyStyle.CalcSize(secondContent).x);
+        centeredBodyStyle.fontSize = ThreatCaptionFontSizeToFit(preferredSize, panel.width - 16f, measuredWidth);
         GUI.Label(new Rect(panel.x + 8f, panel.y + 3f, panel.width - 16f, rowHeight), firstContent, centeredBodyStyle);
         if (captionCount == 2)
         {
             GUI.Label(new Rect(panel.x + 8f, panel.y + 3f + rowHeight, panel.width - 16f, rowHeight), secondContent, centeredBodyStyle);
         }
         centeredBodyStyle.fontSize = oldSize;
+        centeredBodyStyle.wordWrap = oldWrap;
+        return panel;
     }
 
     private void DrawGamepadAimMarker()
@@ -451,15 +465,12 @@ public sealed partial class ScadrykGameDirector
         Mathf.Max(9, Mathf.Min(Mathf.Max(10, Mathf.RoundToInt(13f * Mathf.Clamp(textScale, 1f, 1.5f))),
             Mathf.FloorToInt(Mathf.Max(0f, rowHeight) * 0.75f)));
 
-    internal static int ThreatCaptionFontSizeToFit(float textScale, float rowHeight, float availableWidth, int textLength)
-    {
-        int preferred = ThreatCaptionFontSize(textScale, rowHeight);
-        float estimatedCharacterWidth = Mathf.Max(1, textLength) * 0.52f;
-        int widthLimited = Mathf.FloorToInt(Mathf.Max(0f, availableWidth) / estimatedCharacterWidth);
-        return Mathf.Max(9, Mathf.Min(preferred, widthLimited));
-    }
+    internal static int ThreatCaptionFontSizeToFit(int preferredSize, float availableWidth, float measuredWidth) =>
+        measuredWidth <= availableWidth || measuredWidth <= 0f ? preferredSize :
+        Mathf.Max(9, Mathf.FloorToInt(preferredSize * Mathf.Max(0f, availableWidth) / measuredWidth));
 
-    private static Rect ThreatCaptionPanelRect(float screenWidth, float screenHeight, float textScale, int captionCount)
+    private static Rect ThreatCaptionPanelRect(float screenWidth, float screenHeight, float textScale, int captionCount,
+        float footerTop = float.PositiveInfinity)
     {
         float scale = Mathf.Clamp(textScale, 1f, 1.5f);
         int rows = Mathf.Clamp(captionCount, 1, 2);
@@ -467,28 +478,27 @@ public sealed partial class ScadrykGameDirector
         float width = Mathf.Min(620f, Mathf.Max(0f, screenWidth - 28f));
         Rect hud = HudPanelRect(screenWidth, screenHeight, scale);
         Rect minimap = MiniMapPanelRect(screenWidth, screenHeight, scale);
+        bool minimapVisible = MiniMapPanelFits(minimap, hud, screenWidth, screenHeight);
+        float contentBottom = Mathf.Min(screenHeight - 44f, footerTop - 6f);
 
         float gapXMin = hud.xMax + 8f;
         float gapXMax = minimap.xMin - 8f;
         float gapWidth = gapXMax - gapXMin;
-        if (gapWidth >= 220f)
+        if (gapWidth >= 220f && 78f + height <= contentBottom)
         {
             width = Mathf.Min(width, gapWidth);
             return new Rect(gapXMin + (gapWidth - width) * 0.5f, 78f, width, height);
         }
 
-        if (MiniMapPanelFits(minimap, hud, screenWidth, screenHeight))
-        {
-            float y = Mathf.Max(hud.yMax, minimap.yMax) + 8f;
-            if (y + height <= screenHeight - 44f)
-                return new Rect((screenWidth - width) * 0.5f, y, width, height);
-        }
+        float belowPanels = (minimapVisible ? Mathf.Max(hud.yMax, minimap.yMax) : hud.yMax) + 8f;
+        if (belowPanels + height <= contentBottom)
+            return new Rect((screenWidth - width) * 0.5f, belowPanels, width, height);
 
-        // On very short windows, preserve an always-visible warning by using
-        // the objective block only for the brief windup; never cover health,
-        // ability cooldowns, the minimap, or the bottom control hint.
+        // Use the objective block and the space beneath it only while a warning
+        // is visible. Keep health, cooldowns, the minimap, and the footer clear.
         float objectiveY = HudObjectiveTop(scale);
-        float objectiveBottom = hud.yMax - 10f;
+        float objectiveBottom = minimapVisible && minimap.yMin >= hud.yMax
+            ? Mathf.Min(contentBottom, minimap.yMin - 6f) : contentBottom;
         float objectiveHeight = Mathf.Max(0f, objectiveBottom - objectiveY);
         float objectiveX = Mathf.Min(28f, hud.xMax);
         float objectiveWidth = Mathf.Max(0f, hud.xMax - objectiveX - 8f);
@@ -938,7 +948,7 @@ public sealed partial class ScadrykGameDirector
         GUI.color = Color.white;
     }
 
-    private void DrawOffscreenTargetHint(float footerTop)
+    private void DrawOffscreenTargetHint(float footerTop, Rect threatPanel)
     {
         if (player == null ||
             !TryGetMiniMapTarget(out Vector2 target, out string label)) return;
@@ -950,7 +960,7 @@ public sealed partial class ScadrykGameDirector
         if (arrow == null) return;
 
         Rect hint = OffscreenTargetHintRect(Screen.width, Screen.height, ScadrykSettings.TextScale, footerTop);
-        if (hint.width <= 0f) return;
+        if (hint.width <= 0f || hint.Overlaps(threatPanel)) return;
         GUI.color = new Color(0.025f, 0.04f, 0.045f, 0.9f);
         GUI.DrawTexture(hint, Texture2D.whiteTexture);
         GUI.color = new Color(0.28f, 0.88f, 1f, 1f);
