@@ -482,6 +482,8 @@ public sealed partial class ScadrykGameDirector
             ? "O portal colossal do Vazio está se abrindo."
             : phasePortal
                 ? "O portal para o próximo bioma está se abrindo."
+                : phaseIndex == 1 && roomIndex == 1
+                    ? "A rajada do desvio cessou. Explore ou siga pelo portal."
                 : "O portal surgiu. Aproxime-se enquanto ele se abre.";
         statusUntil = Time.time + 5f;
     }

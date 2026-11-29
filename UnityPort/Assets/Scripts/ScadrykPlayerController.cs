@@ -223,7 +223,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (terrainZones.RemoveWhere(zone => zone == null) > 0) RefreshTerrainSpeed();
+        if (terrainZones.RemoveWhere(zone => zone == null || !zone.isActiveAndEnabled) > 0) RefreshTerrainSpeed();
         bool paused = director != null && director.IsPaused;
         if (!CanMeasureActivePlay(isDying, paused)) { BodyVelocity = Vector2.zero; return; }
         TrackFootstep();
@@ -301,7 +301,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         ActiveTerrain = TerrainContact.None;
         foreach (ScadrykTerrainZone zone in terrainZones)
         {
-            if (zone == null) continue;
+            if (zone == null || !zone.isActiveAndEnabled) continue;
             terrainSpeedScale = Mathf.Min(terrainSpeedScale, zone.MovementScale);
             terrainFlowVelocity = ScadrykTerrainZone.CombineFlow(terrainFlowVelocity, zone.FlowVelocity);
             ActiveTerrain |= zone.HintKey switch

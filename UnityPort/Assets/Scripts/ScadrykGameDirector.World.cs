@@ -8,6 +8,7 @@ public sealed partial class ScadrykGameDirector
     private Transform witnessVisualTransform;
     private readonly Sprite[] sideRouteGroundSprites = new Sprite[3];
     private GameObject powerPracticeMarker;
+    private GameObject saltShelfWind;
     private int activatedAnchorMask;
     private const float WorldSecretHintRadius = 3.2f;
     private const float WorldSecretRevealRadius = 4.2f;
@@ -54,6 +55,7 @@ public sealed partial class ScadrykGameDirector
             }
             else roomAnchors[i] = anchor;
         }
+        RefreshSaltShelfWind();
     }
 
     private static void MarkAnchorAnswered(GameObject anchor)
@@ -280,6 +282,7 @@ public sealed partial class ScadrykGameDirector
         roomAnchors[index] = null;
         activatedAnchorMask |= 1 << index;
         anchorsActivated++;
+        RefreshSaltShelfWind();
         progressHintSeconds = 0f;
         hintStage = 0;
         ScadrykEffects.Burst(anchor.transform.position, PhaseAccentColors[phaseIndex], 1.8f);
@@ -299,6 +302,7 @@ public sealed partial class ScadrykGameDirector
 
     internal static string AnchorActivationFeedback(int roomId, int activated, int required, string pulseBinding)
     {
+        if (roomId == 4 && activated >= required) return "Os cristais responderam. A rajada do desvio cessou.";
         if (activated >= required) return "O vestígio respondeu. A passagem pode se abrir.";
         if (roomId == 7 && activated > 0)
             return "O farol respondeu. Vá à direita, até o sino do recife, e use o Pulso (" + pulseBinding + ") perto dele.";
@@ -320,6 +324,7 @@ public sealed partial class ScadrykGameDirector
 
     private void DrawPhaseMap(Transform parent)
     {
+        saltShelfWind = null;
         Color floor = PhaseColors[phaseIndex];
         Color wall = PhaseWallColors[phaseIndex];
         // The camera can see beyond the first and last traversable rooms. Painted
@@ -545,12 +550,12 @@ public sealed partial class ScadrykGameDirector
         }
 
         Color accent = PhaseAccentColors[phaseIndex];
-        MakeDecoration(parent, phaseIndex == 1 ? "Salt gust crossing" : "Buoy lee current",
-            center, new Vector2(4.8f, 1.25f), new Color(accent.r, accent.g, accent.b, 0.14f), false, -8);
-        DrawSideRouteFlowMarks(parent, center, flow, accent);
         var zoneObject = new GameObject(phaseIndex == 1 ? "Salt gust · outer rail" : "Lee current · against the route");
         zoneObject.transform.SetParent(parent);
         zoneObject.transform.position = center;
+        MakeDecoration(zoneObject.transform, phaseIndex == 1 ? "Salt gust crossing" : "Buoy lee current",
+            center, new Vector2(4.8f, 1.25f), new Color(accent.r, accent.g, accent.b, 0.14f), false, -8);
+        DrawSideRouteFlowMarks(zoneObject.transform, center, flow, accent);
         BoxCollider2D trigger = zoneObject.AddComponent<BoxCollider2D>();
         trigger.isTrigger = true;
         trigger.size = new Vector2(4.8f, 1.25f);
@@ -560,6 +565,13 @@ public sealed partial class ScadrykGameDirector
         zoneObject.AddComponent<ScadrykTerrainZone>().Configure(SideRouteChallengeMovementScale(phaseIndex), flow,
             hint, phaseIndex == 1 ? ScadrykTerrainZone.SaltDriftKey : ScadrykTerrainZone.CoastalCurrentKey,
             phaseIndex == 1 ? ScadrykCue.SaltCrosswind : ScadrykCue.CoastalCurrent);
+        if (phaseIndex == 1) saltShelfWind = zoneObject;
+    }
+
+    private void RefreshSaltShelfWind()
+    {
+        if (saltShelfWind == null) return;
+        saltShelfWind.SetActive(roomIndex == 0 || (roomIndex == 1 && anchorsActivated < anchorsRequired));
     }
 
     private static void DrawSideRouteFlowMarks(Transform parent, Vector2 center, Vector2 flow, Color accent)

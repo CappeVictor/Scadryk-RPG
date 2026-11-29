@@ -187,6 +187,18 @@ public sealed partial class ScadrykGameDirector
                                 NearestSideRouteMouthDistance(center, center, side, entry, exit)),
                             "dica do desvio alcança as duas aberturas em " + label);
                     }
+                    if (phase == 1 && room == 1)
+                    {
+                        GameObject wind = director.saltShelfWind;
+                        director.anchorsActivated = 1;
+                        director.RefreshSaltShelfWind();
+                        Require(wind != null && wind.activeInHierarchy && wind.GetComponent<Collider2D>().isActiveAndEnabled,
+                            "um cristal conserva a rajada no desvio da Bacia");
+                        director.anchorsActivated = 2;
+                        director.RefreshSaltShelfWind();
+                        Require(!wind.activeInHierarchy && !wind.GetComponent<Collider2D>().isActiveAndEnabled,
+                            "dois cristais desligam a rajada, o gatilho e os sinais visuais do desvio");
+                    }
                 }
                 DestroyImmediate(geometry);
             }
@@ -245,6 +257,14 @@ public sealed partial class ScadrykGameDirector
                         _ => "09-selo-na-costa.png"
                     };
                     WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, routeFile), "desvio de " + PhaseNames[phase]);
+                    if (phase == 1)
+                    {
+                        director.BuildRoomAnchors(alreadyActivated: true, restoredMask: 0);
+                        Require(director.anchorsActivated == 2 && director.saltShelfWind != null &&
+                            !director.saltShelfWind.activeInHierarchy,
+                            "reconstruir a saída liberada restaura o desvio sem rajada");
+                        WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, "14-desvio-calmo-na-bacia.png"), "desvio da Bacia sem rajada");
+                    }
                     if (phase == 2)
                     {
                         director.BuildRoomAnchors(alreadyActivated: true, restoredMask: 0);
@@ -3114,7 +3134,8 @@ public sealed partial class ScadrykGameDirector
         if ((previousRoomCollider != null && previousRoomCollider.isActiveAndEnabled) ||
             (previousWarning != null && previousWarning.activeInHierarchy))
         { SmokeFail("A sala anterior manteve colisores ou avisos ativos ao reconstruir o mapa"); yield break; }
-        if (anchorsActivated != 1 || roomAnchors[0] == null || roomAnchors[1] != null || roomExit != null)
+        if (anchorsActivated != 1 || roomAnchors[0] == null || roomAnchors[1] != null || roomExit != null ||
+            saltShelfWind == null || !saltShelfWind.activeInHierarchy)
         { SmokeFail("O checkpoint confundiu os dois cristais de sal acionáveis em qualquer ordem"); yield break; }
         BuildPhase(2, 1, false, restoreAnchorMask: 2);
         if (anchorsActivated != 0 || roomAnchors[0] == null || roomAnchors[1] == null)
