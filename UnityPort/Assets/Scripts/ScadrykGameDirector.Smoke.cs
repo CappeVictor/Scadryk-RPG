@@ -1721,15 +1721,11 @@ public sealed partial class ScadrykGameDirector
         Color highContrastDangerTint = ScadrykEffects.DangerWarningTint(testWarning, true);
         Color highContrastAmbientTint = ScadrykEffects.DangerWarningTint(testWarning, false);
         bool highContrastBrightensSignal = highContrastDangerTint.r > testWarning.r && highContrastAmbientTint == standardAmbientTint;
-        Vector3 expandedWarningHighContrastScale = ScadrykTimedVisual.DangerWarningVisualScale(Vector3.one, 1.2f, true, true);
-        Vector3 expandedWarningStandardScale = ScadrykTimedVisual.DangerWarningVisualScale(Vector3.one, 1.2f, false, true);
         ScadrykSettings.HighContrastWarnings = oldHighContrast;
         if (Mathf.Abs(standardWarningWidth - 1f) > 0.001f || Mathf.Abs(highContrastWarningWidth - 1.4f) > 0.001f ||
-            standardDangerTint != testWarning || standardAmbientTint != testWarning || !highContrastBrightensSignal ||
-            Mathf.Abs(expandedWarningHighContrastScale.y - 1.68f) > 0.001f || Mathf.Abs(expandedWarningHighContrastScale.x - 1.2f) > 0.001f ||
-            Mathf.Abs(expandedWarningStandardScale.y - 1.2f) > 0.001f)
+            standardDangerTint != testWarning || standardAmbientTint != testWarning || !highContrastBrightensSignal)
         { SmokeFail("A opção de alto contraste não amplia e clareia os avisos de perigo"); yield break; }
-        Debug.Log("SCADRYK_SMOKE: alto contraste clareia e amplia avisos lineares, em sprite e em expansão");
+        Debug.Log("SCADRYK_SMOKE: alto contraste clareia os avisos e dá espessura extra aos traços de perigo");
         float savedEffectsVolume = ScadrykSettings.EffectsVolume;
         bool savedWarningContrast = ScadrykSettings.HighContrastWarnings;
         bool savedReduceFlash = ScadrykSettings.ReduceFlash;
@@ -1754,7 +1750,9 @@ public sealed partial class ScadrykGameDirector
                 warningRenderer.color.a >= 0.98f && Mathf.Abs(mutedWarningProbe.transform.localScale.y - 0.14f) < 0.001f && warningHasDarkOutline;
             ScadrykSettings.HighContrastWarnings = false;
             spriteWarningProbe = ScadrykEffects.CreateSpriteEffect(ScadrykEffects.WhiteSprite, Vector2.zero,
-                Vector2.one, new Color(0.2f, 0.4f, 0.8f, 0.6f), 1f, "Smoke sprite attack warning", false, true, true);
+                Vector2.one, new Color(0.2f, 0.4f, 0.8f, 0.6f), 1f, "Smoke sprite attack warning", true, true, true);
+            Vector3 announcedScale = spriteWarningProbe.transform.localScale;
+            yield return null;
             SpriteRenderer spriteWarningRenderer = spriteWarningProbe != null ? spriteWarningProbe.GetComponent<SpriteRenderer>() : null;
             ScadrykTimedVisual spriteWarningVisual = spriteWarningProbe != null ? spriteWarningProbe.GetComponent<ScadrykTimedVisual>() : null;
             Color spriteWarningBeforeContrast = spriteWarningRenderer != null ? spriteWarningRenderer.color : Color.clear;
@@ -1765,6 +1763,7 @@ public sealed partial class ScadrykGameDirector
                 spriteWarningProbe.transform.Find("Danger warning contrast edge")?.GetComponent<SpriteRenderer>() : null;
             spriteWarningRemainsLegible = spriteWarningRenderer != null && spriteWarningRenderer.sprite != null &&
                 spriteWarningVisual != null && spriteWarningVisual.IsDangerWarning &&
+                (spriteWarningProbe.transform.localScale - announcedScale).sqrMagnitude < 0.000001f &&
                 spriteWarningAfterContrast.r > spriteWarningBeforeContrast.r && spriteWarningAfterContrast.a > spriteWarningBeforeContrast.a &&
                 spriteWarningOutline != null && spriteWarningOutline.color.a >= 0.5f;
         }
@@ -1889,10 +1888,16 @@ public sealed partial class ScadrykGameDirector
             new Color(0.2f, 0.5f, 1f, 0.8f), 10f, true);
         ScadrykTimedVisual ringTimedVisual = ringFallbackWarning != null ? ringFallbackWarning.GetComponent<ScadrykTimedVisual>() : null;
         LineRenderer ringFallbackLine = ringFallbackWarning != null ? ringFallbackWarning.GetComponent<LineRenderer>() : null;
+        LineRenderer ringFallbackOutline = ringFallbackWarning != null
+            ? ringFallbackWarning.transform.Find("Danger warning contrast edge")?.GetComponent<LineRenderer>() : null;
         float expectedRingLineWidth = ScadrykEffects.DangerWarningWidth(0.075f);
         bool ringFallbackProtected = ringFallbackWarning != null && ringFallbackWarning.activeInHierarchy &&
             ringTimedVisual != null && ringTimedVisual.IsDangerWarning && ringFallbackLine != null &&
             Mathf.Abs(ringFallbackLine.startWidth - expectedRingLineWidth) < 0.001f &&
+            ringFallbackOutline != null && ringFallbackOutline.startWidth > ringFallbackLine.startWidth &&
+            ringFallbackOutline.sortingOrder < ringFallbackLine.sortingOrder && ringFallbackOutline.startColor.r < 0.08f &&
+            ringFallbackOutline.positionCount == ringFallbackLine.positionCount &&
+            ringFallbackOutline.GetPosition(0) == ringFallbackLine.GetPosition(0) &&
             ScadrykEffects.SecondaryVisualCount == secondaryCountBeforeFallback;
         GameObject[] supportSignals = ScadrykEffects.SupportPulseSignal(roomCenter + Vector2.up * 24f,
             new Color(0.38f, 1f, 0.6f, 0.8f), 10f, true);

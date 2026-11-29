@@ -5,6 +5,7 @@ public sealed class ScadrykTimedVisual : MonoBehaviour
     private SpriteRenderer spriteRenderer;
     private SpriteRenderer warningOutlineRenderer;
     private LineRenderer lineRenderer;
+    private LineRenderer warningLineOutline;
     private float lifetime, age;
     private Color initialColor;
     private bool expanding;
@@ -39,12 +40,12 @@ public sealed class ScadrykTimedVisual : MonoBehaviour
         dangerWarning = true;
         widenDangerWarning = widenShape || lineRenderer != null;
         initialColor = baseColor;
-        EnsureDangerWarningOutline();
         if (lineRenderer != null)
         {
             baseDangerWarningLineStartWidth = lineRenderer.startWidth;
             baseDangerWarningLineEndWidth = lineRenderer.endWidth;
         }
+        EnsureDangerWarningOutline();
         Color warningColor = ScadrykEffects.DangerWarningColor(initialColor);
         if (spriteRenderer != null) spriteRenderer.color = warningColor;
         if (lineRenderer != null)
@@ -67,11 +68,10 @@ public sealed class ScadrykTimedVisual : MonoBehaviour
         Color warningColor = ScadrykEffects.DangerWarningColor(initialColor);
         warningColor.a *= DangerWarningAlpha(progress);
         if (spriteRenderer != null) spriteRenderer.color = warningColor;
-        if (warningOutlineRenderer != null)
-        {
-            Color outline = new Color(0.012f, 0.018f, 0.024f, Mathf.Clamp01(warningColor.a * 0.86f));
-            warningOutlineRenderer.color = outline;
-        }
+        Color outline = DangerOutlineColor(warningColor.a);
+        if (warningOutlineRenderer != null) warningOutlineRenderer.color = outline;
+        if (warningLineOutline != null)
+            warningLineOutline.startColor = warningLineOutline.endColor = outline;
         if (lineRenderer != null)
         {
             lineRenderer.startColor = warningColor;
@@ -90,14 +90,33 @@ public sealed class ScadrykTimedVisual : MonoBehaviour
         {
             lineRenderer.startWidth = baseDangerWarningLineStartWidth * widthScale;
             lineRenderer.endWidth = baseDangerWarningLineEndWidth * widthScale;
+            if (warningLineOutline != null)
+            {
+                warningLineOutline.startWidth = lineRenderer.startWidth * 1.8f;
+                warningLineOutline.endWidth = lineRenderer.endWidth * 1.8f;
+            }
         }
     }
 
     private void EnsureDangerWarningOutline()
     {
-        if (spriteRenderer == null || warningOutlineRenderer != null) return;
+        if (warningOutlineRenderer != null || warningLineOutline != null || (spriteRenderer == null && lineRenderer == null)) return;
         GameObject outline = new GameObject("Danger warning contrast edge");
         outline.transform.SetParent(transform, false);
+        if (lineRenderer != null)
+        {
+            warningLineOutline = outline.AddComponent<LineRenderer>();
+            warningLineOutline.useWorldSpace = lineRenderer.useWorldSpace;
+            warningLineOutline.loop = lineRenderer.loop;
+            warningLineOutline.positionCount = lineRenderer.positionCount;
+            for (int i = 0; i < lineRenderer.positionCount; i++)
+                warningLineOutline.SetPosition(i, lineRenderer.GetPosition(i));
+            warningLineOutline.sharedMaterial = lineRenderer.sharedMaterial;
+            warningLineOutline.sortingLayerID = lineRenderer.sortingLayerID;
+            warningLineOutline.sortingOrder = lineRenderer.sortingOrder - 1;
+            warningLineOutline.startColor = warningLineOutline.endColor = DangerOutlineColor(lineRenderer.startColor.a);
+            return;
+        }
         outline.transform.localPosition = Vector3.zero;
         outline.transform.localScale = widenDangerWarning
             ? new Vector3(1.015f, 1.18f, 1f)
@@ -110,18 +129,14 @@ public sealed class ScadrykTimedVisual : MonoBehaviour
         warningOutlineRenderer.maskInteraction = spriteRenderer.maskInteraction;
         warningOutlineRenderer.flipX = spriteRenderer.flipX;
         warningOutlineRenderer.flipY = spriteRenderer.flipY;
-        warningOutlineRenderer.color = new Color(0.012f, 0.018f, 0.024f, Mathf.Clamp01(spriteRenderer.color.a * 0.86f));
+        warningOutlineRenderer.color = DangerOutlineColor(spriteRenderer.color.a);
     }
+
+    private static Color DangerOutlineColor(float opacity) =>
+        new Color(0.012f, 0.018f, 0.024f, Mathf.Clamp01(opacity * 0.86f));
 
     internal static float DangerWarningAlpha(float progress) =>
         Mathf.Lerp(0.78f, 1f, Mathf.SmoothStep(0.08f, 0.72f, Mathf.Clamp01(progress)));
-
-    internal static Vector3 DangerWarningVisualScale(Vector3 baseScale, float expansionScale, bool highContrast, bool widenShape)
-    {
-        float widthScale = highContrast && widenShape ? 1.4f : 1f;
-        return new Vector3(baseScale.x * expansionScale, baseScale.y * expansionScale * widthScale,
-            baseScale.z * expansionScale);
-    }
 
     private void Update()
     {
@@ -137,12 +152,10 @@ public sealed class ScadrykTimedVisual : MonoBehaviour
             c.a *= 1f - Mathf.SmoothStep(0.45f, 1f, progress);
             spriteRenderer.color = c;
         }
-        if (expanding)
+        if (expanding && !dangerWarning)
         {
             float expansionScale = ScadrykEffects.FlashExpansionScale(progress, ScadrykSettings.ReduceFlash);
-            transform.localScale = dangerWarning
-                ? DangerWarningVisualScale(initialScale, expansionScale, ScadrykSettings.HighContrastWarnings, widenDangerWarning)
-                : initialScale * expansionScale;
+            transform.localScale = initialScale * expansionScale;
         }
         if (spinDegreesPerSecond != 0f) transform.Rotate(0f, 0f, spinDegreesPerSecond * Time.deltaTime);
         if (!keepUntilCleared && age >= lifetime) Destroy(gameObject);
