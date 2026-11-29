@@ -3068,11 +3068,12 @@ public sealed partial class ScadrykGameDirector
         player.ResetCombatCooldowns();
         player.ResetForRoom(dashOrigin);
         Physics2D.SyncTransforms();
+        player.ApplyImpactKnockback(dashOrigin + Vector2.right, 7f, 0.42f);
         startDash.Invoke(player, null);
         yield return new WaitForSeconds(0.3f);
         float dashDistance = dashBody.position.x - dashOrigin.x;
         if (dashDistance < 1.6f || dashDistance > 2.1f || dashBody.linearVelocity.sqrMagnitude > 0.001f)
-        { SmokeFail("A esquiva em espaço livre não encerrou o impulso dentro do alcance"); yield break; }
+        { SmokeFail("A esquiva em espaço livre não encerrou o impulso ou retomou o empurrão anterior"); yield break; }
         var dashBarrier = new GameObject("Smoke dash barrier");
         dashBarrier.transform.SetParent(levelRoot.transform);
         dashBarrier.transform.position = dashOrigin + Vector2.right * 1.1f;
@@ -3089,9 +3090,22 @@ public sealed partial class ScadrykGameDirector
         var probePower = typeof(ScadrykPlayerController).GetMethod("UseAbility",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
         player.UnlockAbility(0);
+        player.ResetCombatCooldowns();
         probePower?.Invoke(player, new object[] { 0 });
         if (player.CurrentOffensiveState != ScadrykPlayerController.OffensiveState.Windup)
-        { SmokeFail("O poder não iniciou a preparação para verificar o cancelamento"); yield break; }
+        { SmokeFail("O poder não iniciou a preparação para verificar a esquiva"); yield break; }
+        int powerUsesBeforeDash = roomPowerUses[0];
+        startDash.Invoke(player, null);
+        if (player.CurrentOffensiveState != ScadrykPlayerController.OffensiveState.Dodging)
+        { SmokeFail("A esquiva não assumiu a ação durante a preparação do poder"); yield break; }
+        yield return new WaitForSeconds(0.3f);
+        if (player.AbilityCooldownLeft(0) != 0f || roomPowerUses[0] != powerUsesBeforeDash ||
+            player.CurrentOffensiveState != ScadrykPlayerController.OffensiveState.Ready)
+        { SmokeFail("A esquiva gastou ou disparou um poder cuja preparação foi cancelada"); yield break; }
+
+        probePower?.Invoke(player, new object[] { 0 });
+        if (player.CurrentOffensiveState != ScadrykPlayerController.OffensiveState.Windup)
+        { SmokeFail("O poder não ficou disponível depois da esquiva"); yield break; }
         int powerUsesBeforeRoomChange = roomPowerUses[0];
         player.ResetForRoom(roomCenter + Vector2.left * 6.2f);
         yield return new WaitForSeconds(ScadrykPlayerController.AbilityWindupFor(0) + 0.1f);

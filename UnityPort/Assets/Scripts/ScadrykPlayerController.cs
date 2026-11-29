@@ -532,6 +532,9 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     private void Dash()
     {
         if (Time.time < nextDashAt) return;
+        CancelOffensiveWindup();
+        impactKnockbackUntil = 0f;
+        impactKnockbackVelocity = Vector2.zero;
         dashDirection = ResolveDashDirection(moveInput, facing);
         dashEndsAt = Time.time + dashDuration;
         nextDashAt = Time.time + dashCooldown;
@@ -540,6 +543,17 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         ScadrykAudio.Play(ScadrykCue.Dash);
         if (animator != null) animator.PlayDash(dashDirection);
         ScadrykEffects.Burst(transform.position, new Color(0.55f, 0.85f, 1f, 0.75f), 0.75f);
+    }
+
+    private void CancelOffensiveWindup()
+    {
+        if (offensiveWindup == null) return;
+        StopCoroutine(offensiveWindup);
+        offensiveWindup = null;
+        aimLockedUntil = 0f;
+        lastBasicAttackStep = -1;
+        basicAttackComboUntil = 0f;
+        if (animator != null) animator.CancelWindup();
     }
 
     private void TryStartBufferedShockwave()
@@ -738,6 +752,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         {
             health = 0f;
             isDying = true;
+            CancelOffensiveWindup();
             if (director != null) director.RecordPlayerDeath();
             BodyVelocity = Vector2.zero;
             if (animator != null) animator.PlayDeath();
@@ -806,8 +821,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
     {
         if (pendingRespawn != null) StopCoroutine(pendingRespawn);
         pendingRespawn = null;
-        if (offensiveWindup != null) StopCoroutine(offensiveWindup);
-        offensiveWindup = null;
+        CancelOffensiveWindup();
         offensiveRecoveryUntil = dashEndsAt = 0f;
         dashVelocityApplied = false;
         keyboardAttackArmed = gamepadAttackArmed = false;
