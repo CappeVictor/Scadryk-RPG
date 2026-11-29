@@ -54,6 +54,11 @@ public sealed partial class ScadrykGameDirector
             !PowerPracticeHit(0, 1, practiceTarget, practiceOrigin, Vector2.right) &&
             PowerPracticeHit(1, 1, practiceTarget, practiceOrigin, Vector2.up),
             "marcos opcionais demonstram a diferença entre arco frontal e explosão circular");
+        Require(NextFinalWitnessLine(CoastWitnessLines) == 0 &&
+            NextFinalWitnessLine(new[] { FinalWitnessLines[0] }) == 1 &&
+            NextFinalWitnessLine(FinalWitnessLines) == 0 &&
+            MemoryHasNimaPortrait(FinalWitnessLines[0]) && !MemoryHasNimaPortrait(FinalWitnessLines[1]),
+            "conversa final de Nima retoma a fala pendente e distingue as duas personagens");
         string[] args = System.Environment.GetCommandLineArgs();
         int mapCapture = System.Array.IndexOf(args, "-scadryk-map-captures");
         if (mapCapture >= 0)
@@ -97,11 +102,11 @@ public sealed partial class ScadrykGameDirector
                 director.DrawPhaseMap(geometry.transform);
                 camera.backgroundColor = PhaseColors[phase] * 0.72f;
                 WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, names[phase]), PhaseNames[phase]);
+                director.roomIndex = RoomsPerPhase - 1;
+                director.roomCenter = Vector2.right * (director.roomIndex * RoomSpacing);
+                director.levelRoot = geometry;
                 if (HasPowerPracticeMarker(phase, RoomsPerPhase - 1))
                 {
-                    director.roomIndex = RoomsPerPhase - 1;
-                    director.roomCenter = Vector2.right * (director.roomIndex * RoomSpacing);
-                    director.levelRoot = geometry;
                     director.BuildPowerPracticeMarker();
                     Vector3 marker = director.powerPracticeMarker.transform.position;
                     camera.transform.position = new Vector3(marker.x - 1.4f, marker.y, -10f);
@@ -110,6 +115,15 @@ public sealed partial class ScadrykGameDirector
                     WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, name), "marco de prática de " + PhaseNames[phase]);
                     camera.transform.position = new Vector3(RoomSpacing, 0f, -10f);
                     camera.orthographicSize = 15f;
+                }
+                else if (phase == PhaseNames.Length - 1)
+                {
+                    director.witnessSprite = LoadSingleSprite("DrownedMemory", 280f);
+                    director.BuildWitness(finalInterlude: true, restoreConversation: false);
+                    director.BuildHeraldBell();
+                    camera.transform.position = new Vector3(director.roomCenter.x - 1.4f, -2.1f, -10f);
+                    camera.orthographicSize = 3.6f;
+                    WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, "06-nima-e-o-sino.png"), "Nima e o sino na arena final");
                 }
                 DestroyImmediate(geometry);
             }
@@ -2374,6 +2388,15 @@ public sealed partial class ScadrykGameDirector
                 { SmokeFail("Voltar ao título cancelou o sino ou adiantou o despertar do Arauto"); yield break; }
                 showTitle = false;
                 ApplyPauseTimeScale();
+                if (witnessObject == null || !ActiveRoomHasWalkableRoute(player.transform.position, witnessObject.transform.position) ||
+                    Vector2.Distance(witnessObject.transform.position, bellPosition) < WitnessInteractionRange + HeraldBellInteractionRange)
+                { SmokeFail("Nima não ficou acessível fora do alcance do sino"); yield break; }
+                foreach (string line in FinalWitnessLines)
+                {
+                    TryInteract(witnessObject.transform.position);
+                    if (memoryText != line || heraldBell != preparedBell || finalBoss != null)
+                    { SmokeFail("A conversa final pulou uma fala ou disparou a luta do Arauto"); yield break; }
+                }
                 TryInteract(bellPosition + Vector2.left * 4f);
                 yield return new WaitForSeconds(12.1f);
                 if (finalBoss != null || heraldBell != preparedBell)
@@ -2391,7 +2414,7 @@ public sealed partial class ScadrykGameDirector
                 if (finalBoss != null || heraldBell == null)
                 { SmokeFail("O selo final disparou o combate ou removeu o sino"); yield break; }
                 TryInteract(heraldBell.transform.position);
-                if (finalBoss != null || heraldBell != null || heraldArrivalMark == null ||
+                if (finalBoss != null || heraldBell != null || heraldArrivalMark == null || witnessObject != null ||
                     !TryGetMiniMapTarget(out Vector2 arrivalPosition, out string arrivalLabel) || arrivalLabel != "CHEGADA DO ARAUTO")
                 { SmokeFail("Tocar o sino não marcou a chegada segura do Arauto"); yield break; }
                 Physics2D.SyncTransforms();

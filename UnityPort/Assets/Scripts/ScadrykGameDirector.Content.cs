@@ -56,6 +56,10 @@ public sealed partial class ScadrykGameDirector
         "Nara: Os guardiões aceitaram o silêncio por medo. Vou escutar cada um antes de decidir o que fazer com o Arauto.",
         "Nima: O Vigia do Coro ouviu o Arauto e nunca mais tocou. Faça o farol responder primeiro; o sino do recife vem depois."
     };
+    private static readonly string[] FinalWitnessLines = {
+        "Nima: Antes da onda, eu marcava a maré com o sino para quem voltava tarde. Quero ouvi-lo de novo e partir levando meu nome.",
+        "Nara: Eu chamo o Arauto. Quando a passagem abrir, você escolhe a hora de atravessar."
+    };
     private static readonly Dictionary<string, string> LegacyStoryJournalEntries = CreateLegacyStoryJournalEntries();
 
     internal static string VictoryEndingTextForSecrets(int revealedSecrets) => Mathf.Clamp(revealedSecrets, 0, 3) switch

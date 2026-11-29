@@ -428,6 +428,14 @@ public sealed partial class ScadrykGameDirector
         heraldIntroRoutine = null;
         if (player == null || victory || finalBoss != null) yield break;
 
+        BuildHeraldBell();
+        BuildWitness(finalInterlude: true);
+        ShowStatus(worldSecret != null ? FinalGuardianInterludeHint(InputBinding(5)) + " Nima espera ao sudoeste." :
+            "Nima espera ao sudoeste. Toque o sino no centro quando estiver pronto.", 8f);
+    }
+
+    private void BuildHeraldBell()
+    {
         Color accent = PhaseAccentColors[phaseIndex];
         heraldBell = MakeDecoration(levelRoot.transform, "Herald waking bell", roomCenter,
             Vector2.one * 1.25f, Color.white, true, 3);
@@ -436,8 +444,6 @@ public sealed partial class ScadrykGameDirector
             ? environmentSprites[15] : CircleSprite;
         MakeDecoration(heraldBell.transform, "Herald bell ground marker", roomCenter,
             Vector2.one * 1.7f, new Color(accent.r, accent.g, accent.b, 0.55f), true, 2);
-        ShowStatus(worldSecret != null ? FinalGuardianInterludeHint(InputBinding(5)) :
-            "O Arauto aguarda. Toque o sino no centro quando estiver pronto.", 8f);
     }
 
     private void QueueHeraldBellAfterMemory()

@@ -81,23 +81,23 @@ public sealed partial class ScadrykGameDirector
         };
     }
 
-    private void BuildWitness()
+    private void BuildWitness(bool finalInterlude = false, bool restoreConversation = true)
     {
         witnessObject = null;
         witnessRenderer = witnessReflectionRenderer = null;
         witnessVisualTransform = null;
-        witnessLine = smokeRun ? 0 : ReadWitnessProgress("Scadryk.", phaseIndex);
-        // Nima returns in the two quiet arrival rooms after the first and second guardians.
-        if (roomIndex != 0 || phaseIndex == 0) return;
+        witnessLine = smokeRun || !restoreConversation ? 0 : finalInterlude ? NextFinalWitnessLine(ReadStoryJournal("Scadryk.")) :
+            ReadWitnessProgress("Scadryk.", phaseIndex);
+        if (!finalInterlude && (roomIndex != 0 || phaseIndex == 0)) return;
 
-        Vector2 position = roomCenter + new Vector2(-5.4f, 1.1f);
+        Vector2 position = roomCenter + (finalInterlude ? new Vector2(-3.1f, -4.4f) : new Vector2(-5.4f, 1.1f));
         witnessObject = new GameObject("Nima — voz libertada das raízes");
         witnessObject.transform.SetParent(levelRoot.transform);
         witnessObject.transform.position = position;
 
         float presence = WitnessPresenceForConversation(phaseIndex, witnessLine);
         Color witnessTint = WitnessTintForConversation(phaseIndex, witnessLine);
-        GameObject reflection = MakeDecoration(levelRoot.transform, "Nima's reflected pool", position + Vector2.down * 0.52f,
+        GameObject reflection = MakeDecoration(witnessObject.transform, "Nima's reflected pool", position + Vector2.down * 0.52f,
             new Vector2(0.68f + presence * 0.22f, 0.2f + presence * 0.08f),
             new Color(witnessTint.r, witnessTint.g, witnessTint.b, 0.26f + presence * 0.2f), true, 2);
         witnessReflectionRenderer = reflection.GetComponent<SpriteRenderer>();
@@ -110,6 +110,13 @@ public sealed partial class ScadrykGameDirector
         witnessVisualTransform = visual.transform;
         witnessVisualTransform.localScale = Vector3.one * WitnessScaleForConversation(phaseIndex, witnessLine);
         witnessObject.AddComponent<ScadrykDepthSort>().SetBias(4);
+    }
+
+    internal static int NextFinalWitnessLine(string[] journal)
+    {
+        for (int i = 0; i < FinalWitnessLines.Length; i++)
+            if (System.Array.IndexOf(journal, FinalWitnessLines[i]) < 0) return i;
+        return 0;
     }
 
     internal static float WitnessPresenceForPhase(int phase) => phase switch
@@ -160,10 +167,11 @@ public sealed partial class ScadrykGameDirector
         if (IsPaused) return;
         if (witnessObject != null && Vector2.Distance(position, witnessObject.transform.position) <= WitnessInteractionRange)
         {
-            string[] lines = phaseIndex == 1 ? BasinWitnessLines : CoastWitnessLines;
+            bool finalConversation = phaseIndex == PhaseNames.Length - 1 && roomIndex == RoomsPerPhase - 1;
+            string[] lines = finalConversation ? FinalWitnessLines : phaseIndex == 1 ? BasinWitnessLines : CoastWitnessLines;
             ShowMemory(lines[witnessLine % lines.Length], 8f);
             witnessLine++;
-            if (!smokeRun) WriteWitnessProgress("Scadryk.", phaseIndex, witnessLine);
+            if (!smokeRun && !finalConversation) WriteWitnessProgress("Scadryk.", phaseIndex, witnessLine);
             ApplyWitnessConversationGrowth();
             return;
         }
@@ -190,6 +198,12 @@ public sealed partial class ScadrykGameDirector
             heraldBell.SetActive(false);
             Destroy(heraldBell);
             heraldBell = null;
+            if (witnessObject != null)
+            {
+                witnessObject.SetActive(false);
+                Destroy(witnessObject);
+                witnessObject = null;
+            }
             ScadrykAudio.Play(ScadrykCue.Portal);
             heraldIntroRoutine = StartCoroutine(AwakenHerald());
             return;
