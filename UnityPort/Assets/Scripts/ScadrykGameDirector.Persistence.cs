@@ -356,8 +356,9 @@ public sealed partial class ScadrykGameDirector
         ClearWorldSecretProgress(keyPrefix);
     }
 
-    internal static void ClearProgressAfterVictory(string keyPrefix)
+    internal static void SaveCampaignEnding(string keyPrefix, string endingText)
     {
+        RecordStoryJournalEntry(keyPrefix, RoomStoryJournalEntry("Epílogo", endingText), saveImmediately: false);
         ClearCheckpoint(keyPrefix);
         ClearCampaignProgress(keyPrefix);
         PlayerPrefs.Save();
@@ -393,14 +394,14 @@ public sealed partial class ScadrykGameDirector
         catch (System.Exception) { return new string[0]; }
     }
 
-    internal static bool RecordStoryJournalEntry(string keyPrefix, string entry)
+    internal static bool RecordStoryJournalEntry(string keyPrefix, string entry, bool saveImmediately = true)
     {
         if (string.IsNullOrWhiteSpace(entry)) return false;
         var entries = new List<string>(ReadStoryJournal(keyPrefix));
         if (entries.Contains(entry)) return false;
         entries.Add(entry);
         PlayerPrefs.SetString(StoryJournalProgressKey(keyPrefix), JsonUtility.ToJson(new StoryJournalData { entries = entries }));
-        PlayerPrefs.Save();
+        if (saveImmediately) PlayerPrefs.Save();
         return true;
     }
 

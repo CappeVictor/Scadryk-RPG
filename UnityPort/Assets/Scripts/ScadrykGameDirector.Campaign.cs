@@ -577,8 +577,8 @@ public sealed partial class ScadrykGameDirector
         victoryOptionalSealCount = revealedSecrets;
         overlaySelection = 0;
         ScadrykAudio.Play(ScadrykCue.Victory);
-        if (!smokeRun) ClearProgressAfterVictory("Scadryk.");
         statusMessage = VictoryEndingTextForSecrets(victoryOptionalSealCount);
+        if (!smokeRun) SaveCampaignEnding("Scadryk.", statusMessage);
     }
 
     internal static float NimaDepartureProgress(float elapsed) =>

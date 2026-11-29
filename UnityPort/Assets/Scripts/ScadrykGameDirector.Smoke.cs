@@ -360,12 +360,17 @@ public sealed partial class ScadrykGameDirector
             WriteFinalBossDefeatProgress(checkpointTestPrefix);
             WriteWitnessProgress(checkpointTestPrefix, 1, 2);
             MarkWorldSecretRevealed(checkpointTestPrefix, 2, 1);
-            ClearProgressAfterVictory(checkpointTestPrefix);
+            string completedEnding = VictoryEndingTextForSecrets(CountWorldSecretsRevealed(checkpointTestPrefix));
+            SaveCampaignEnding(checkpointTestPrefix, completedEnding);
+            SaveCampaignEnding(checkpointTestPrefix, completedEnding);
             campaignProgressCleanupRoundTrip = !HasGuardianDefeatProgress(checkpointTestPrefix, 0) &&
                 !HasFinalBossDefeatProgress(checkpointTestPrefix) && ReadWitnessProgress(checkpointTestPrefix, 1) == 0 &&
                 !IsWorldSecretRevealed(checkpointTestPrefix, 2, 1) && !HasCheckpoint(checkpointTestPrefix);
-            storyJournalSurvivesCampaignCleanup = System.Array.IndexOf(ReadStoryJournal(checkpointTestPrefix),
-                "Memórias permanecem no Caderno após a vitória.") >= 0;
+            string[] completedJournal = ReadStoryJournal(checkpointTestPrefix);
+            storyJournalSurvivesCampaignCleanup = completedJournal.Length == 2 &&
+                completedJournal[0] == "Memórias permanecem no Caderno após a vitória." &&
+                completedJournal[1] == "Epílogo\n" + VictoryEndingTextForSecrets(1) &&
+                completedJournal[1] != "Epílogo\n" + VictoryEndingText;
             ClearStoryJournal(checkpointTestPrefix);
             RecordStoryJournalEntry(checkpointTestPrefix, "Primeira lembrança.");
             RecordStoryJournalEntry(checkpointTestPrefix, "Primeira lembrança.");
