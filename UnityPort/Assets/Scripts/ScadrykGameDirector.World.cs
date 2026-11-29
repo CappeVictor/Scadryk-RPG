@@ -422,12 +422,10 @@ public sealed partial class ScadrykGameDirector
                 new Color(accent.r, accent.g, accent.b, 0.38f), phaseIndex == 1, -8,
                 phaseIndex == 0 ? -12f : phaseIndex == 2 ? 5f : 0f);
         }
-        MakeDecoration(parent, routeName + " entry glow", new Vector2(roomX + entry, side * (RoomHalfHeight + 0.45f)),
-            new Vector2(0.9f, 0.9f), new Color(PhaseAccentColors[phaseIndex].r, PhaseAccentColors[phaseIndex].g,
-                PhaseAccentColors[phaseIndex].b, 0.32f), true, -8);
-        MakeDecoration(parent, routeName + " exit glow", new Vector2(roomX + exit, side * (RoomHalfHeight + 0.45f)),
-            new Vector2(0.9f, 0.9f), new Color(PhaseAccentColors[phaseIndex].r, PhaseAccentColors[phaseIndex].g,
-                PhaseAccentColors[phaseIndex].b, 0.32f), true, -8);
+        Vector2 roomCenter = new Vector2(roomX, 0f);
+        Color trailColor = Color.Lerp(PhaseAccentColors[phaseIndex], new Color(1f, 0.96f, 0.84f), 0.7f);
+        DrawSideRouteMouth(parent, SideRouteMouth(roomCenter, side, entry), side, trailColor);
+        DrawSideRouteMouth(parent, SideRouteMouth(roomCenter, side, exit), side, trailColor);
 
         if (environmentSprites == null || environmentSprites.Length <= 14) return;
         int edgeProp = phaseIndex switch { 0 => 2, 1 => 8, _ => 14 };
@@ -437,6 +435,27 @@ public sealed partial class ScadrykGameDirector
             1.25f, false, Vector2.zero, Vector2.zero);
         PlaceProp(parent, edgeProp, landmark, outerEdge + Vector2.right * (width * 0.34f),
             1.1f, false, Vector2.zero, Vector2.zero);
+    }
+
+    private static Vector2 SideRouteMouth(Vector2 roomCenter, int side, float offset) =>
+        roomCenter + new Vector2(offset, side * (RoomHalfHeight + 0.1f));
+
+    private static void DrawSideRouteMouth(Transform parent, Vector2 mouth, int side, Color trailColor)
+    {
+        DrawChevron(mouth - Vector2.up * (side * 0.62f), side);
+        DrawChevron(mouth + Vector2.up * (side * 0.62f), -side);
+
+        void DrawChevron(Vector2 center, int direction)
+        {
+            Color outline = new Color(0.06f, 0.08f, 0.10f, 0.92f);
+            for (int arm = -1; arm <= 1; arm += 2)
+            {
+                Vector2 position = center + Vector2.right * (arm * 0.17f);
+                float angle = -arm * direction * 38f;
+                MakeDecoration(parent, "Route marker shadow", position, new Vector2(0.60f, 0.23f), outline, false, -6, angle);
+                MakeDecoration(parent, "Route marker inlay", position, new Vector2(0.49f, 0.105f), trailColor, false, -5, angle);
+            }
+        }
     }
 
     private void DrawSideRouteBoundary(Transform parent, string name, Vector2 center, Vector2 size, Color wall)
@@ -787,11 +806,14 @@ public sealed partial class ScadrykGameDirector
         ? "A passagem lateral segue ao norte; as marcas no chão mostram por onde sair e voltar."
         : "A passagem lateral segue ao sul; as marcas no chão mostram por onde sair e voltar.";
 
+    private static float NearestSideRouteMouthDistance(Vector2 position, Vector2 center, int side, float entry, float exit) =>
+        Mathf.Min(Vector2.Distance(position, SideRouteMouth(center, side, entry)),
+            Vector2.Distance(position, SideRouteMouth(center, side, exit)));
+
     private bool TryShowSideRouteHint()
     {
-        if (player == null || !TryGetSideRoute(phaseIndex, roomIndex, out int side, out float entry, out _)) return false;
-        Vector2 entrance = roomCenter + new Vector2(entry, side * (RoomHalfHeight + 0.45f));
-        float distance = Vector2.Distance(player.transform.position, entrance);
+        if (player == null || !TryGetSideRoute(phaseIndex, roomIndex, out int side, out float entry, out float exit)) return false;
+        float distance = NearestSideRouteMouthDistance(player.transform.position, roomCenter, side, entry, exit);
         if (!ShouldShowSideRouteHint(worldSideRouteHintShown, true, enemiesRemaining > 0,
                 Time.time < statusUntil, distance)) return false;
         ShowStatus(SideRouteHintText(side), 5f);

@@ -122,7 +122,19 @@ public sealed partial class ScadrykGameDirector
                             "selo opcional alcançável em " + label);
                     }
                     if (TryGetSideRoute(phase, room, out int side, out float entry, out float exit))
+                    {
                         Require(director.ActiveSideRouteIsConnected(side, entry, exit), "desvio conectado em " + label);
+                        Vector2 center = director.roomCenter;
+                        Vector2 entryInside = SideRouteMouth(center, side, entry) - Vector2.up * (side * 0.62f);
+                        Vector2 exitInside = SideRouteMouth(center, side, exit) - Vector2.up * (side * 0.62f);
+                        Require(ShouldShowSideRouteHint(false, true, false, false,
+                                NearestSideRouteMouthDistance(entryInside, center, side, entry, exit)) &&
+                            ShouldShowSideRouteHint(false, true, false, false,
+                                NearestSideRouteMouthDistance(exitInside, center, side, entry, exit)) &&
+                            !ShouldShowSideRouteHint(false, true, false, false,
+                                NearestSideRouteMouthDistance(center, center, side, entry, exit)),
+                            "dica do desvio alcança as duas aberturas em " + label);
+                    }
                 }
                 DestroyImmediate(geometry);
             }
