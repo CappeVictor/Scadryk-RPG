@@ -82,6 +82,9 @@ public sealed partial class ScadrykGameDirector
             ScadrykAudio.FindWarningVoice(activeWarningVoices, 0) == -1 &&
             ScadrykAudio.FindWarningVoice(activeWarningVoices, 11) == -1,
             "cancelamento sonoro endereça somente o aviso do ataque interrompido");
+        Require(FormatAttackClarityEventCsvRow("session", "utc", 3, 2, "sino, retorno", "active", 2.25f) ==
+            "session,utc,3,2,\"sino, retorno\",active,2.25\n",
+            "registro de clareza preserva origem, segundo da sala e escape CSV");
         Require(!ScadrykPlayerController.ResolveGamepadAimDevice(true, true, false, false, true, false, true, false) &&
             ScadrykPlayerController.ResolveGamepadAimDevice(false, false, true, true, false, true, false, false) &&
             !ScadrykPlayerController.ResolveGamepadAimDevice(false, false, false, false, true, false, true, true) &&
@@ -1239,8 +1242,8 @@ public sealed partial class ScadrykGameDirector
         string finalVolleyPattern = ScadrykEnemyHealth.AttackReadabilityLabel(2, true, true, 0, 0, 1);
         string finalStarfallPattern = ScadrykEnemyHealth.AttackReadabilityLabel(2, true, true, 0, 1, 2);
         string finalPattern = ScadrykEnemyHealth.AttackReadabilityLabel(2, true, true, 0, 2, 3);
-        string clarityRow = FormatAttackClarityEventCsvRow("session", "2026-11-22T00:00:00Z", 3, 2, finalPattern).TrimEnd('\n');
-        string escapedClarityRow = FormatAttackClarityEventCsvRow("session", "2026-11-22T00:00:00Z", 3, 2, "Eco, \"salva\"").TrimEnd('\n');
+        string clarityRow = FormatAttackClarityEventCsvRow("session", "2026-11-22T00:00:00Z", 3, 2, finalPattern, "active", 3.5f).TrimEnd('\n');
+        string escapedClarityRow = FormatAttackClarityEventCsvRow("session", "2026-11-22T00:00:00Z", 3, 2, "Eco, \"salva\"", "hit", 4f).TrimEnd('\n');
         if (!commonPattern.Contains("Ressonador — pulso de sal") ||
             ScadrykEnemyHealth.AreaPulseLabelForBiome(0) == ScadrykEnemyHealth.AreaPulseLabelForBiome(1) ||
             ScadrykEnemyHealth.AreaPulseLabelForBiome(1) == ScadrykEnemyHealth.AreaPulseLabelForBiome(2) ||
@@ -1259,9 +1262,9 @@ public sealed partial class ScadrykGameDirector
             !saltGuardianPattern.Contains("Vigia do Sal") ||
             !saltGuardianPattern.Contains("salva de estilhaços") || !finalVolleyPattern.Contains("entre as linhas") ||
             !finalStarfallPattern.Contains("saia da marca") || !finalPattern.Contains("Arauto fase 3") ||
-            !finalPattern.Contains("onda de vazio") || clarityRow.Split(',').Length != 5 ||
-            !clarityRow.EndsWith(finalPattern) ||
-            escapedClarityRow != "session,2026-11-22T00:00:00Z,3,2,\"Eco, \"\"salva\"\"\"")
+            !finalPattern.Contains("onda de vazio") || clarityRow.Split(',').Length != 7 ||
+            !clarityRow.EndsWith(finalPattern + ",active,3.50") ||
+            escapedClarityRow != "session,2026-11-22T00:00:00Z,3,2,\"Eco, \"\"salva\"\"\",hit,4.00")
         { SmokeFail("O registro de legibilidade não identifica papéis, guardiões, fases do Arauto ou campos do CSV"); yield break; }
         Debug.Log("SCADRYK_SMOKE: registros de ataque pouco claro identificam padrões recentes e serializam fase/sala/ataque");
         ScadrykCue laneCue = ScadrykEnemyHealth.WarningCueFor(0, false, false, 0);

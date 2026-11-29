@@ -123,33 +123,60 @@ public sealed partial class ScadrykGameDirector
         catch (System.Exception exception) { Debug.LogWarning("Scadryk: não foi possível registrar a sessão: " + exception.Message); }
     }
 
-    private string RecentAttackReadabilityLabels()
+    private string RecentAttackReadabilityLabels() => RecentAttackReadabilityLabels(out _);
+
+    private string RecentAttackReadabilityLabels(out string evidence)
     {
         float now = Time.time;
         string confirmedSource = player != null ? player.RecentDamageSource(now, 1.15f) : null;
-        if (!string.IsNullOrEmpty(confirmedSource)) return confirmedSource;
-        if (now < deathRecapUntil && !string.IsNullOrEmpty(deathRecapSource)) return deathRecapSource;
+        if (!string.IsNullOrEmpty(confirmedSource))
+        {
+            evidence = "hit";
+            return confirmedSource;
+        }
+        if (now < deathRecapUntil && !string.IsNullOrEmpty(deathRecapSource))
+        {
+            evidence = "defeat";
+            return deathRecapSource;
+        }
 
-        var labels = new List<string>();
+        var activeLabels = new SortedSet<string>(System.StringComparer.Ordinal);
+        var recentLabels = new SortedSet<string>(System.StringComparer.Ordinal);
         foreach (ScadrykEnemyHealth enemy in activeEnemies)
         {
-            if (enemy == null || !enemy.TryGetRecentAttackLabel(now, out string label) || labels.Contains(label)) continue;
-            labels.Add(label);
+            if (enemy == null || !enemy.TryGetRecentAttackLabel(now, out string label)) continue;
+            if (enemy.HasActiveAttackWarning) activeLabels.Add(label);
+            else recentLabels.Add(label);
         }
-        if (labels.Count == 0) return "não identificado";
-        labels.Sort(System.StringComparer.Ordinal);
-        return string.Join(" | ", labels.ToArray());
+        if (levelRoot != null)
+        {
+            foreach (ScadrykEnemyProjectile projectile in levelRoot.GetComponentsInChildren<ScadrykEnemyProjectile>())
+                if (projectile.isActiveAndEnabled && !string.IsNullOrEmpty(projectile.SourceAttackLabel))
+                    activeLabels.Add(projectile.SourceAttackLabel);
+        }
+        if (activeLabels.Count > 0)
+        {
+            evidence = "active";
+            return string.Join(" | ", activeLabels);
+        }
+        if (recentLabels.Count > 0)
+        {
+            evidence = "recent";
+            return string.Join(" | ", recentLabels);
+        }
+        evidence = "unknown";
+        return "não identificado";
     }
 
-    private void RecordAttackClarityEvent(string patterns)
+    private void RecordAttackClarityEvent(string patterns, string evidence)
     {
         if (smokeRun) return;
         try
         {
-            string path = Path.Combine(Application.persistentDataPath, "scadryk-attack-clarity-v1.csv");
+            string path = Path.Combine(Application.persistentDataPath, "scadryk-attack-clarity-v2.csv");
             if (!File.Exists(path)) File.WriteAllText(path, AttackClarityCsvHeader);
             File.AppendAllText(path, FormatAttackClarityEventCsvRow(sessionId, System.DateTime.UtcNow.ToString("o"),
-                phaseIndex + 1, roomIndex + 1, patterns));
+                phaseIndex + 1, roomIndex + 1, patterns, evidence, roomActiveSeconds));
         }
         catch (System.Exception exception) { Debug.LogWarning("Scadryk: não foi possível registrar o padrão do ataque: " + exception.Message); }
     }
@@ -161,9 +188,11 @@ public sealed partial class ScadrykGameDirector
         return "\"" + value.Replace("\"", "\"\"") + "\"";
     }
 
-    internal static string FormatAttackClarityEventCsvRow(string id, string utc, int phase, int room, string patterns) =>
+    internal static string FormatAttackClarityEventCsvRow(string id, string utc, int phase, int room, string patterns,
+        string evidence, float roomSeconds) =>
         EscapeCsvField(id) + "," + EscapeCsvField(utc) + "," + phase + "," + room + "," +
-        EscapeCsvField(string.IsNullOrWhiteSpace(patterns) ? "não identificado" : patterns) + "\n";
+        EscapeCsvField(string.IsNullOrWhiteSpace(patterns) ? "não identificado" : patterns) + "," +
+        EscapeCsvField(evidence) + "," + Mathf.Max(0f, roomSeconds).ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + "\n";
 
     private void OnApplicationQuit()
     {

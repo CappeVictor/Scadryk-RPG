@@ -22,6 +22,7 @@ public sealed class ScadrykEnemyProjectile : MonoBehaviour
     private float travelSpeed;
     private int hitEffectBiome = -1;
     private string sourceLabel;
+    internal string SourceAttackLabel => sourceLabel;
     internal float TravelDistanceLimit => travelDistanceLimit;
 
     internal static float HitboxDiameter(float spriteScale) => ColliderRadius * 2f * spriteScale;

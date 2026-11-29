@@ -16,11 +16,13 @@ $outputFile = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromP
 if (Test-Path -LiteralPath $outputFile) { throw "Escolha um caminho novo para o relatório: $outputFile" }
 
 $sessionsName = 'scadryk-sessions-v11.csv'
-$attacksName = 'scadryk-attack-clarity-v1.csv'
+$attacksName = 'scadryk-attack-clarity-v2.csv'
+$legacyAttacksName = 'scadryk-attack-clarity-v1.csv'
+$legacyAttacksHeader = 'session_id,utc,phase,room,attack_patterns'
 $ratingsName = 'PLAYTEST-RATINGS.csv'
 $headers = @{
     $sessionsName = 'session_id,utc,phase,room,seconds,deaths,unclear_attacks,crescent,salt,tide,enemies_left,completed,current_entries,current_seconds,input_mode,seals_revealed,shallow_water_seconds,resonance_activations,salt_crosswind_seconds,crescent_available_seconds,salt_available_seconds,tide_available_seconds,hits_taken'
-    $attacksName = 'session_id,utc,phase,room,attack_patterns'
+    $attacksName = "$legacyAttacksHeader,evidence,room_seconds"
     $ratingsName = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../PLAYTEST-RATINGS.csv') -TotalCount 1
 }
 $combined = @{}
@@ -38,11 +40,18 @@ foreach ($folder in $folders) {
     }
     foreach ($file in @($sessionsName, $attacksName, $ratingsName)) {
         $path = Join-Path $folder.FullName $file
+        $legacyAttacks = $file -eq $attacksName -and -not (Test-Path -LiteralPath $path -PathType Leaf)
+        if ($legacyAttacks) { $path = Join-Path $folder.FullName $legacyAttacksName }
         if ($file -ne $sessionsName -and -not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
-        if ((Get-Content -LiteralPath $path -TotalCount 1) -cne $headers[$file]) {
-            throw "Cabeçalho incompatível em $file na sessão $sessionId."
+        $expectedHeader = if ($legacyAttacks) { $legacyAttacksHeader } else { $headers[$file] }
+        if ((Get-Content -LiteralPath $path -TotalCount 1) -cne $expectedHeader) {
+            throw "Cabeçalho incompatível em $(Split-Path -Leaf $path) na sessão $sessionId."
         }
         $rows = @(Import-Csv -LiteralPath $path | Where-Object { $_.session_id -ceq $sessionId })
+        if ($legacyAttacks) {
+            $rows = @($rows | Select-Object session_id, utc, phase, room, attack_patterns,
+                @{ Name = 'evidence'; Expression = { 'legacy' } }, room_seconds)
+        }
         if ($file -eq $sessionsName -and $rows.Count -eq 0) { throw "Nenhuma linha de jogo para a sessão $sessionId." }
         if ($file -eq $sessionsName -and @($rows | Group-Object -Property phase, room | Where-Object { $_.Count -gt 1 }).Count -gt 0) {
             throw "Sala duplicada na sessão $sessionId."

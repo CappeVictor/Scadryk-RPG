@@ -17,7 +17,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
     private static readonly GUIContent OpeningMemoryContent = new GUIContent(OpeningMemory);
     private static readonly GUIContent WorldMapTitleContent = new GUIContent("MAPA DA JORNADA");
     private const string SessionCsvHeader = "session_id,utc,phase,room,seconds,deaths,unclear_attacks,crescent,salt,tide,enemies_left,completed,current_entries,current_seconds,input_mode,seals_revealed,shallow_water_seconds,resonance_activations,salt_crosswind_seconds,crescent_available_seconds,salt_available_seconds,tide_available_seconds,hits_taken\n";
-    private const string AttackClarityCsvHeader = "session_id,utc,phase,room,attack_patterns\n";
+    private const string AttackClarityCsvHeader = "session_id,utc,phase,room,attack_patterns,evidence,room_seconds\n";
     private static readonly char[] CsvSpecialCharacters = { ',', '"', '\r', '\n' };
     private const string StoryJournalKeySuffix = "StoryJournal.v1";
     [System.Serializable]
@@ -316,8 +316,8 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
             ScadrykSettings.PadDown(ScadrykSettings.UnclearAttackAction)))
         {
             RecordUnclearAttackMark();
-            string attackPatterns = RecentAttackReadabilityLabels();
-            RecordAttackClarityEvent(attackPatterns);
+            string attackPatterns = RecentAttackReadabilityLabels(out string evidence);
+            RecordAttackClarityEvent(attackPatterns, evidence);
             ShowStatus(attackPatterns == "não identificado"
                 ? "Ataque difícil registrado; nenhum padrão recente pôde ser identificado."
                 : "Ataque difícil registrado: " + attackPatterns, 4f);

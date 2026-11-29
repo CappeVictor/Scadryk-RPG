@@ -266,18 +266,25 @@ $roomSummary | Sort-Object fase, sala |
 
 $recordedRoomKeys = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach ($detail in $details) { [void]$recordedRoomKeys.Add("$($detail.session_id)/$($detail.phase)/$($detail.room)") }
+$attackEvidenceNames = @{
+    hit = 'golpe recebido'; defeat = 'derrota'; active = 'aviso ou projétil ativo'
+    recent = 'padrão recente'; unknown = 'indeterminado'; legacy = 'registro anterior'
+}
 $patternMarks = foreach ($event in $attackEvents) {
     if (-not $recordedRoomKeys.Contains("$($event.session_id)/$($event.phase)/$($event.room)")) { continue }
+    $evidence = $attackEvidenceNames[[string]$event.evidence]
+    if (!$evidence) { $evidence = 'registro anterior' }
     foreach ($pattern in ($event.attack_patterns -split '\s*\|\s*' | Where-Object { $_ } | Select-Object -Unique)) {
-        [pscustomobject]@{ fase = [int]$event.phase; sala = [int]$event.room; padrao = $pattern; session_id = $event.session_id }
+        [pscustomobject]@{ fase = [int]$event.phase; sala = [int]$event.room; padrao = $pattern; origem = $evidence; session_id = $event.session_id }
     }
 }
 if ($patternMarks) {
-    $patternSummary = foreach ($group in ($patternMarks | Group-Object fase, sala, padrao)) {
+    $patternSummary = foreach ($group in ($patternMarks | Group-Object fase, sala, padrao, origem)) {
         [pscustomobject]@{
             fase = $group.Group[0].fase
             sala = $group.Group[0].sala
             padrao = $group.Group[0].padrao
+            origem = $group.Group[0].origem
             marcacoes = $group.Count
             sessoes = @($group.Group.session_id | Sort-Object -Unique).Count
         }

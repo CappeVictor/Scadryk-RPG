@@ -109,8 +109,8 @@ try {
     $firstBalanceRow = Import-Csv -LiteralPath $balanceDetails | Where-Object session_id -eq 'first'
     Assert-Condition ($firstBalanceRow.crescent_uses_per_active_minute -eq '6') 'O primeiro guardião omitiu o poder usado após o desbloqueio.'
     Assert-Condition ($balance -match '(?m)^Bosque alagado 3\s+3\s+2\s+60(?:[,.]00)?\s+3(?:[,.]00)?\s+7(?:[,.]00)?\s+3(?:[,.]00)?\s+6(?:[,.]00)?\s*$') 'A mediana incluiu uma tentativa incompleta ou o resumo da sala perdeu contagens e frequência.'
-    Assert-Condition ($balance -match '(?m)^\s*1\s+3\s+Raízes\s+3\s+2\s*$' -and
-        $balance -match '(?m)^\s*1\s+3\s+Pulso\s+1\s+1\s*$' -and -not $balance.Contains('Evento órfão')) 'As marcações simultâneas, sessões distintas ou eventos órfãos foram contabilizados incorretamente.'
+    Assert-Condition ($balance -match '(?m)^\s*1\s+3\s+Raízes\s+registro anterior\s+3\s+2\s*$' -and
+        $balance -match '(?m)^\s*1\s+3\s+Pulso\s+registro anterior\s+1\s+1\s*$' -and -not $balance.Contains('Evento órfão')) 'As marcações simultâneas, sessões distintas ou eventos órfãos foram contabilizados incorretamente.'
 
     $v10Header = ($sessionHeader -split ',') | Where-Object { $_ -ne 'hits_taken' }
     $v10Rows = @($sessionRows | ForEach-Object { (($_ -split ',') | Select-Object -First 21) -join ',' })
@@ -173,13 +173,18 @@ try {
     Set-Content -LiteralPath (Join-Path $firstReturn 'scadryk-attack-clarity-v1.csv') -Value @(
         'session_id,utc,phase,room,attack_patterns',
         "$firstId,2026-11-28T13:00:00Z,1,1,`"raízes, perto da margem`"")
+    Set-Content -LiteralPath (Join-Path $secondReturn 'scadryk-attack-clarity-v2.csv') -Value @(
+        'session_id,utc,phase,room,attack_patterns,evidence,room_seconds',
+        "$secondId,2026-11-28T13:00:00Z,1,1,Raízes,hit,8.40",
+        "$secondId,2026-11-28T13:00:02Z,1,1,Raízes,active,10.40")
     Set-Content -LiteralPath (Join-Path $firstReturn 'PLAYTEST-RATINGS.csv') -Value @(
         $ratingHeader, $ratingRows[0].Replace('beginner,', "$firstId,"))
     $mergedPath = Join-Path $fixtureRoot 'merged.csv'
     $mergeText = & $mergeScript -InputDirectory $returnRoot -ExpectedCommit $commit -OutputPath $mergedPath | Out-String
     $mergedRows = @(Import-Csv -LiteralPath $mergedPath)
     Assert-Condition ($mergedRows.Count -eq 2 -and $firstId -in $mergedRows.session_id -and $secondId -in $mergedRows.session_id -and
-        'raízes, perto da margem' -in $mergedRows.attack_patterns -and $mergeText.Contains('Cobertura das avaliações')) 'A coleta perdeu a origem ou duplicou registros de participantes.'
+        'raízes, perto da margem' -in $mergedRows.attack_patterns -and $mergeText.Contains('Cobertura das avaliações') -and
+        $mergeText.Contains('registro anterior') -and $mergeText.Contains('golpe recebido') -and $mergeText.Contains('aviso ou projétil ativo')) 'A coleta perdeu a origem ou duplicou registros de participantes.'
 
     $wrongBuildPath = Join-Path $fixtureRoot 'wrong-build.csv'
     Set-Content -LiteralPath (Join-Path $secondReturn 'SCADRYK_BUILD_INFO.txt') -Value @('Commit: 999999999999', 'Source tree: clean', 'Changed paths before build: 0')
@@ -204,7 +209,7 @@ finally {
     }
     foreach ($folder in @($firstReturn, $secondReturn)) {
         if (-not $folder) { continue }
-        foreach ($name in @('SCADRYK_BUILD_INFO.txt', 'scadryk-sessions-v11.csv', 'scadryk-attack-clarity-v1.csv', 'PLAYTEST-RATINGS.csv')) {
+        foreach ($name in @('SCADRYK_BUILD_INFO.txt', 'scadryk-sessions-v11.csv', 'scadryk-attack-clarity-v1.csv', 'scadryk-attack-clarity-v2.csv', 'PLAYTEST-RATINGS.csv')) {
             $path = Join-Path $folder $name
             if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path }
         }
