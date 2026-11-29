@@ -165,19 +165,22 @@ public sealed partial class ScadrykGameDirector
                 director.DrawPhaseMap(geometry.transform);
                 camera.backgroundColor = PhaseColors[phase] * 0.72f;
                 WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, names[phase]), PhaseNames[phase]);
-                int sidePower = PowerGrantedBySecretAt(phase, 1);
-                if (sidePower >= 0)
+                if (TryGetSideRoute(phase, 1, out int routeSide, out _, out _))
                 {
                     director.roomIndex = 1;
                     director.roomCenter = Vector2.right * RoomSpacing;
                     director.levelRoot = geometry;
-                    director.PlaceWorldSecret(sidePower);
-                    Vector2 seal = director.worldSecret.transform.position;
-                    float side = Mathf.Sign(seal.y);
-                    camera.transform.position = new Vector3(seal.x, side * (RoomHalfHeight + 1.9f), -10f);
+                    int sidePower = PowerGrantedBySecretAt(phase, 1);
+                    if (sidePower >= 0) director.PlaceWorldSecret(sidePower);
+                    camera.transform.position = new Vector3(RoomSpacing, routeSide * (RoomHalfHeight + 1.9f), -10f);
                     camera.orthographicSize = 4.1f;
-                    string sealFile = sidePower == 0 ? "08-selo-na-bacia.png" : "09-selo-na-costa.png";
-                    WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, sealFile), "desvio e selo de " + PhaseNames[phase]);
+                    string routeFile = phase switch
+                    {
+                        0 => "10-desvio-no-bosque.png",
+                        1 => "08-selo-na-bacia.png",
+                        _ => "09-selo-na-costa.png"
+                    };
+                    WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, routeFile), "desvio de " + PhaseNames[phase]);
                     camera.transform.position = new Vector3(RoomSpacing, 0f, -10f);
                     camera.orthographicSize = 15f;
                 }

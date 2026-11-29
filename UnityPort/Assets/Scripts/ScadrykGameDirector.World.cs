@@ -368,7 +368,7 @@ public sealed partial class ScadrykGameDirector
         }
     }
 
-    private static void DrawSideRouteWall(Transform parent, float roomX, float y, Color wall, float firstOpening, float secondOpening)
+    private void DrawSideRouteWall(Transform parent, float roomX, float y, Color wall, float firstOpening, float secondOpening)
     {
         const float halfWallWidth = 9.75f;
         const float openingHalfWidth = 1.8f;
@@ -382,8 +382,8 @@ public sealed partial class ScadrykGameDirector
         {
             float width = maximum - minimum;
             if (width < 0.2f) return;
-            MakeBox(parent, "Side route threshold", new Vector2(origin + (minimum + maximum) * 0.5f, y),
-                new Vector2(width, 0.5f), wall, true, 0);
+            DrawSideRouteBoundary(parent, "Side route threshold", new Vector2(origin + (minimum + maximum) * 0.5f, y),
+                new Vector2(width, 0.5f), wall);
         }
     }
 
@@ -405,12 +405,12 @@ public sealed partial class ScadrykGameDirector
 
         MakeBox(parent, routeName + " floor", center, new Vector2(width, routeDepth), floor * 0.98f, false, -10);
         DrawSideRouteGround(parent, routeName, center, new Vector2(width, routeDepth), side, wall);
-        MakeBox(parent, routeName + " outer rail", center + Vector2.up * (side * routeDepth * 0.5f),
-            new Vector2(width, 0.36f), wall, true, 0);
-        MakeBox(parent, routeName + " west end", new Vector2(roomX + minimumX, centerY),
-            new Vector2(0.36f, routeDepth), wall, true, 0);
-        MakeBox(parent, routeName + " east end", new Vector2(roomX + maximumX, centerY),
-            new Vector2(0.36f, routeDepth), wall, true, 0);
+        DrawSideRouteBoundary(parent, routeName + " outer rail", center + Vector2.up * (side * routeDepth * 0.5f),
+            new Vector2(width, 0.36f), wall);
+        DrawSideRouteBoundary(parent, routeName + " west end", new Vector2(roomX + minimumX, centerY),
+            new Vector2(0.36f, routeDepth), wall);
+        DrawSideRouteBoundary(parent, routeName + " east end", new Vector2(roomX + maximumX, centerY),
+            new Vector2(0.36f, routeDepth), wall);
 
         for (int plank = 0; plank < 6; plank++)
         {
@@ -437,6 +437,38 @@ public sealed partial class ScadrykGameDirector
             1.25f, false, Vector2.zero, Vector2.zero);
         PlaceProp(parent, edgeProp, landmark, outerEdge + Vector2.right * (width * 0.34f),
             1.1f, false, Vector2.zero, Vector2.zero);
+    }
+
+    private void DrawSideRouteBoundary(Transform parent, string name, Vector2 center, Vector2 size, Color wall)
+    {
+        int rockIndex = phaseIndex switch { 0 => 4, 1 => 10, _ => 13 };
+        Sprite rock = environmentSprites != null && environmentSprites.Length > rockIndex ? environmentSprites[rockIndex] : null;
+        Color seam = Color.Lerp(wall, Color.black, 0.30f);
+        seam.a = 0.68f;
+        MakeBox(parent, name, center, size, rock == null ? wall : seam, true, -1);
+        if (rock == null) return;
+
+        bool horizontal = size.x > size.y;
+        float length = horizontal ? size.x : size.y;
+        int count = Mathf.Max(1, Mathf.RoundToInt(length / (horizontal ? 0.93f : 0.71f)));
+        float spacing = length / count;
+        Vector2 direction = horizontal ? Vector2.right : Vector2.up;
+        Vector2 rockSize = rock.bounds.size;
+        for (int i = 0; i < count; i++)
+        {
+            float variation = ((i * 7 + Mathf.RoundToInt(length * 4f)) % 11) / 10f;
+            float height = Mathf.Lerp(0.68f, 0.94f, variation);
+            float width = horizontal ? spacing * Mathf.Lerp(1.12f, 1.27f, variation) : Mathf.Lerp(0.62f, 0.86f, variation);
+            float alongBoundary = (i + 0.5f) * spacing - length * 0.5f;
+            var piece = new GameObject("Boundary stone");
+            piece.transform.SetParent(parent, false);
+            piece.transform.position = center + direction * alongBoundary - Vector2.up * (height * 0.38f);
+            piece.transform.localScale = new Vector3(width / rockSize.x, height / rockSize.y, 1f);
+            var renderer = piece.AddComponent<SpriteRenderer>();
+            renderer.sprite = rock;
+            renderer.flipX = (i & 1) != 0;
+            renderer.color = Color.Lerp(new Color(0.76f, 0.78f, 0.79f), Color.white, variation);
+        }
     }
 
     private void DrawSideRouteGround(Transform parent, string routeName, Vector2 center, Vector2 size, int side, Color tint)
