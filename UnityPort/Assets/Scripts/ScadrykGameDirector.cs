@@ -324,6 +324,7 @@ public sealed partial class ScadrykGameDirector : MonoBehaviour
     {
         Time.timeScale = showTitle || isPaused || showOptions || victory || showOpeningStory || showWorldMap || showMemoryJournal || memoryModal ||
             MemoryDismissedThisFrame(memoryDismissedFrame, Time.frameCount) ? 0f : 1f;
+        if (audio != null) audio.SetWarningsPaused(Time.timeScale == 0f);
     }
 
     private void OnApplicationFocus(bool hasFocus)

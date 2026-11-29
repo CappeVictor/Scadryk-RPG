@@ -824,6 +824,27 @@ public sealed partial class ScadrykGameDirector
         { SmokeFail("Cues de perigo, música de combate ou sinais de impacto não distinguem os estados previstos"); yield break; }
         Debug.Log("SCADRYK_SMOKE: música escala em combate, recua em pausa e abre espaço para avisos de perigo");
         Debug.Log("SCADRYK_SMOKE: cada padrão do Arauto tem cue próprio; avisos sobrepostos perdem volume e têm teto de quatro vozes");
+        var warningDeadlineField = typeof(ScadrykAudio).GetField("warningVoiceEndsAt",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        if (!(warningDeadlineField?.GetValue(audio) is float[] warningDeadlines))
+        { SmokeFail("Não foi possível preparar o teste de pausa dos avisos sonoros"); yield break; }
+        float previousWarningVolume = ScadrykSettings.WarningVolume;
+        ScadrykSettings.WarningVolume = 0.8f;
+        audio.ClearWarningCues();
+        ScadrykAudio.Play(ScadrykCue.FinalWaveWarning);
+        float soundRemaining = warningDeadlines[0] - Time.time;
+        isPaused = true;
+        ApplyPauseTimeScale();
+        yield return new WaitForSecondsRealtime(0.22f);
+        bool pausedSoundPreserved = audio.WarningsPaused && soundRemaining > 0f &&
+            Mathf.Abs(warningDeadlines[0] - Time.time - soundRemaining) < 0.005f;
+        isPaused = false;
+        ApplyPauseTimeScale();
+        bool resumedSound = !audio.WarningsPaused;
+        audio.ClearWarningCues();
+        ScadrykSettings.WarningVolume = previousWarningVolume;
+        if (!pausedSoundPreserved || !resumedSound || System.Array.Exists(warningDeadlines, end => end != 0f))
+        { SmokeFail("Pausar perdeu o aviso sonoro ou limpar a sala deixou um aviso ativo"); yield break; }
         Debug.Log("SCADRYK_SMOKE: impactos do Crescente, Estouro e Rompante usam assinaturas sonoras distintas");
         if (Vector2.Distance(ScadrykPlayerController.NormalizeGamepadAimStick(new Vector2(0.4f, 0.3f)), new Vector2(0.4f, -0.3f)) > 0.001f ||
             Vector2.Distance(ScadrykPlayerController.NormalizeGamepadAimStick(Vector2.up), Vector2.down) > 0.001f)

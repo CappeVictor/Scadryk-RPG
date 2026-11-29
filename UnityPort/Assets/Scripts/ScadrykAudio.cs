@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public enum ScadrykCue { Sword, Dash, Pulse, Power, Warning, Impact, Hurt, Portal, Victory, Memory, LaneWarning, VolleyWarning, AreaWarning, SupportWarning, FinalBossWarning, PlayerStrike, PlayerFinisher, PlayerPowerImpact, CoastalCurrent, EchoReleased, FinalVolleyWarning, FinalStarfallWarning, FinalWaveWarning, SaltCrosswind, NimaFarewell, VerdantCrescentImpact, SaltburstImpact, TidebreakerImpact }
@@ -10,7 +9,10 @@ public sealed class ScadrykAudio : MonoBehaviour
     private const int SampleRate = 22050;
     private static ScadrykAudio instance;
     private AudioSource music, transitionMusic, combatMusic, effects;
-    private AudioSource warningLeft, warningCenter, warningRight;
+    private readonly AudioSource[] warningVoices = new AudioSource[MaxConcurrentWarningCues];
+    private readonly float[] warningVoiceEndsAt = new float[MaxConcurrentWarningCues];
+    private readonly float[] warningVoiceGains = new float[MaxConcurrentWarningCues];
+    internal bool WarningsPaused { get; private set; }
     private Coroutine musicTransition;
     private float musicEnvelope = 1f, transitionEnvelope, combatEnvelope, combatTarget;
     private float warningMusicEnvelope = 1f, warningMusicDuckUntil;
@@ -20,7 +22,6 @@ public sealed class ScadrykAudio : MonoBehaviour
     internal const int MaxConcurrentWarningCues = 4;
     private const float WarningPan = 0.45f;
     private const float WarningCenterWidth = 1.25f;
-    private readonly List<float> activeWarningCueEndsAt = new List<float>(5);
     private AudioClip[] biomeLoops;
     private AudioClip combatLoop;
     private AudioClip[] cueClips;
@@ -48,9 +49,13 @@ public sealed class ScadrykAudio : MonoBehaviour
         combatMusic.clip = combatLoop;
         effects = gameObject.AddComponent<AudioSource>();
         effects.playOnAwake = false;
-        warningLeft = CreateWarningSource(-WarningPan);
-        warningCenter = CreateWarningSource(0f);
-        warningRight = CreateWarningSource(WarningPan);
+        for (int voice = 0; voice < warningVoices.Length; voice++)
+        {
+            AudioSource source = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 0f;
+            warningVoices[voice] = source;
+        }
         biomeLoops = new[] {
             MakeLoop("Roots remember", 110f, new[] { 0, 3, 5, 7 }),
             MakeLoop("Salt remembers", 146.83f, new[] { 0, 2, 7, 5 }),
@@ -83,7 +88,7 @@ public sealed class ScadrykAudio : MonoBehaviour
     {
         combatEnvelope = BlendCombatIntensity(combatEnvelope, combatTarget, Time.unscaledDeltaTime);
         warningMusicEnvelope = BlendWarningMusicEnvelope(warningMusicEnvelope,
-            ScadrykSettings.WarningVolume > 0f && Time.unscaledTime < warningMusicDuckUntil, Time.unscaledDeltaTime);
+            !WarningsPaused && ScadrykSettings.WarningVolume > 0f && Time.time < warningMusicDuckUntil, Time.unscaledDeltaTime);
         ApplyOutputVolumes();
         if (combatMusic != null)
         {
@@ -102,18 +107,30 @@ public sealed class ScadrykAudio : MonoBehaviour
         float effectGain = OutputVolume(effectsVolume, 0.65f, 1f);
         if (effects != null) effects.volume = effectGain;
         float warningGain = OutputVolume(ScadrykSettings.WarningVolume, 0.65f, 1f);
-        if (warningLeft != null) warningLeft.volume = warningGain;
-        if (warningCenter != null) warningCenter.volume = warningGain;
-        if (warningRight != null) warningRight.volume = warningGain;
+        for (int voice = 0; voice < warningVoices.Length; voice++)
+            warningVoices[voice].volume = warningGain * warningVoiceGains[voice];
     }
 
-    private AudioSource CreateWarningSource(float pan)
+    internal void SetWarningsPaused(bool paused)
     {
-        AudioSource source = gameObject.AddComponent<AudioSource>();
-        source.playOnAwake = false;
-        source.spatialBlend = 0f;
-        source.panStereo = pan;
-        return source;
+        if (WarningsPaused == paused) return;
+        WarningsPaused = paused;
+        for (int voice = 0; voice < warningVoices.Length; voice++)
+        {
+            if (warningVoiceEndsAt[voice] <= Time.time) continue;
+            if (paused) warningVoices[voice].Pause();
+            else warningVoices[voice].UnPause();
+        }
+    }
+
+    internal void ClearWarningCues()
+    {
+        for (int voice = 0; voice < warningVoices.Length; voice++)
+        {
+            warningVoices[voice].Stop();
+            warningVoiceEndsAt[voice] = 0f;
+        }
+        warningMusicDuckUntil = 0f;
     }
 
     internal static float OutputVolume(float setting, float channelGain, float envelope) =>
@@ -234,29 +251,36 @@ public sealed class ScadrykAudio : MonoBehaviour
         if (instance == null || instance.effects == null) return;
         int index = (int)cue;
         if (index < 0 || index >= instance.cueClips.Length || Time.unscaledTime < instance.nextCueAt[index]) return;
-        AudioSource output = instance.effects;
-        float volumeScale = 1f;
-        if (IsWarningCue(cue))
-        {
-            if (ScadrykSettings.WarningVolume <= 0f) return;
-            float now = Time.unscaledTime;
-            for (int active = instance.activeWarningCueEndsAt.Count - 1; active >= 0; active--)
-                if (instance.activeWarningCueEndsAt[active] <= now) instance.activeWarningCueEndsAt.RemoveAt(active);
-            int overlappingWarnings = instance.activeWarningCueEndsAt.Count;
-            if (!CanPlayWarningCue(overlappingWarnings)) return;
-            volumeScale = WarningCueVolumeScale(overlappingWarnings);
-            if (warningPan < 0f) output = instance.warningLeft;
-            else if (warningPan > 0f) output = instance.warningRight;
-            else output = instance.warningCenter;
-            instance.activeWarningCueEndsAt.Add(now + instance.cueClips[index].length);
-            instance.warningMusicDuckUntil = Mathf.Max(instance.warningMusicDuckUntil,
-                now + instance.cueClips[index].length + 0.12f);
-        }
-        instance.nextCueAt[index] = Time.unscaledTime + (cue == ScadrykCue.Warning || cue == ScadrykCue.Impact || IsWarningCue(cue) ? 0.13f : 0.04f);
-        output.PlayOneShot(instance.cueClips[index], volumeScale);
+        bool warning = IsWarningCue(cue);
+        if (warning && !instance.TryPlayWarning(instance.cueClips[index], warningPan)) return;
+        if (!warning) instance.effects.PlayOneShot(instance.cueClips[index]);
+        instance.nextCueAt[index] = Time.unscaledTime + (cue == ScadrykCue.Impact || warning ? 0.13f : 0.04f);
     }
 
-    private static bool IsWarningCue(ScadrykCue cue) => cue is ScadrykCue.LaneWarning or ScadrykCue.VolleyWarning or
+    private bool TryPlayWarning(AudioClip clip, float pan)
+    {
+        float level = ScadrykSettings.WarningVolume;
+        if (WarningsPaused || level <= 0f) return false;
+        float now = Time.time;
+        int overlapping = 0, available = -1;
+        for (int voice = 0; voice < warningVoices.Length; voice++)
+        {
+            if (warningVoiceEndsAt[voice] > now) overlapping++;
+            else if (available < 0) available = voice;
+        }
+        if (!CanPlayWarningCue(overlapping)) return false;
+        AudioSource output = warningVoices[available];
+        warningVoiceGains[available] = WarningCueVolumeScale(overlapping);
+        output.volume = OutputVolume(level, 0.65f, warningVoiceGains[available]);
+        output.panStereo = pan;
+        output.clip = clip;
+        output.Play();
+        warningVoiceEndsAt[available] = now + clip.length;
+        warningMusicDuckUntil = Mathf.Max(warningMusicDuckUntil, warningVoiceEndsAt[available] + 0.12f);
+        return true;
+    }
+
+    private static bool IsWarningCue(ScadrykCue cue) => cue is ScadrykCue.Warning or ScadrykCue.LaneWarning or ScadrykCue.VolleyWarning or
         ScadrykCue.AreaWarning or ScadrykCue.SupportWarning or ScadrykCue.FinalBossWarning or
         ScadrykCue.FinalVolleyWarning or ScadrykCue.FinalStarfallWarning or ScadrykCue.FinalWaveWarning;
 
