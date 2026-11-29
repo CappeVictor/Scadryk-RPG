@@ -31,6 +31,8 @@ public sealed partial class ScadrykGameDirector
     private float cachedMemoryJournalContentHeight;
     private readonly GUIContent statusMeasureContent = new GUIContent();
     private string cachedStatusMeasureText;
+    private string deathRecapSource;
+    private float deathRecapUntil;
     private readonly GUIContent memoryMeasureContent = new GUIContent();
     private string cachedMemoryMeasureText;
     private readonly GUIContent controlHintMeasureContent = new GUIContent();
@@ -279,6 +281,11 @@ public sealed partial class ScadrykGameDirector
         if (showOptions) { DrawOptions(); return; }
         if (memoryModal) { DrawMemoryModal(); return; }
         if (showTitle || isPaused || victory) { DrawOverlay(); return; }
+        if (player != null && player.IsDying)
+        {
+            DrawDefeatTransition();
+            return;
+        }
         DrawHud(); DrawMiniMap(); DrawGamepadAimMarker();
         DrawWitnessPrompt();
         if (phaseGuardian != null) DrawPhaseGuardianTitle();
@@ -344,6 +351,21 @@ public sealed partial class ScadrykGameDirector
             if (transitioning && transitionFade > 0.35f)
                 GUI.Label(new Rect(0, Screen.height / 2f - 20, Screen.width, 40), "ATRAVESSANDO O LIMIAR", centeredTitleStyle);
         }
+    }
+
+    private void DrawDefeatTransition()
+    {
+        GUI.color = new Color(0.035f, 0.021f, 0.025f, 0.66f);
+        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+        GUI.color = new Color(1f, 0.88f, 0.76f);
+        float width = Mathf.Max(0f, Mathf.Min(520f, Screen.width - 32f));
+        float left = (Screen.width - width) * 0.5f;
+        float middle = Screen.height * 0.5f;
+        GUI.Label(new Rect(left, middle - 45f, width, 42f), "NARA CAIU", centeredTitleStyle);
+        GUI.color = Color.white;
+        string source = player.LastDamageSource;
+        GUI.Label(new Rect(left, middle, width, 58f),
+            string.IsNullOrEmpty(source) ? "Voltando à entrada da sala." : source, centeredBodyStyle);
     }
 
     private Rect DrawThreatCaptions(float footerTop)

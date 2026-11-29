@@ -84,6 +84,8 @@ public sealed partial class ScadrykGameDirector
         resumeFinalGuardianInterlude = false;
         resumeEndingMemory = false;
         phaseGuardian = null;
+        deathRecapSource = null;
+        deathRecapUntil = 0f;
         nextEnemyAttackSlotAt = 0f;
         if (levelRoot != null && !preserveRoomSession) RecordRoomSession();
         ClearRoomProjectiles();
@@ -591,16 +593,22 @@ public sealed partial class ScadrykGameDirector
             restoreAnchorMask: activatedAnchorMask);
         resumeFinalGuardianInterlude = ShouldContinueFinalGuardianInterludeAfterRestart(interludeWasPending, resumeFinalGuardianInterlude);
         StartFinalGuardianInterlude();
-        ShowStatus(DeathRestartMessage(deathSource), 2.5f);
+        deathRecapSource = deathSource;
+        ShowStatus(DeathRestartMessage(deathSource), 4.5f);
+        deathRecapUntil = statusUntil;
     }
 
     internal static string DeathRestartMessage(string sourceLabel) => string.IsNullOrWhiteSpace(sourceLabel)
-        ? "Você caiu. Vida restaurada; poderes e memórias preservados."
-        : "Você caiu para " + sourceLabel.Trim() + ". Vida restaurada; poderes e memórias preservados.";
+        ? "Você caiu. Vida restaurada. Poderes e memórias preservados."
+        : "Você caiu para " + sourceLabel.Trim() + ". Vida restaurada. Poderes e memórias preservados.";
 
     public void RecordPlayerHitTaken() => roomHitsTaken++;
 
-    public void RecordPlayerDeath() => roomDeaths++;
+    public void RecordPlayerDeath()
+    {
+        roomDeaths++;
+        if (audio != null) audio.ClearWarningCues();
+    }
 
     private static void ClearRoomProjectiles()
     {

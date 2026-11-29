@@ -128,6 +128,7 @@ public sealed partial class ScadrykGameDirector
         float now = Time.time;
         string confirmedSource = player != null ? player.RecentDamageSource(now, 1.15f) : null;
         if (!string.IsNullOrEmpty(confirmedSource)) return confirmedSource;
+        if (now < deathRecapUntil && !string.IsNullOrEmpty(deathRecapSource)) return deathRecapSource;
 
         var labels = new List<string>();
         foreach (ScadrykEnemyHealth enemy in activeEnemies)

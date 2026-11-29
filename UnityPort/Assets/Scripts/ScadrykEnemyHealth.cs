@@ -418,7 +418,7 @@ public sealed class ScadrykEnemyHealth : MonoBehaviour
 
     private void Update()
     {
-        if (dead || player == null || (director != null && director.IsPaused))
+        if (dead || player == null || player.IsDying || (director != null && director.IsPaused))
         {
             if (body != null) BodyVelocity = Vector2.zero;
             return;

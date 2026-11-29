@@ -1289,8 +1289,8 @@ public sealed partial class ScadrykGameDirector
         if (deathSourceField == null || ScadrykPlayerController.NormalizeDamageSourceLabel(null) != null ||
             ScadrykPlayerController.NormalizeDamageSourceLabel("   ") != null ||
             ScadrykPlayerController.NormalizeDamageSourceLabel("  Ataque anunciado  ") != "Ataque anunciado" ||
-            DeathRestartMessage(null) != "Você caiu. Vida restaurada; poderes e memórias preservados." ||
-            DeathRestartMessage("  Raiz-Mor — avanço de raízes  ") != "Você caiu para Raiz-Mor — avanço de raízes. Vida restaurada; poderes e memórias preservados.")
+            DeathRestartMessage(null) != "Você caiu. Vida restaurada. Poderes e memórias preservados." ||
+            DeathRestartMessage("  Raiz-Mor — avanço de raízes  ") != "Você caiu para Raiz-Mor — avanço de raízes. Vida restaurada. Poderes e memórias preservados.")
         { SmokeFail("A mensagem de retorno não identifica o golpe fatal nem mantém o fallback genérico"); yield break; }
         const string smokeDeathSource = "Arauto fase 2 — onda de vazio";
         deathSourceField.SetValue(player, smokeDeathSource);
@@ -1306,6 +1306,12 @@ public sealed partial class ScadrykGameDirector
             Mathf.Abs(shallowWaterSeconds - 2.2f) > 0.001f || Mathf.Abs(saltCrosswindSeconds - 2.8f) > 0.001f ||
             resonanceActivations != 2 || sessionInputMode != "gamepad")
         { SmokeFail("Morte reiniciou a sala mas perdeu tempo, mortes, poderes, uso da corrente ou dispositivo da sessão"); yield break; }
+        if (player.RecentDamageSource(Time.time, 1.15f) != null || RecentAttackReadabilityLabels() != smokeDeathSource ||
+            deathRecapUntil <= Time.time)
+        { SmokeFail("O golpe fatal deixou de ficar disponível para marcar logo após o reinício"); yield break; }
+        deathRecapUntil = Time.time;
+        if (RecentAttackReadabilityLabels() == smokeDeathSource)
+        { SmokeFail("Uma marcação depois do resumo de derrota atribuiu um golpe já expirado"); yield break; }
         string[] csvHeaderColumns = SessionCsvHeader.TrimEnd('\n').Split(',');
         string[] csvRowColumns = FormatSessionCsvRow(true).TrimEnd('\n').Split(',');
         if (csvRowColumns.Length != csvHeaderColumns.Length || csvHeaderColumns[4] != "seconds" ||
