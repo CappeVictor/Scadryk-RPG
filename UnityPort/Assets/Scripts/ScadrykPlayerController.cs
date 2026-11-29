@@ -617,6 +617,9 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         ShakeCamera(index == 2 ? 0.12f : 0.075f);
         int hitCount = CollectAttackHits(origin, radius);
         bool exposureFeedback = false;
+        float closestEffectDistance = float.PositiveInfinity;
+        Vector2 effectPosition = Vector2.zero;
+        Vector2 effectDirection = direction;
         for (int i = 0; i < hitCount; i++)
         {
             Collider2D hit = attackHits[i];
@@ -630,7 +633,17 @@ public sealed class ScadrykPlayerController : MonoBehaviour
             if (index == 0) enemy.ApplyCrescentControl();
             else if (index == 1) enemy.ApplySaltExposure(HasPowerEcho(index));
             else enemy.ApplyTidePush(toEnemy, HasPowerEcho(index));
+
+            float distance = toEnemy.sqrMagnitude;
+            bool effectApplied = index == 0 ? enemy.IsStaggered :
+                index == 1 ? enemy.IsExposed : enemy.IsKnockedBack && !enemy.IsBoss && distance > 0.01f;
+            if (!effectApplied || distance >= closestEffectDistance) continue;
+            closestEffectDistance = distance;
+            effectPosition = enemy.transform.position;
+            if (index == 2) effectDirection = toEnemy.normalized;
         }
+        if (!float.IsPositiveInfinity(closestEffectDistance))
+            ScadrykEffects.ConfirmTacticalPower(index, effectPosition, effectDirection);
     }
 
     internal static bool ApplyAttackDamage(ScadrykEnemyHealth enemy, float damage, bool exposureFeedback)

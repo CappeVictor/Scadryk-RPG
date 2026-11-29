@@ -2301,6 +2301,7 @@ public sealed partial class ScadrykGameDirector
                 if (useAbility == null) { SmokeFail("Ação de poder indisponível"); yield break; }
                 Vector2 previousFacing = player.Facing;
                 int usesBeforeCast = roomPowerUses[phaseIndex];
+                int tacticalSignalsBeforeCast = SmokeEffectCount("Tactical power confirmation");
                 facingField.SetValue(player, testDirection);
                 useAbility.Invoke(player, new object[] { phaseIndex });
                 facingField.SetValue(player, previousFacing);
@@ -2323,7 +2324,8 @@ public sealed partial class ScadrykGameDirector
                     yield return null;
                 bool tacticalEffect = phaseIndex == 0 ? testHealth.IsStaggered : phaseIndex == 1 ? testHealth.IsExposed : (testHealth.IsKnockedBack || testHealth.IsStaggered);
                 if (testHealth.Health >= 1000f || !tacticalEffect || player.AbilityCooldownLeft(phaseIndex) <= 0f ||
-                    roomPowerUses[phaseIndex] != usesBeforeCast + 1)
+                    roomPowerUses[phaseIndex] != usesBeforeCast + 1 ||
+                    SmokeEffectCount("Tactical power confirmation") != tacticalSignalsBeforeCast + 1)
                 { SmokeFail("Poder da fase " + phaseIndex + " não causou dano ou não aplicou seu efeito tático"); yield break; }
                 if (phaseIndex == 1)
                 {
