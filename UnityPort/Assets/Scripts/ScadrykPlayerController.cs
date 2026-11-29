@@ -31,6 +31,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
 #endif
     private Vector2 moveInput;
     private Vector2 facing = Vector2.right;
+    private Vector2 liveAim = Vector2.right;
     private Vector2 dashDirection;
     private bool dashVelocityApplied;
     private float dashEndsAt, nextDashAt, nextAttackAt, nextShockwaveAt, dashBufferedUntil, attackBufferedUntil, pulseBufferedUntil;
@@ -334,19 +335,22 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         if (director != null && (keyboardAction || gamepadAction || mouseMoved || aimStickActive || keyboardMovement || gamepadMovement))
             director.RecordInputMode(usingGamepadAim ? "gamepad" : "keyboard_mouse");
 
-        if (!CanUpdateAim(Time.time, aimLockedUntil)) return;
         if (usingGamepadAim)
         {
             hasIndependentGamepadAim |= aimStickActive;
-            facing = ResolveGamepadFacing(facing, aimStick, moveStick,
+            liveAim = ResolveGamepadFacing(liveAim, aimStick, moveStick,
                 hasIndependentGamepadAim, ScadrykSettings.GamepadAimFollowsMovement);
-            return;
         }
-        Camera cam = Camera.main;
-        if (cam == null) return;
-        Vector3 pointer = cam.ScreenToWorldPoint(pointerPosition);
-        Vector2 aim = (Vector2)pointer - body.position;
-        if (aim.sqrMagnitude > 0.03f) facing = aim.normalized;
+        else
+        {
+            Camera cam = Camera.main;
+            if (cam != null)
+            {
+                Vector2 aim = (Vector2)cam.ScreenToWorldPoint(pointerPosition) - body.position;
+                if (aim.sqrMagnitude > 0.03f) liveAim = aim.normalized;
+            }
+        }
+        if (CanUpdateAim(Time.time, aimLockedUntil)) facing = liveAim;
     }
 
     internal static bool ResolveGamepadAimDevice(bool usingGamepad, bool keyboardAction, bool gamepadAction,
@@ -535,7 +539,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         CancelOffensiveWindup();
         impactKnockbackUntil = 0f;
         impactKnockbackVelocity = Vector2.zero;
-        dashDirection = ResolveDashDirection(moveInput, facing);
+        dashDirection = ResolveDashDirection(moveInput, liveAim);
         dashEndsAt = Time.time + dashDuration;
         nextDashAt = Time.time + dashCooldown;
         invulnerableUntil = DashInvulnerabilityUntil(invulnerableUntil, dashEndsAt, DashPostInvulnerabilityGrace);
@@ -833,7 +837,7 @@ public sealed class ScadrykPlayerController : MonoBehaviour
         dashBufferedUntil = attackBufferedUntil = pulseBufferedUntil = 0f;
         System.Array.Clear(abilityBufferedUntil, 0, abilityBufferedUntil.Length);
         aimLockedUntil = 0f;
-        facing = Vector2.right;
+        facing = liveAim = Vector2.right;
         dashDirection = Vector2.zero;
         lastBasicAttackStep = -1;
         basicAttackComboUntil = 0f;

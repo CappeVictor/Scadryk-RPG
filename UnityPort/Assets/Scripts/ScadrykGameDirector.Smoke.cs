@@ -1835,16 +1835,22 @@ public sealed partial class ScadrykGameDirector
         abilityReadyAt[0] = Time.time + 2f;
         aimLockField.SetValue(player, Time.time + 1f);
         var facingField = typeof(ScadrykPlayerController).GetField("facing", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        if (facingField == null) { SmokeFail("O smoke não encontrou a direção de mira para a troca de sala"); yield break; }
+        var liveAimField = typeof(ScadrykPlayerController).GetField("liveAim", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        if (facingField == null || liveAimField == null)
+        { SmokeFail("O smoke não encontrou a direção de mira para a troca de sala"); yield break; }
+        Vector2 savedLiveAim = (Vector2)liveAimField.GetValue(player);
         facingField.SetValue(player, Vector2.left);
+        liveAimField.SetValue(player, Vector2.up);
         player.ResetForRoom(player.transform.position);
         bool roomEntryClearsInput = System.Array.TrueForAll(abilityBuffers, value => value == 0f) &&
-            (float)aimLockField.GetValue(player) == 0f && (player.Facing - Vector2.right).sqrMagnitude < 0.001f;
+            (float)aimLockField.GetValue(player) == 0f && player.Facing == Vector2.right &&
+            (Vector2)liveAimField.GetValue(player) == Vector2.right;
         bool roomEntryKeepsCooldown = Mathf.Abs(player.AbilityCooldownLeft(0) - 2f) < 0.05f;
         System.Array.Copy(savedAbilityBuffers, abilityBuffers, abilityBuffers.Length);
         System.Array.Copy(savedAbilityReadyAt, abilityReadyAt, abilityReadyAt.Length);
         aimLockField.SetValue(player, savedAimLock);
         facingField.SetValue(player, savedFacing);
+        liveAimField.SetValue(player, savedLiveAim);
         if (!roomEntryClearsInput || !roomEntryKeepsCooldown)
         { SmokeFail("A entrada de sala manteve um poder/mira em espera ou apagou a recarga ativa"); yield break; }
         Debug.Log("SCADRYK_SMOKE: entrada de sala limpa mira/comandos bufferizados, mantém cooldown e orienta ao portal");
@@ -3208,15 +3214,22 @@ public sealed partial class ScadrykGameDirector
         Destroy(dashBarrier);
         var probePower = typeof(ScadrykPlayerController).GetMethod("UseAbility",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        var dashDirectionField = typeof(ScadrykPlayerController).GetField("dashDirection",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        if (dashDirectionField == null)
+        { SmokeFail("A preparação da checagem de mira para esquiva falhou"); yield break; }
         player.UnlockAbility(0);
         player.ResetCombatCooldowns();
+        facingField.SetValue(player, Vector2.left);
         probePower?.Invoke(player, new object[] { 0 });
         if (player.CurrentOffensiveState != ScadrykPlayerController.OffensiveState.Windup)
         { SmokeFail("O poder não iniciou a preparação para verificar a esquiva"); yield break; }
         int powerUsesBeforeDash = roomPowerUses[0];
+        liveAimField.SetValue(player, Vector2.up);
         startDash.Invoke(player, null);
-        if (player.CurrentOffensiveState != ScadrykPlayerController.OffensiveState.Dodging)
-        { SmokeFail("A esquiva não assumiu a ação durante a preparação do poder"); yield break; }
+        if (player.CurrentOffensiveState != ScadrykPlayerController.OffensiveState.Dodging ||
+            (Vector2)dashDirectionField.GetValue(player) != Vector2.up)
+        { SmokeFail("A esquiva não seguiu a mira atual durante a preparação do poder"); yield break; }
         yield return new WaitForSeconds(0.3f);
         if (player.AbilityCooldownLeft(0) != 0f || roomPowerUses[0] != powerUsesBeforeDash ||
             player.CurrentOffensiveState != ScadrykPlayerController.OffensiveState.Ready)
