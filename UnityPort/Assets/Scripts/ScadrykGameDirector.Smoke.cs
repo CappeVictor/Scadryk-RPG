@@ -31,6 +31,7 @@ public sealed partial class ScadrykGameDirector
             PortalCanBeEntered(true, true) && PortalDiameterFor(2, 2) > PortalDiameterFor(1, 2) * 2f,
             "retomada do confronto final e travessia colossal");
         ValidateCombatCoverInEditor();
+        ValidateCheckpointRestorationInEditor();
         string[] args = System.Environment.GetCommandLineArgs();
         int mapCapture = System.Array.IndexOf(args, "-scadryk-map-captures");
         if (mapCapture >= 0)
@@ -142,6 +143,65 @@ public sealed partial class ScadrykGameDirector
             if (ring != null) DestroyImmediate(ring);
             DestroyImmediate(cover);
             Physics2D.SyncTransforms();
+        }
+    }
+
+    private static void ValidateCheckpointRestorationInEditor()
+    {
+        string prefix = "Scadryk.EditorQA." + System.Guid.NewGuid().ToString("N") + ".";
+        var scene = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
+        try
+        {
+            WriteCheckpoint(prefix, 2, 1, anchorMask: 1);
+            Require(TryLoadCheckpoint(prefix, out int phase, out int room, out bool exitOpen, out int mask) &&
+                phase == 2 && room == 1 && !exitOpen && mask == 1,
+                "checkpoint da Costa guarda o farol concluído sem abrir a saída");
+
+            var root = new GameObject("Scadryk checkpoint preview");
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, scene);
+            var director = root.AddComponent<ScadrykGameDirector>();
+            director.LoadMapArt();
+            director.levelRoot = root;
+            director.phaseIndex = phase;
+            director.roomIndex = room;
+            director.roomCenter = Vector2.right * (room * RoomSpacing);
+            director.BuildRoomAnchors(exitOpen, mask);
+            Require(director.anchorsActivated == 1 && director.roomAnchors[0] == null && director.roomAnchors[1] != null &&
+                root.transform.Find("Answered Coast beacon resonator") != null &&
+                director.TryGetMiniMapTarget(out Vector2 bellTarget, out string bellLabel) &&
+                bellLabel == "SINO DO RECIFE" && bellTarget == (Vector2)director.roomAnchors[1].transform.position,
+                "sala reconstruída mantém o farol e aponta para o sino do recife");
+
+            WriteCheckpoint(prefix, 2, 2);
+            PlayerPrefs.SetString(CheckpointProgressKey(prefix), "{\"version\":1,\"phase\":0}");
+            Require(TryLoadCheckpoint(prefix, out int recoveredPhase, out int recoveredRoom) &&
+                recoveredPhase == 2 && recoveredRoom == 2,
+                "registro incompleto recupera a localização anterior");
+
+            WriteGuardianDefeatProgress(prefix, 2);
+            WriteFinalBossDefeatProgress(prefix);
+            MarkEndingMemoryRead(prefix);
+            MarkWorldSecretRevealed(prefix, 1, 1);
+            MarkWorldSecretRevealed(prefix, 2, 1);
+            MarkWorldSecretRevealed(prefix, 2, 2);
+            string ending = VictoryEndingTextForSecrets(CountWorldSecretsRevealed(prefix));
+            Require(ShouldRestoreFinalBossDefeat(recoveredPhase, recoveredRoom, HasFinalBossDefeatProgress(prefix)) &&
+                HasReadEndingMemory(prefix) && ending == VictoryEndingTextForSecrets(3),
+                "checkpoint final distingue Arauto vencido, lembrança lida e três selos");
+            SaveCampaignEnding(prefix, ending);
+            string[] journal = ReadStoryJournal(prefix);
+            Require(!HasCheckpoint(prefix) && !HasGuardianDefeatProgress(prefix, 2) &&
+                !HasFinalBossDefeatProgress(prefix) && !HasReadEndingMemory(prefix) && CountWorldSecretsRevealed(prefix) == 0 &&
+                journal.Length == 1 && journal[0] == RoomStoryJournalEntry("Epílogo", ending),
+                "epílogo permanece no Caderno após limpar o progresso concluído");
+        }
+        finally
+        {
+            ClearCheckpoint(prefix);
+            ClearCampaignProgress(prefix);
+            ClearStoryJournal(prefix);
+            PlayerPrefs.Save();
+            UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene);
         }
     }
 
