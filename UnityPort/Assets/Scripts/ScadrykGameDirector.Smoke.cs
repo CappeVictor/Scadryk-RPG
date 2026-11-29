@@ -59,6 +59,11 @@ public sealed partial class ScadrykGameDirector
             NextFinalWitnessLine(FinalWitnessLines) == 0 &&
             MemoryHasNimaPortrait(FinalWitnessLines[0]) && !MemoryHasNimaPortrait(FinalWitnessLines[1]),
             "conversa final de Nima retoma a fala pendente e distingue as duas personagens");
+        Require(NaraDepartureProgress(NimaDepartureDuration - 0.01f, 0.82f) == 0f &&
+            NaraDepartureProgress(NimaDepartureDuration, 0.82f) == 0f &&
+            NaraDepartureProgress(NimaDepartureDuration + 0.4f, 0.82f) > 0f &&
+            NaraDepartureProgress(NimaDepartureDuration + 0.83f, 0.82f) == 1f,
+            "Nima conclui a travessia antes de Nara começar a entrar");
         string[] args = System.Environment.GetCommandLineArgs();
         int mapCapture = System.Array.IndexOf(args, "-scadryk-map-captures");
         if (mapCapture >= 0)
@@ -124,6 +129,11 @@ public sealed partial class ScadrykGameDirector
                     camera.transform.position = new Vector3(director.roomCenter.x - 1.4f, -2.1f, -10f);
                     camera.orthographicSize = 3.6f;
                     WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, "06-nima-e-o-sino.png"), "Nima e o sino na arena final");
+                    Vector2 shore = Vector2.right * (RoomSpacing * 5f);
+                    director.BuildRestoredShore(geometry.transform, shore);
+                    camera.transform.position = new Vector3(shore.x, shore.y, -10f);
+                    camera.orthographicSize = 5.8f;
+                    WritePreviewPng(camera, pixels, Path.Combine(outputDirectory, "07-margem-do-epilogo.png"), "margem do epílogo");
                 }
                 DestroyImmediate(geometry);
             }
@@ -2840,6 +2850,9 @@ public sealed partial class ScadrykGameDirector
         }
         if (!victory || pauseAfterPortal || isPaused) { SmokeFail("Portal final não encerrou a campanha sem a pausa pendente"); yield break; }
         if (!nimaFarewellCompleted) { SmokeFail("Nima não atravessou visualmente o portal final antes de Nara"); yield break; }
+        if (levelRoot.transform.Find("Restored shore epilogue") == null ||
+            Vector2.Distance(player.transform.position, new Vector2(RoomSpacing * 5f + 0.75f, 0f)) > 0.1f)
+        { SmokeFail("Nara não chegou à margem do epílogo"); yield break; }
         if (statusMessage != VictoryEndingText) { SmokeFail("O encerramento não confirmou o retorno das vozes e dos sinos"); yield break; }
         if (captureDirectory != null)
         {

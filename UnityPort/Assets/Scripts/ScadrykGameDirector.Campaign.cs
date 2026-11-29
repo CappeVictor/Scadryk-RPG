@@ -578,11 +578,10 @@ public sealed partial class ScadrykGameDirector
         if (!smokeRun) ScadrykAudio.Play(ScadrykCue.NimaFarewell);
         float elapsed = 0f;
         const float duration = 0.82f;
-        while (elapsed < duration)
+        while (elapsed < NimaDepartureDuration + duration)
         {
             elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / duration);
-            float eased = t * t * (3f - 2f * t);
+            float eased = NaraDepartureProgress(elapsed, duration);
             player.SetPortalTransitPose(Vector2.Lerp(start, target, eased), 1f - eased * 0.97f);
             float nimaProgress = NimaDepartureProgress(elapsed);
             nimaObject.transform.position = NimaDeparturePosition(nimaStart, target, nimaProgress);
@@ -590,7 +589,7 @@ public sealed partial class ScadrykGameDirector
             Color nimaTint = WitnessTintForPhase(2);
             nimaTint.a *= NimaDepartureAlpha(nimaProgress);
             nimaRenderer.color = nimaTint;
-            if (elapsed >= duration * 0.4f && exitPortal != null) exitPortal.BeginClose();
+            if (eased >= 0.5f && exitPortal != null) exitPortal.BeginClose();
             yield return null;
         }
         Destroy(nimaObject);
@@ -598,6 +597,7 @@ public sealed partial class ScadrykGameDirector
         nimaFarewellCompleted = true;
 #endif
         yield return FadeScreen(1f, 0.45f);
+        yield return ShowRestoredShore();
         RecordRoomSession();
         transitioning = false;
         pauseAfterPortal = false;
@@ -608,6 +608,60 @@ public sealed partial class ScadrykGameDirector
         ScadrykAudio.Play(ScadrykCue.Victory);
         statusMessage = VictoryEndingTextForSecrets(victoryOptionalSealCount);
         if (!smokeRun) SaveCampaignEnding("Scadryk.", statusMessage);
+    }
+
+    internal static float NaraDepartureProgress(float elapsed, float duration) =>
+        Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((elapsed - NimaDepartureDuration) / duration));
+
+    private IEnumerator ShowRestoredShore()
+    {
+        Vector2 center = new Vector2(RoomSpacing * 5f, 0f);
+        Transform shore = BuildRestoredShore(levelRoot.transform, center);
+        Vector2 arrival = center + Vector2.left * 2.25f;
+        ScadrykPortalVisual portal = ScadrykPortalVisual.Spawn(shore, arrival, portalSprite, PhaseAccentColors[2], 3.3f);
+        player.SetPortalTransitPose(arrival, 0.025f);
+        follow.SetTarget(null);
+        follow.transform.position = new Vector3(center.x, center.y, -10f);
+        if (audio != null) audio.SetContext(2, false);
+        ShowStatus("O primeiro sino volta a chamar quem ficou na margem.", 3f);
+
+        float elapsed = 0f;
+        const float duration = 1.25f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float progress = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
+            transitionFade = 1f - progress;
+            player.SetPortalTransitPose(Vector2.Lerp(arrival, center + Vector2.right * 0.75f, progress),
+                Mathf.Lerp(0.025f, 1f, progress));
+            yield return null;
+        }
+        if (portal != null) portal.BeginClose();
+        if (!smokeRun) ScadrykAudio.Play(ScadrykCue.Memory);
+        yield return new WaitForSeconds(0.5f);
+    }
+
+    private Transform BuildRestoredShore(Transform parent, Vector2 center)
+    {
+        var root = new GameObject("Restored shore epilogue");
+        root.transform.SetParent(parent, false);
+        var ground = MakeDecoration(root.transform, "Quiet coastal shore", center, new Vector2(38f, 16f),
+            new Color(0.91f, 0.96f, 1f), false, -8);
+        var renderer = ground.GetComponent<SpriteRenderer>();
+        Sprite shoreArt = phaseApproachGroundSprites[2];
+        if (shoreArt != null)
+        {
+            renderer.sprite = shoreArt;
+            ground.transform.localScale = new Vector3(38f / shoreArt.bounds.size.x, 16f / shoreArt.bounds.size.y, 1f);
+        }
+        if (environmentSprites != null && environmentSprites.Length > 15)
+        {
+            PlaceProp(root.transform, 15, "The first bell rings again", center + new Vector2(2.65f, 1.15f),
+                1.55f, false, Vector2.zero, Vector2.zero, ScadrykAmbientMotion.Glow, 0.55f);
+            PlaceProp(root.transform, 14, "Lantern on the shore", center + new Vector2(-4.8f, 1.8f),
+                1.15f, false, Vector2.zero, Vector2.zero);
+        }
+        return root.transform;
     }
 
     internal static float NimaDepartureProgress(float elapsed) =>
